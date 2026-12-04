@@ -1,0 +1,377 @@
+From 57329f7dad752d19e0b108503c8e4463d82c70bc Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 4 Dec 2026 15:46:33 -0700
+Subject: [PATCH] metal: sparse flash attention on simdgroup matrices
+ (GGML_METAL_FA_SPARSE_MMA, off by default)
+
+One threadgroup per token x KV head; the GQA heads are the rows of an 8-row tile, each selected K/V row is
+dequantized once per KV head, Q*K^T and P*V on simdgroup_multiply_accumulate. Large sparse batches only
+(ne01 > 32), dk = dv = 256, f16/q4_0/q8_0 KV, no sinks/ALiBi/softcap. =2 selects an fp32 Q*K^T variant.
+Also: GGML_METAL_FA_SPARSE_NSG experiment hook, QSA-shape sparse tests, TBO_PRINT_ERR in test-backend-ops.
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp |  18 ++
+ ggml/src/ggml-metal/ggml-metal-device.h   |   2 +
+ ggml/src/ggml-metal/ggml-metal-ops.cpp    |  37 ++++
+ ggml/src/ggml-metal/kernels/fa_aux.metal  | 226 ++++++++++++++++++++++
+ tests/test-backend-ops.cpp                |   7 +
+ 5 files changed, 290 insertions(+)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 12037dc..b952179 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -2078,6 +2078,24 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_r
+     return res;
+ }
+ 
++ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_sparse_mma(
++        ggml_metal_library_t lib,
++        const ggml_tensor * op) {
++    assert(op->op == GGML_OP_FLASH_ATTN_EXT);
++
++    char name[256];
++    // GGML_METAL_FA_SPARSE_MMA=2 selects the fp32 Q*K^T variant
++    static const bool qkf32 = getenv("GGML_METAL_FA_SPARSE_MMA") && atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) == 2;
++    snprintf(name, 256, "kernel_flash_attn_ext_sparse_mma_%s_dk%d%s", ggml_type_name(op->src[1]->type), (int) op->src[1]->ne[0], qkf32 ? "_qkf32" : "");
++
++    ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
++    if (!res.pipeline) {
++        res = ggml_metal_library_compile_pipeline(lib, name, name, nullptr);
++    }
++
++    return res;
++}
++
+ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_vec_idx(
+         ggml_metal_library_t lib,
+         const ggml_tensor * op) {
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.h b/ggml/src/ggml-metal/ggml-metal-device.h
+index c370ce9..75e39a9 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.h
++++ b/ggml/src/ggml-metal/ggml-metal-device.h
+@@ -229,6 +229,8 @@ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_att
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_vec_idx(
+         ggml_metal_library_t lib,
+         const struct ggml_tensor * op);
++// LOCAL (qwen4): sparse FA on simdgroup matrices (kernel_flash_attn_ext_sparse_mma_<type>_dk<D>)
++struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_sparse_mma(ggml_metal_library_t lib, const struct ggml_tensor * op);
+ 
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_vec(
+         ggml_metal_library_t lib,
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 6da2cb9..f9b9515 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -4356,6 +4356,11 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+                         nsg *= 2;
+                     }
+                 }
++                // LOCAL (qwen4): experiment hook -- force the simdgroup count (changes only the summation order)
++                static const int nsg_force = getenv("GGML_METAL_FA_SPARSE_NSG") ? atoi(getenv("GGML_METAL_FA_SPARSE_NSG")) : 0;
++                if (nsg_force > 0) {
++                    nsg = nsg_force;
++                }
+             } else {
+                 // small sparse batch
+                 nwg = 32;
+@@ -4417,6 +4422,38 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+             /*.n_kv_max_padded =*/ n_kv_max_padded,
+         };
+ 
++        // LOCAL (qwen4): GGML_METAL_FA_SPARSE_MMA=1 runs large sparse batches on the simdgroup-matrix kernel instead
++        // (one threadgroup per token x KV head, the GQA heads as the rows of an 8-row tile). Off by default.
++        {
++            static const bool sparse_mma_env = getenv("GGML_METAL_FA_SPARSE_MMA") && atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) != 0;
++            const ggml_type tk = op->src[1]->type;
++            const bool sparse_mma = sparse_mma_env && use_sparse && !has_rows && has_mask && ne01 > 32 &&
++                ne00 == 256 && ne10 == 256 && ne20 == 256 &&
++                ne02 % ne12 == 0 && ne02/ne12 <= 8 && ne32 == 1 &&
++                !has_sinks && !has_bias && !has_scap &&
++                op->src[2]->type == tk && (tk == GGML_TYPE_F16 || tk == GGML_TYPE_Q4_0 || tk == GGML_TYPE_Q8_0);
++            if (sparse_mma) {
++                auto pipeline_mma = ggml_metal_library_get_pipeline_flash_attn_ext_sparse_mma(lib, op);
++
++                // halfs: Q 8*D + KV C*D, then floats: S 8*C + diag 64 + M 8 + S 8, then ints: C
++                const size_t smem_mma = GGML_PAD((size_t) (16*256 + 32*256)*sizeof(ggml_fp16_t) + (size_t) (8*32 + 64 + 16)*sizeof(float) + 32*sizeof(int32_t), 16);
++                GGML_ASSERT(smem_mma <= props_dev->max_theadgroup_memory_size);
++
++                ggml_metal_encoder_set_pipeline(enc, pipeline_mma);
++                ggml_metal_encoder_set_bytes   (enc, &args, sizeof(args), 0);
++                ggml_metal_encoder_set_buffer  (enc, bid_src0, 1);
++                ggml_metal_encoder_set_buffer  (enc, bid_k,    2);
++                ggml_metal_encoder_set_buffer  (enc, bid_v,    3);
++                ggml_metal_encoder_set_buffer  (enc, bid_src3, 4);
++                ggml_metal_encoder_set_buffer  (enc, bid_idx,  5);
++                ggml_metal_encoder_set_buffer  (enc, bid_dst,  6);
++                ggml_metal_encoder_set_threadgroup_memory_size(enc, smem_mma, 0);
++                ggml_metal_encoder_dispatch_threadgroups(enc, ne01, ne12, ne03, 32, 4, 1);
++
++                return 1;
++            }
++        }
++
+         auto pipeline = ggml_metal_library_get_pipeline_flash_attn_ext_vec(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse, has_rows, nqptg, cfg.NE, nsg, nwg, use_kv_f16, ns10, ns20);
+ 
+         GGML_ASSERT(nsg*32 <= ggml_metal_pipeline_max_theads_per_threadgroup(pipeline));
+diff --git a/ggml/src/ggml-metal/kernels/fa_aux.metal b/ggml/src/ggml-metal/kernels/fa_aux.metal
+index 6fe4747..b118b9e 100644
+--- a/ggml/src/ggml-metal/kernels/fa_aux.metal
++++ b/ggml/src/ggml-metal/kernels/fa_aux.metal
+@@ -557,3 +557,229 @@ template [[host_name("kernel_lightning_indexer_q4_1")]] kernel kernel_lightning_
+ template [[host_name("kernel_lightning_indexer_q5_0")]] kernel kernel_lightning_indexer_t kernel_lightning_indexer<block_q5_0, 2, dequantize_q5_0>;
+ template [[host_name("kernel_lightning_indexer_q5_1")]] kernel kernel_lightning_indexer_t kernel_lightning_indexer<block_q5_1, 2, dequantize_q5_1>;
+ template [[host_name("kernel_lightning_indexer_q8_0")]] kernel kernel_lightning_indexer_t kernel_lightning_indexer<block_q8_0, 2, dequantize_q8_0>;
++
++// LOCAL (qwen4): sparse flash attention on simdgroup matrices, for prefill with a sparse mask (QSA).
++// One threadgroup = one query token x one KV head; the G = n_head/n_head_kv <= 8 query heads of that KV head are
++// the rows of an 8-row tile, so every selected K/V row is dequantized ONCE per KV head (the vec path does it per
++// query head) and Q*K^T / P*V run on simdgroup_multiply_accumulate. The token's cells come from the index list
++// built by kernel_flash_attn_ext_vec_idx (finite mask entries in order, -1 padded) and are walked C at a time.
++// Requires: no sinks / ALiBi / softcap, mask broadcast over heads (ne32 == 1), DK == DV == D.
++template<typename kd4_t, short nl, void (*deq_t4)(device const kd4_t *, short, thread half4 &), short D, bool QKF32>
++kernel void kernel_flash_attn_ext_sparse_mma(
++        constant ggml_metal_kargs_flash_attn_ext_vec & args,
++        device const char * q,
++        device const char * k,
++        device const char * v,
++        device const char * mask,
++        device const char * idx,
++        device       char * dst,
++        threadgroup  half * shmem [[threadgroup(0)]],
++        uint3   tgpig[[threadgroup_position_in_grid]],
++        ushort  tiitg[[thread_index_in_threadgroup]],
++        ushort  tiisg[[thread_index_in_simdgroup]],
++        ushort  sgitg[[simdgroup_index_in_threadgroup]]) {
++    constexpr short C   = 32;       // cells per step
++    constexpr short NSG = 4;        // simdgroups
++    constexpr short NT  = 32*NSG;   // threads
++    constexpr short D4  = D/4;
++    constexpr short DS  = D/NSG;    // output columns owned by one simdgroup
++    constexpr short NO  = DS/8;     // 8x8 output tiles per simdgroup
++
++    const int t  = tgpig[0];        // query token
++    const int h  = tgpig[1];        // kv head
++    const int i3 = tgpig[2];
++    const int G  = args.ne02/args.ne_12_2;
++
++    // QKF32: Q is kept as float [8][D] and K is gathered as float in two D/2 halves into the KV buffer
++    threadgroup half  * sq  = shmem;                              // [8][D]  Q (rows >= G are zero), float if QKF32
++    threadgroup float * sqf = (threadgroup float *) shmem;
++    threadgroup half  * skv = sq + (QKF32 ? 16 : 8)*D;            // [C][D]  K, then V of the current cells
++    threadgroup float * skf = (threadgroup float *) skv;          // [C][D/2] K half-tile as float (QKF32)
++    threadgroup float * ss  = (threadgroup float *) (skv + C*D);  // [8][C]  scores, then P
++    threadgroup float * sd  = ss + 8*C;                           // [8][8]  diag(rescale)
++    threadgroup float * sM  = sd + 64;                            // [8]     running max
++    threadgroup float * sS  = sM + 8;                             // [8]     running sum
++    threadgroup int   * si  = (threadgroup int *) (sS + 8);       // [C]     cell ids
++
++    // Q rows: heads h*G .. h*G + G-1 of token t
++    for (int j = tiitg; j < 8*D4; j += NT) {
++        const int r = j/D4, i = j%D4;
++        half4 val = 0.0h;
++        if (r < G) {
++            device const float4 * pq = (device const float4 *) (q + (int64_t) t*args.nb01 + (int64_t) (h*G + r)*args.nb02 + (int64_t) i3*args.nb03);
++            val = (half4) pq[i];
++            if (QKF32) {
++                ((threadgroup float4 *) sqf)[j] = pq[i];
++            }
++        } else if (QKF32) {
++            ((threadgroup float4 *) sqf)[j] = 0.0f;
++        }
++        if (!QKF32) {
++            ((threadgroup half4 *) sq)[j] = val;
++        }
++    }
++    if (tiitg < 64) {
++        sd[tiitg] = 0.0f;
++    }
++    if (tiitg < 8) {
++        sM[tiitg] = -FLT_MAX/2;
++        sS[tiitg] = 0.0f;
++    }
++
++    const int ikv3 = i3/(args.ne03/args.ne_12_3);
++    k += (int64_t) h*args.nb12 + (int64_t) ikv3*args.nb13;
++    v += (int64_t) h*args.nb22 + (int64_t) ikv3*args.nb23;
++
++    device const int  * pidx = (device const int *) idx + ((int64_t) (i3%args.ne33)*args.ne32*args.ne31 + (t%args.ne31))*args.n_kv_max_padded;
++    device const half * pm   = (device const half *) (mask + (int64_t) (t%args.ne31)*args.nb31 + (int64_t) (i3%args.ne33)*args.nb33);
++
++    simdgroup_float8x8 lo[NO];
++    for (short j = 0; j < NO; ++j) {
++        lo[j] = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    }
++
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    for (int c0 = 0; c0 < args.n_kv_max_padded; c0 += C) {
++        if (tiitg < C) {
++            si[tiitg] = pidx[c0 + tiitg];
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++
++        if (si[0] < 0) {
++            break; // lists are packed: no cells left
++        }
++
++        if (QKF32) {
++            // S = Q K^T in fp32: K gathered as float in two D/2 halves
++            simdgroup_float8x8 ms = make_filled_simdgroup_matrix<float, 8>(0.0f);
++            for (short dh = 0; dh < 2; ++dh) {
++                for (int j = tiitg; j < C*(D4/2); j += NT) {
++                    const int c = j/(D4/2), i = j%(D4/2) + dh*(D4/2);
++                    const int ic = si[c];
++                    half4 val = 0.0h;
++                    if (ic >= 0) {
++                        deq_t4((device const kd4_t *) (k + (int64_t) ic*args.nb11) + i/nl, i%nl, val);
++                    }
++                    ((threadgroup float4 *) skf)[j] = (float4) val;
++                }
++                threadgroup_barrier(mem_flags::mem_threadgroup);
++                for (short kk = 0; kk < D/16; ++kk) {
++                    simdgroup_float8x8 mq;
++                    simdgroup_float8x8 mk;
++                    simdgroup_load(mq, sqf + dh*(D/2) + 8*kk, D);
++                    simdgroup_load(mk, skf + 8*sgitg*(D/2) + 8*kk, D/2, 0, true);
++                    simdgroup_multiply_accumulate(ms, mq, mk, ms);
++                }
++                threadgroup_barrier(mem_flags::mem_threadgroup);
++            }
++            simdgroup_store(ms, ss + 8*sgitg, C);
++            threadgroup_barrier(mem_flags::mem_threadgroup);
++        } else {
++        // gather + dequantize K
++            for (int j = tiitg; j < C*D4; j += NT) {
++                const int c = j/D4, i = j%D4;
++                const int ic = si[c];
++                half4 val = 0.0h;
++                if (ic >= 0) {
++                    deq_t4((device const kd4_t *) (k + (int64_t) ic*args.nb11) + i/nl, i%nl, val);
++                }
++                ((threadgroup half4 *) skv)[j] = val;
++            }
++            threadgroup_barrier(mem_flags::mem_threadgroup);
++    
++            // S = Q K^T: simdgroup s computes cells 8s .. 8s+7
++            {
++                simdgroup_float8x8 ms = make_filled_simdgroup_matrix<float, 8>(0.0f);
++                for (short kk = 0; kk < D/8; ++kk) {
++                    simdgroup_half8x8 mq;
++                    simdgroup_half8x8 mk;
++                    simdgroup_load(mq, sq + 8*kk, D);
++                    simdgroup_load(mk, skv + 8*sgitg*D + 8*kk, D, 0, true);
++                    simdgroup_multiply_accumulate(ms, mq, mk, ms);
++                }
++                simdgroup_store(ms, ss + 8*sgitg, C);
++            }
++            threadgroup_barrier(mem_flags::mem_threadgroup);
++        }
++
++        // online softmax: simdgroup s owns rows 2s, 2s+1; lane = cell
++        for (short rr = 0; rr < 2; ++rr) {
++            const short r  = 2*sgitg + rr;
++            const int   ic = si[tiisg];
++            const float s  = ic >= 0 ? ss[r*C + tiisg]*args.scale + (float) pm[ic] : -INFINITY;
++            const float Mo = sM[r];
++            const float Mn = max(Mo, simd_max(s));
++            const float p  = exp(s - Mn);
++            const float ps = simd_sum(p);
++            ss[r*C + tiisg] = p;
++            if (tiisg == 0) {
++                const float f = exp(Mo - Mn);
++                sM[r] = Mn;
++                sS[r] = sS[r]*f + ps;
++                sd[r*8 + r] = f;
++            }
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++
++        // gather + dequantize V into the same buffer (K is no longer read)
++        for (int j = tiitg; j < C*D4; j += NT) {
++            const int c = j/D4, i = j%D4;
++            const int ic = si[c];
++            half4 val = 0.0h;
++            if (ic >= 0) {
++                deq_t4((device const kd4_t *) (v + (int64_t) ic*args.nb21) + i/nl, i%nl, val);
++            }
++            ((threadgroup half4 *) skv)[j] = val;
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++
++        // O = diag(f) O + P V over this simdgroup's columns
++        {
++            simdgroup_float8x8 mdg;
++            simdgroup_load(mdg, sd, 8);
++            simdgroup_float8x8 mp[C/8];
++            for (short cc = 0; cc < C/8; ++cc) {
++                simdgroup_load(mp[cc], ss + 8*cc, C);
++            }
++            for (short j = 0; j < NO; ++j) {
++                simdgroup_float8x8 acc;
++                simdgroup_multiply(acc, mdg, lo[j]);
++                for (short cc = 0; cc < C/8; ++cc) {
++                    simdgroup_half8x8 mv;
++                    simdgroup_load(mv, skv + 8*cc*D + sgitg*DS + 8*j, D);
++                    simdgroup_multiply_accumulate(acc, mp[cc], mv, acc);
++                }
++                lo[j] = acc;
++            }
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++    }
++
++    // O / S -> dst rows (token t, heads h*G + r)
++    threadgroup float * so = (threadgroup float *) skv;           // [8][D] floats fit in the C*D halfs
++    for (short j = 0; j < NO; ++j) {
++        simdgroup_store(lo[j], so + sgitg*DS + 8*j, D);
++    }
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    device float4 * dst4 = (device float4 *) dst;
++    for (int j = tiitg; j < 8*D4; j += NT) {
++        const int r = j/D4, i = j%D4;
++        if (r < G) {
++            const float  S   = sS[r];
++            const float  inv = S == 0.0f ? 0.0f : 1.0f/S;
++            const int64_t rid = (int64_t) i3*args.ne2*args.ne1 + (int64_t) t*args.ne1 + (h*G + r);
++            dst4[rid*D4 + i] = ((threadgroup float4 *) so)[j]*inv;
++        }
++    }
++}
++
++typedef decltype(kernel_flash_attn_ext_sparse_mma<half4, 1, dequantize_f16_t4, 256, false>) flash_attn_ext_sparse_mma_t;
++
++template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256")]]        kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, false>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256")]]       kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, false>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256")]]       kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, false>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256_qkf32")]]  kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, true>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256_qkf32")]] kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, true>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256_qkf32")]] kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, true>;
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 08bea2c..2599299 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -1614,6 +1614,7 @@ struct test_case {
+             }
+ 
+             double err = ud->tc->err(f1.data(), f2.data(), f1.size());
++            if (getenv("TBO_PRINT_ERR")) { fprintf(stderr, "[err] %s %.3e\n", ud->tc->vars().c_str(), err); }
+             if (err > ud->tc->max_err(ud->backend1)) {
+                 printf("[%s] ERR = %.9f > %.9f ", ggml_op_desc(t1), err, ud->tc->max_err(ud->backend1));
+                 //for (int i = 0; i < (int) f1.size(); i++) {
+@@ -15302,6 +15303,12 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+ 
+     // mixed quant and Q1_0 test cases
+     test_cases.emplace_back(new test_flash_attn_ext(64, 64, 4, {1, 1}, 128, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q8_0, GGML_TYPE_Q4_0));
++    // LOCAL (qwen4): sparse prefill, QSA shape (dk/dv 256, 2 kv heads x gqa 8, n_kv_max 2048) -- the sparse_mma kernel
++    for (ggml_type t : {GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q8_0}) {
++        for (int64_t kv : {4096, 16384}) {
++            test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, 64, true, false, 0, 0, GGML_PREC_F32, t, t, {0, 1, 2, 3}, true, false, 2048));
++        }
++    }
+     test_cases.emplace_back(new test_flash_attn_ext(64, 64, 4, {1, 1}, 128, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_F16));
+     test_cases.emplace_back(new test_flash_attn_ext(72, 72, 4, {1, 1}, 96, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q8_0));
+     test_cases.emplace_back(new test_flash_attn_ext(64, 64, 4, {1, 1}, 96, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F32));
+-- 
+2.50.1 (Apple Git-155)
+

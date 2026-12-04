@@ -215,3 +215,23 @@ op still reserved f16 K/V scratch + pad + split-KV temp. Sized 0 in sparse mode:
 Method notes: llama-perplexity keeps logits for the whole context (~8 GB at 8k with this vocab) -> use
 PPL_SCORE_LAST (patch 0004) for any long-ctx KL. A stride-0 K view with ne[3]=T made the always-reserved
 f16 scratch ~4.3 GB each and OOM'd the GPU after 21 min of swap: check reserved sizes before inventing views.
+
+## 2026-12-04: sparse FA on simdgroup matrices (patch 0009, GGML_METAL_FA_SPARSE_MMA=1, OFF by default)
+
+New Metal kernel `kernel_flash_attn_ext_sparse_mma`: one threadgroup per (token, KV head), the 8 GQA query heads as
+the rows of an 8x8-tile, the token's index list walked 32 cells at a time; K then V gathered + dequantized into
+threadgroup memory once per KV head (the vec kernel did it per query head), Q*K^T and P*V on simdgroup matrices,
+online softmax. Prefill only (ne01 > 32); decode keeps the vec kernel. `serve-qwen4.sh FA_MMA=1` turns it on.
+
+- FA per 512-token chunk at 16k depth: 718 -> 523 ms (profiler). End to end, ABBA pp1024 @ d16384, 120 s cooldowns:
+  old 135.4 / 176.3, new 204.9 / 204.7 t/s (non-overlapping; +16% vs the warmer old arm). tg32 unchanged (23-24).
+- Accuracy: test-backend-ops vs CPU, QSA shape (256/256, 2 kv heads x 8, nb 64, n_kv_max 2048): NMSE equal to the
+  vec kernel (q4_0/q8_0 ~1.6e-6 both, f16 3.9e-9 vs 3.7e-9). Model KL at 16k (code, last 1024 scored) vs the vec
+  kernel: 0.0016 (same top 98.9%). CONTROL: the vec kernel with only its summation order changed
+  (GGML_METAL_FA_SPARSE_NSG=2) gives 0.0016 (99.2%) against itself -- QSA's discrete top-k amplifies any rounding
+  difference to this floor. An fp32 Q*K^T variant (=2) cuts the f16 op error to 8.5e-13 but leaves the model KL at
+  0.0015, so the half Q*K^T is not the cause; =1 is kept.
+- Method lessons: a batch-split (ub) change is NOT a rounding control here (per-row kernels, KL exactly 0); force a
+  reduction-order change instead. Op-level NMSE cannot tell a bug from noise when the model amplifies; the
+  summation-order control can.
+- Pending: fresh-boot A/B through the router (`qwen4-35b-a3b-famma` entry), and tuning (C=64, more simdgroups).
