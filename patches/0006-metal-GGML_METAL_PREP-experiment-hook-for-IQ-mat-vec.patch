@@ -1,0 +1,239 @@
+From cdff4d077b3d9761ac74d32e568c32c247d71238 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 4 Dec 2026 12:28:49 -0700
+Subject: [PATCH] metal: GGML_METAL_PREP experiment hook for IQ mat-vec
+ constants
+
+GGML_METAL_PREP="N_R0_IQ2_XXS=8,N_SG_IQ2_XXS=4,..." overrides the #ifndef-guarded
+N_R0_/N_SG_/N_R0_*_SPLIT constants of IQ2_XXS/IQ2_XS/IQ2_S/IQ3_XXS in both the
+runtime-compiled Metal library (preprocessor macros) and the host-side dispatch,
+so a sweep needs no rebuild. Unset = stock values.
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp | 60 ++++++++++++++---------
+ ggml/src/ggml-metal/ggml-metal-device.m   |  8 +++
+ ggml/src/ggml-metal/ggml-metal-impl.h     | 24 +++++++++
+ 3 files changed, 68 insertions(+), 24 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 31dd8f9..12037dc 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -1054,6 +1054,18 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mm(ggml_meta
+     return res;
+ }
+ 
++// LOCAL (qwen4, experiment): host side of GGML_METAL_PREP (see ggml-metal-device.m)
++static int ggml_metal_prep_int(const char * name, int def) {
++    const char * e = getenv("GGML_METAL_PREP");
++    if (!e) return def;
++    const size_t n = strlen(name);
++    for (const char * p = e; p && *p; ) {
++        if (strncmp(p, name, n) == 0 && p[n] == '=') return atoi(p + n + 1);
++        p = strchr(p, ','); if (p) p++;
++    }
++    return def;
++}
++
+ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_metal_library_t lib, const ggml_tensor * op) {
+     GGML_TENSOR_LOCALS( int32_t, ne0, op->src[0], ne);
+     GGML_TENSOR_LOCALS( int32_t, ne1, op->src[1], ne);
+@@ -1173,38 +1185,38 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_meta
+             } break;
+         case GGML_TYPE_IQ2_XXS:
+             {
+-                nsg = N_SG_IQ2_XXS;
+-                nr0 = N_R0_IQ2_XXS;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_XXS", N_SG_IQ2_XXS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_XXS", N_R0_IQ2_XXS);
+                 smem = 256*8+128;
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_XXS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_XXS_SPLIT", N_R0_IQ2_XXS_SPLIT);
+                     split = true;
+                 }
+             } break;
+         case GGML_TYPE_IQ2_XS:
+             {
+-                nsg = N_SG_IQ2_XS;
+-                nr0 = N_R0_IQ2_XS;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_XS", N_SG_IQ2_XS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_XS", N_R0_IQ2_XS);
+                 smem = 512*8+128;
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_XS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_XS_SPLIT", N_R0_IQ2_XS_SPLIT);
+                     split = true;
+                 }
+             } break;
+         case GGML_TYPE_IQ3_XXS:
+             {
+-                nsg = N_SG_IQ3_XXS;
+-                nr0 = N_R0_IQ3_XXS;
++                nsg = ggml_metal_prep_int("N_SG_IQ3_XXS", N_SG_IQ3_XXS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ3_XXS", N_R0_IQ3_XXS);
+                 smem = 256*4+128;
+ 
+                 // split the rows across threads when there are fewer than 32 chunks per row
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ3_XXS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ3_XXS_SPLIT", N_R0_IQ3_XXS_SPLIT);
+                     split = true;
+                 }
+             } break;
+@@ -1222,12 +1234,12 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_meta
+             } break;
+         case GGML_TYPE_IQ2_S:
+             {
+-                nsg = N_SG_IQ2_S;
+-                nr0 = N_R0_IQ2_S;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_S", N_SG_IQ2_S);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_S", N_R0_IQ2_S);
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_S_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_S_SPLIT", N_R0_IQ2_S_SPLIT);
+                     split = true;
+                 }
+             } break;
+@@ -1485,38 +1497,38 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_id(ggml_m
+             } break;
+         case GGML_TYPE_IQ2_XXS:
+             {
+-                nsg = N_SG_IQ2_XXS;
+-                nr0 = N_R0_IQ2_XXS;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_XXS", N_SG_IQ2_XXS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_XXS", N_R0_IQ2_XXS);
+                 smem = 256*8+128;
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_XXS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_XXS_SPLIT", N_R0_IQ2_XXS_SPLIT);
+                     split = true;
+                 }
+             } break;
+         case GGML_TYPE_IQ2_XS:
+             {
+-                nsg = N_SG_IQ2_XS;
+-                nr0 = N_R0_IQ2_XS;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_XS", N_SG_IQ2_XS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_XS", N_R0_IQ2_XS);
+                 smem = 512*8+128;
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_XS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_XS_SPLIT", N_R0_IQ2_XS_SPLIT);
+                     split = true;
+                 }
+             } break;
+         case GGML_TYPE_IQ3_XXS:
+             {
+-                nsg = N_SG_IQ3_XXS;
+-                nr0 = N_R0_IQ3_XXS;
++                nsg = ggml_metal_prep_int("N_SG_IQ3_XXS", N_SG_IQ3_XXS);
++                nr0 = ggml_metal_prep_int("N_R0_IQ3_XXS", N_R0_IQ3_XXS);
+                 smem = 256*4+128;
+ 
+                 // split the rows across threads when there are fewer than 32 chunks per row
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ3_XXS_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ3_XXS_SPLIT", N_R0_IQ3_XXS_SPLIT);
+                     split = true;
+                 }
+             } break;
+@@ -1534,12 +1546,12 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_id(ggml_m
+             } break;
+         case GGML_TYPE_IQ2_S:
+             {
+-                nsg = N_SG_IQ2_S;
+-                nr0 = N_R0_IQ2_S;
++                nsg = ggml_metal_prep_int("N_SG_IQ2_S", N_SG_IQ2_S);
++                nr0 = ggml_metal_prep_int("N_R0_IQ2_S", N_R0_IQ2_S);
+ 
+                 const int nb32 = ne00/32;
+                 if (nb32 < 32 && (32 % nb32) == 0) {
+-                    nr0 = N_R0_IQ2_S_SPLIT;
++                    nr0 = ggml_metal_prep_int("N_R0_IQ2_S_SPLIT", N_R0_IQ2_S_SPLIT);
+                     split = true;
+                 }
+             } break;
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
+index 50e8fd9..b6915bc 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.m
++++ b/ggml/src/ggml-metal/ggml-metal-device.m
+@@ -468,6 +468,14 @@ ggml_metal_library_t ggml_metal_library_init(ggml_metal_device_t dev) {
+ #if GGML_METAL_EMBED_LIBRARY
+     [prep setObject:@"1" forKey:@"GGML_METAL_EMBED_LIBRARY"];
+ #endif
++    // LOCAL (qwen4, experiment): GGML_METAL_PREP="NAME=val,..." overrides #ifndef-guarded kernel constants;
++    // ggml-metal-device.cpp reads the same string for the host-side dispatch values.
++    if (getenv("GGML_METAL_PREP")) {
++        for (NSString * kv in [[NSString stringWithUTF8String:getenv("GGML_METAL_PREP")] componentsSeparatedByString:@","]) {
++            NSArray * p = [kv componentsSeparatedByString:@"="];
++            if (p.count == 2) { [prep setObject:p[1] forKey:p[0]]; }
++        }
++    }
+ 
+ #if GGML_METAL_EMBED_LIBRARY
+     GGML_LOG_INFO("%s: using embedded metal library\n", __func__);
+diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
+index 8b11aed..8423cc3 100644
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -78,21 +78,45 @@
+ #define N_SG_IQ1_M 2
+ #define N_R0_IQ1_M_SPLIT 8
+ 
++#ifndef N_R0_IQ2_XXS
+ #define N_R0_IQ2_XXS 4
++#endif
++#ifndef N_SG_IQ2_XXS
+ #define N_SG_IQ2_XXS 2
++#endif
++#ifndef N_R0_IQ2_XXS_SPLIT
+ #define N_R0_IQ2_XXS_SPLIT 8
++#endif
+ 
++#ifndef N_R0_IQ2_XS
+ #define N_R0_IQ2_XS 4
++#endif
++#ifndef N_SG_IQ2_XS
+ #define N_SG_IQ2_XS 2
++#endif
++#ifndef N_R0_IQ2_XS_SPLIT
+ #define N_R0_IQ2_XS_SPLIT 8
++#endif
+ 
++#ifndef N_R0_IQ2_S
+ #define N_R0_IQ2_S 4
++#endif
++#ifndef N_SG_IQ2_S
+ #define N_SG_IQ2_S 2
++#endif
++#ifndef N_R0_IQ2_S_SPLIT
+ #define N_R0_IQ2_S_SPLIT 8
++#endif
+ 
++#ifndef N_R0_IQ3_XXS
+ #define N_R0_IQ3_XXS 4
++#endif
++#ifndef N_SG_IQ3_XXS
+ #define N_SG_IQ3_XXS 2
++#endif
++#ifndef N_R0_IQ3_XXS_SPLIT
+ #define N_R0_IQ3_XXS_SPLIT 8
++#endif
+ 
+ #define N_R0_IQ3_S 4
+ #define N_SG_IQ3_S 2
+-- 
+2.50.1 (Apple Git-155)
+

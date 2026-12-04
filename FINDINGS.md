@@ -127,3 +127,27 @@ takes its own 2 rows (nr0 = 8 per simdgroup) and reduces with three `simd_shuffl
   tg64 old 23.62 / 23.16, split 24.81 / 25.09 -> **+6%**. pp512 unchanged (prefill uses mul_mm).
   Swap rose to ~3 GB mid-run (machine not idle); ABBA order absorbs the drift.
 - This recovers the +5% the rejected IQ4_NL re-type bought, without its KL cost.
+
+## 2026-12-04: expert (IQ) mat-vec kernels -- three rewrites, none beat stock (closed)
+
+Routed experts are ~8 ms of a ~41 ms token by the op table (24 layers IQ2_XXS gate/up 56 us x2 + IQ2_XS down
+77; 8 x IQ2_XS/IQ2_S 212 us; 8 x IQ2_S/IQ3_XXS 224 us), ~38 GB/s on 2-bit bytes where Q4_0 reaches ~105 GB/s at
+the same shape. Inkling's lane-balanced patch does not apply (K=2048 -> 64 chunks, K=512 -> 16: both already
+balanced). Tried, each correct (test-backend-ops incl. Q4_PERF shapes) and each no faster:
+- **rows/simdgroup x simdgroups/threadgroup sweep** (`bench/mv-sweep.sh`, patch 0006 `GGML_METAL_PREP` hook, no
+  rebuild per point): stock (nr0 4 / split 8, nsg 2) is already the optimum; nsg 1 is WRONG for IQ2_XXS (the
+  grid load needs >= 64 lanes -- 25/75 tests fail), which the sweep catches.
+- **Inkling's vectorized form** (float4 y, sign via XOR on the float sign bit, `dot` with the uchar4 grid) on
+  all four types: SLOWER, e.g. IQ2_XXS 58/62 -> 75/77 us (interleaved builds). It won on Inkling's K=2304
+  shapes, not here.
+- **half-precision pre-expanded grid + sign tables in threadgroup memory**: 57 -> 62 us.
+- Ablation (IQ2_XXS, macros): table load ~0 us; removing the dequant math leaves 35 / 47 us -- the
+  memory-access pattern alone runs at ~62 GB/s. The kernel is latency-bound, not formulation-bound.
+Kept: stock IQ kernels; patch 0006 (sweep hook, inert when unset).
+
+**Where the rest of the token goes** (op table x call counts, real shapes): output Q5_K 4.47 ms, qkvz Q4_K
+30 x 152 us = 4.6 ms (~93 GB/s), experts ~8 ms, linear_attn_out Q6_K 30 x 63 us = 1.9 ms (~109 GB/s -- the
+serialized profiler's 117 us/call is cold-cache inflation), hc_gate 1.2 ms (patch 0005), hc_down Q8_0 81 x 16 us
+= 1.3 ms. Matmuls sum to ~25 ms; the remaining ~15 ms is spread over 2,382 kernels/token of small ops and
+dispatch gaps. **Next target: kernel count** (fusion of the hc_* / gate / norm chains; Inkling's graph dedupe
+7,489 -> 6,150 kernels was +7%).
