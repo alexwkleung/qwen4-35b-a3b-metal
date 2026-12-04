@@ -178,3 +178,15 @@ Q8_0 178 MB, shared experts Q8_0 133 MB, router F32 84 MB (40 x 2 MB).
   MB/token: KL wiki 0.2132 (+0.0083, ~1 SE), code 0.1323 (+0.0026); same-top 82.9 -> 81.7% wiki, 93.5 -> 92.9% code.
   **tg64 ABBA, router + output Q4_K: stock 24.74 / 25.73, both 27.24 / 27.24 -> +~6% on top of the router.**
 - pp512 unchanged within noise (~220-229) for both. Machine not fresh (swap ~2.9 GB, level 81-85); ABBA.
+
+## 2026-12-04: serving files (local-llm-setup PR #47)
+
+Internal `~/llm-models/gguf/Qwen4-35B-A3B/UD-IQ2_XXS/`:
+- `*-rbf16-00001-of-00002.gguf` -- unsloth's trunk with routers BF16 (entry `qwen4-35b-a3b`). unsloth's own trunk was
+  deleted for disk: it is this file with the routers widened back to F32 (exact), or re-download from HF.
+- `*-rbf16-oq4k-00001-of-00002.gguf` -- + output head Q4_K (entry `qwen4-35b-a3b-oq4k`, A/B arm).
+- `*-00002-of-00002.gguf` -- the n-gram table, shared by both through `*-rbf16{,-oq4k}-00002-of-00002.gguf` symlinks.
+Verified: only `ffn_gate_inp` (and `output` in oq4k) differ from unsloth's trunk; every BF16 router expands to the
+Q8_0 trunk's F32 router exactly. Launcher `serve-qwen4.sh`: 64k, q4_0 KV, ub 512, card sampling, 4 checkpoints at
+tool/assistant starts. Smoke test through the router: 25.3 vs 26.6 t/s, tool calls and reasoning split OK.
+Memory level 7-8 after a 64k load on a non-fresh machine (2.7 GB swap). Pending: fresh-boot A/B in real use.
