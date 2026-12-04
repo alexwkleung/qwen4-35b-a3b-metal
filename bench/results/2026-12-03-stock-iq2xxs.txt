@@ -1,0 +1,6 @@
+# 2026-12-03 stock baseline: BASE 59b716523, 0 patches, unsloth UD-IQ2_XXS + IQ4_NL table
+# llama-bench -ngl 99 -fa 1 -p 512 -n 64 -r 3, ub 512 default, after a 60 s idle (memory level 82)
+| model                          |       size |     params | backend    | threads |  fa |            test |                  t/s |
+| ------------------------------ | ---------: | ---------: | ---------- | ------: | --: | --------------: | -------------------: |
+| qwen4exp 35B.A3B IQ2_XXS - 2.0625 bpw |  21.78 GiB |    56.38 B | MTL,BLAS   |       4 |   1 |           pp512 |       213.28 ± 14.22 |
+| qwen4exp 35B.A3B IQ2_XXS - 2.0625 bpw |  21.78 GiB |    56.38 B | MTL,BLAS   |       4 |   1 |            tg64 |         23.48 ± 0.11 |
