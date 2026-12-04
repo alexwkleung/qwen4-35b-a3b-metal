@@ -151,3 +151,18 @@ serialized profiler's 117 us/call is cold-cache inflation), hc_gate 1.2 ms (patc
 = 1.3 ms. Matmuls sum to ~25 ms; the remaining ~15 ms is spread over 2,382 kernels/token of small ops and
 dispatch gaps. **Next target: kernel count** (fusion of the hc_* / gate / norm chains; Inkling's graph dedupe
 7,489 -> 6,150 kernels was +7%).
+
+## 2026-12-04: kernel count is NOT the lever here (measured)
+
+Decode GDN layer = ~49 kernels (server graph, `GGML_METAL_GRAPH_DEBUG=1`), ~13 of them matmuls. The router
+normalisation is already in the 6-op top-k fusion on the server path. Priced a kernel directly: an env switch
+chained N no-op `ggml_scale(x, 1)` after each `hc_mixed` (80 sites). N=5 added **405 kernels/token** (2,382 ->
+2,787, profiler-confirmed) and moved tg64 24.90 -> 24.61 (ABAB, n=2 each): **~0.7 us per dependent small
+kernel**. Fusing away even 300 small ops would buy ~1%; Inkling's dedupe win came from removing real work, not
+dispatches. Experiment code removed.
+
+Also: the serialized profiler (`GGML_METAL_PROFILE`) idles the GPU between ops, so large kernels run at a lower
+clock -- the output head reads 12.4 ms there vs 4.48 ms in test-backend-ops. Rank big ops by the op table.
+Bytes/token: ~2.07 GB (always-on 1.66 GiB + experts 0.27) at ~40 ms = ~51 GB/s effective, vs ~90 achievable.
+Largest always-on items: output head Q5_K 350 MB, qkvz 425 MB (30 x 14.2), linear_attn_out 206 MB, hc_down_inject
+Q8_0 178 MB, shared experts Q8_0 133 MB, router F32 84 MB (40 x 2 MB).
