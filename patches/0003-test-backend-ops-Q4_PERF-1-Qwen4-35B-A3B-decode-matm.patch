@@ -1,0 +1,53 @@
+From b6782be235cd03cf6b16c785a78635230efe1283 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Thu, 3 Dec 2026 21:24:03 -0700
+Subject: [PATCH] test-backend-ops: Q4_PERF=1 -> Qwen4-35B-A3B decode matmul
+ shapes
+
+---
+ tests/test-backend-ops.cpp | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 520f314..d6b1620 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -15964,6 +15964,35 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+ 
++    // LOCAL (qwen4): Q4_PERF=1 -> only Qwen4-35B-A3B's decode matmul shapes (hidden 2048, 256 experts top-8 of
++    // width 512, hyper-connections 4 x 2048 with rank 256, vocab 248320). Q4_PERF_TYPES filters by type name,
++    // Q4_PERF_BS sets n (1 = decode).
++    if (getenv("Q4_PERF")) {
++        const char * tl = getenv("Q4_PERF_TYPES");
++        std::vector<ggml_type> types;
++        for (ggml_type t : {GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ2_S, GGML_TYPE_IQ3_XXS, GGML_TYPE_IQ3_S,
++                            GGML_TYPE_IQ4_NL, GGML_TYPE_IQ4_XS, GGML_TYPE_Q4_0, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1,
++                            GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, GGML_TYPE_BF16, GGML_TYPE_F16}) {
++            if (!tl || strstr(tl, ggml_type_name(t))) types.push_back(t);
++        }
++        const int bs = getenv("Q4_PERF_BS") ? atoi(getenv("Q4_PERF_BS")) : 1;
++        for (ggml_type t : types) {
++            const int64_t blk = ggml_blck_size(t);
++            test_cases.emplace_back(new test_mul_mat_id(t, GGML_TYPE_F32, 256, 8, false, 512, bs, 2048));   // ffn_{gate,up}_exps
++            if (512 % blk == 0) {
++                test_cases.emplace_back(new test_mul_mat_id(t, GGML_TYPE_F32, 256, 8, false, 2048, bs, 512)); // ffn_down_exps
++            }
++            if (256 % blk == 0) {
++                test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32, 8192, bs, 256, {1, 1}, {1, 1}));  // hc_*_up (hc_gate)
++            }
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32, 260, bs, 8192, {1, 1}, {1, 1}));      // hc_*_down_inject
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32, 12288, bs, 2048, {1, 1}, {1, 1}));    // linear_attn_qkvz
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32, 2048, bs, 4096, {1, 1}, {1, 1}));     // ssm_out
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32, 248320, bs, 2048, {1, 1}, {1, 1}));   // output
++        }
++        return test_cases;
++    }
++
+     test_cases.emplace_back(new test_timestep_embedding());
+     test_cases.emplace_back(new test_timestep_embedding(GGML_TYPE_F32, {32769, 1, 1, 1}, 4096, 10000));
+     test_cases.emplace_back(new test_timestep_embedding(GGML_TYPE_F32, {65, 1, 1, 1}, 1, 10000));
+-- 
+2.50.1 (Apple Git-155)
+
