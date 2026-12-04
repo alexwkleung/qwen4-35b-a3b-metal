@@ -73,3 +73,42 @@ llama.cpp source, last 1024 tokens of each chunk scored, i.e. positions ~31k-32k
 2,382 kernels/token. Output head Q5_K 11% (57 GB/s); `linear_attn_qkvz` Q4_K 9.6% (~83 GB/s); **`hc_gate`
 (80 x [256 -> 8192] Q4_K mat-vecs) 8.0% at ~22 GB/s** -- k=256 is one Q4_K block per row; routed experts
 (IQ2_XXS/XS/S) ~16% at ~33 GB/s; elementwise (sigmoid, scale, norm, clamp, concat) ~10%.
+
+## 2026-12-04: clean-boot speed, op table, weight re-types (none pass)
+
+**Clean boot** (Chrome/Nori closed, 0 swap, `bench/clean-session.sh`): stock pp512 236 (cold first run; warm runs
+~275-278) / tg64 23.95. **KV type does not change decode speed**: f16 / q8_0 / q4_0 all 23.5-23.9 t/s at depth
+0 and ~22.4 at depth 16384 (ABBA, `bench/kv-longctx.sh speed`). 16k depth costs ~6% -- QSA's fixed budget.
+
+**Op table** (`Q4_PERF=1 test-backend-ops perf`, patch 0003, `tools/opstable.py`; results/2026-12-04-clean-session):
+- `hc_*_up` [256 -> 8192] x80/token: Q4_K 50.5 us, IQ4_NL 30.0, Q4_0 26.7; every type has a ~24 us floor at this
+  shape (latency-bound, not bandwidth).
+- output head: Q5_K 4,484 us, Q6_K 4,369, Q8_0 5,507.
+- experts barely depend on bits at decode: IQ3_XXS gate/up 60.5 us vs IQ2_XXS 58.1.
+
+**Splice tooling** (`tools/extract.py` + `llama-quantize` + `tools/splice.py`): re-type a few tensors from the
+Q8_0 trunk and splice them into unsloth's file, everything else byte-identical. Identity splice reproduces
+unsloth's file exactly (`cmp`). `--merge-gate-up` builds `ffn_gate_up_exps` (exact; PPL identical to stock).
+
+**Speed A/B** (interleaved stock/merge/all/all/merge/stock, `bench/ab-speed.sh`): tg64 stock 24.05, merge-only
+24.13 (no gain -- the op-level estimate did not survive end to end), merge + `hc_*_up` IQ4_NL + output Q6_K
+25.23 (+4.9%). Warm pp512 ~275 for all three.
+
+**Weight KL vs the Q8_0 trunk** (`bench/kl-run.sh`; reference on CPU streamed from the SanDisk, 110 s/chunk; arms on
+Metal, f16 KV, same IQ4_NL n-gram table via `--ple`; 6 x 2048, second half scored):
+
+| arm | wiki KL | code KL | same top (wiki/code) |
+|---|---|---|---|
+| stock UD-IQ2_XXS | 0.2049 ± 0.0050 | 0.1297 ± 0.0057 | 82.9 / 93.5% |
+| output Q6_K (from Q8_0) | 0.2042 | 0.1296 | 82.8 / 93.4% |
+| `hc_*_up` IQ4_NL (from Q8_0) | 0.2191 | 0.1511 | 82.9 / 92.5% |
+| `hc_*_up` Q8_0 (copied) | 0.2152 | 0.1341 | 83.0 / 93.4% |
+| CPU: stock / `hc_*_up` Q8_0 (code) | | 0.1309 / 0.1332 | |
+
+- **No re-type passes.** Output Q6_K is neutral (not worth 60 MiB). `hc_*_up` IQ4_NL is ~3 sigma worse on both
+  corpora (symmetric 32-blocks vs Q4_K's per-block mins). A near-lossless Q8_0 copy is no better than unsloth's
+  Q4_K: the 2-bit experts dominate the error, so `hc_*_up` precision is not a lever.
+- **Not a Metal bug**: test-backend-ops MUL_MAT k=256 passes 1273/1273 vs CPU, and CPU-only arms reproduce the
+  Metal numbers (stock 0.1309 vs 0.1297).
+- Weights stay **unsloth's UD-IQ2_XXS unmodified**. The `hc_*_up` speedup (~5%) has to come from a kernel for
+  Q4_K at k=256, not a re-type.
