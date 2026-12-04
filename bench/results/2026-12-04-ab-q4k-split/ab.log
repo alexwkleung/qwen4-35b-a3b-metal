@@ -1,0 +1,16 @@
+[11:42:31] arm 1 old level=69 swap=0.00M
+  old                 pp512         224.53 ± 11.27 
+  old                  tg64           23.62 ± 0.11 
+[11:43:22] cooldown 120s
+[11:45:23] arm 2 split level=83 swap=2635.69M
+  split               pp512          223.63 ± 4.25 
+  split                tg64           24.81 ± 0.30 
+[11:45:55] cooldown 120s
+[11:47:55] arm 3 split level=84 swap=3014.62M
+  split               pp512          223.45 ± 1.27 
+  split                tg64           25.09 ± 0.17 
+[11:48:22] cooldown 120s
+[11:50:22] arm 4 old level=82 swap=2774.56M
+  old                 pp512         207.70 ± 25.23 
+  old                  tg64           23.16 ± 0.52 
+[11:50:55] cooldown 120s

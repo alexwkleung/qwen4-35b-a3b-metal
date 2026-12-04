@@ -1,0 +1,127 @@
+From cda8309e12314a84f9c78c6b09b965b1b150c763 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 4 Dec 2026 11:52:43 -0700
+Subject: [PATCH] metal: Q4_K mat-vec split for single-block rows (ne00 == 256)
+
+At k = 256 a Q4_K row is one block, and the mat-vec kernel hands blocks to
+four 8-lane groups, so 24 of 32 lanes idled. With FC_mul_mv_split each lane
+group takes its own rows (nr0 = 8 per simdgroup) and reduces over 8 lanes.
+Qwen4-35B-A3B hc_*_up [256 -> 8192], 80 calls/token: 50.5 -> 14.6 us/call,
+decode +6% (ABBA). GGML_METAL_Q4K_NOSPLIT=1 restores the old path.
+mul_mv_id is unchanged.
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp |  7 +++++
+ ggml/src/ggml-metal/ggml-metal-impl.h     |  1 +
+ ggml/src/ggml-metal/kernels/mul_mv.metal  | 34 +++++++++++++++++++----
+ 3 files changed, 37 insertions(+), 5 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 7f3cb70..31dd8f9 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -1153,6 +1153,13 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_meta
+             {
+                 nsg = N_SG_Q4_K;
+                 nr0 = N_R0_Q4_K;
++
++                // one block per row (e.g. Qwen4's hc_*_up, k = 256): give each 8-lane group its own rows
++                static const bool nosplit = getenv("GGML_METAL_Q4K_NOSPLIT") != nullptr; // A/B switch
++                if (ne00 == 256 && !nosplit) {  // QK_K
++                    nr0 = N_R0_Q4_K_SPLIT;
++                    split = true;
++                }
+             } break;
+         case GGML_TYPE_Q5_K:
+             {
+diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
+index 8a57137..8b11aed 100644
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -62,6 +62,7 @@
+ 
+ #define N_R0_Q4_K 2
+ #define N_SG_Q4_K 2
++#define N_R0_Q4_K_SPLIT 8
+ 
+ #define N_R0_Q5_K 1
+ #define N_SG_Q5_K 2
+diff --git a/ggml/src/ggml-metal/kernels/mul_mv.metal b/ggml/src/ggml-metal/kernels/mul_mv.metal
+index 0887350..80ad820 100644
+--- a/ggml/src/ggml-metal/kernels/mul_mv.metal
++++ b/ggml/src/ggml-metal/kernels/mul_mv.metal
+@@ -1545,7 +1545,14 @@ void kernel_mul_mv_q4_K_f32_impl(
+     const int r1 = tgpig.y;
+     const int im = tgpig.z;
+ 
+-    const int first_row = (r0 * NSG + sgitg) * nr0;
++    // FC_mul_mv_split (only set for ne00 == QK_K, a single block per row): the four 8-lane groups would
++    // otherwise share that one block and three of them would idle; instead each group takes its own
++    // nr0/4 rows and reduces over its 8 lanes.
++    const bool  split = FC_mul_mv_split;
++    const short nrg   = split ? nr0/4 : nr0;   // rows handled by this lane group
++    const short ib0   = split ? 0     : ix;    // first block of this lane group
++
++    const int first_row = (r0 * NSG + sgitg) * nr0 + (split ? ix * nrg : 0);
+ 
+     const uint i12 = im%FC_mul_mv_ne12;
+     const uint i13 = im/FC_mul_mv_ne12;
+@@ -1561,12 +1568,12 @@ void kernel_mul_mv_q4_K_f32_impl(
+ 
+     float sumf[nr0]={0.f};
+ 
+-    device const float * y4 = y + ix * QK_K + 64 * iq + 8 * ir;
++    device const float * y4 = y + ib0 * QK_K + 64 * iq + 8 * ir;
+ 
+     uint16_t sc16[4];
+     thread const uint8_t * sc8 = (thread const uint8_t *)sc16;
+ 
+-    for (int ib = ix; ib < nb; ib += 4) {
++    for (int ib = ib0; ib < nb; ib += 4) {
+         float4 sumy = {0.f, 0.f, 0.f, 0.f};
+ 
+         for (short i = 0; i < 8; ++i) {
+@@ -1580,7 +1587,7 @@ void kernel_mul_mv_q4_K_f32_impl(
+         device const uint16_t * q1 = (device const uint16_t *)x[ib].qs + 16 * iq + 4 * ir;
+         device const half     * dh = &x[ib].d;
+ 
+-        for (short row = 0; row < nr0; row++) {
++        for (short row = 0; row < nrg; row++) {
+             sc16[0] = sc[0] & kmask1;
+             sc16[1] = sc[2] & kmask1;
+             sc16[2] = ((sc[4] >> 0) & kmask2) | ((sc[0] & kmask3) >> 2);
+@@ -1618,6 +1625,19 @@ void kernel_mul_mv_q4_K_f32_impl(
+ 
+     device float * dst_f32 = (device float *) dst + (int64_t)im*args.ne0*args.ne1 + (int64_t)r1*args.ne0;
+ 
++    if (split) {
++        for (short row = 0; row < nrg; ++row) {
++            float s = sumf[row];
++            s += simd_shuffle_xor(s, 4);
++            s += simd_shuffle_xor(s, 2);
++            s += simd_shuffle_xor(s, 1);
++            if (it == 0 && first_row + row < args.ne0) {
++                dst_f32[first_row + row] = s;
++            }
++        }
++        return;
++    }
++
+     for (int row = 0; row < nr0 && first_row + row < args.ne0; ++row) {
+         float sum_all = simd_sum(sumf[row]);
+         if (tiisg == 0) {
+@@ -1636,7 +1656,11 @@ kernel void kernel_mul_mv_q4_K_f32(
+         ushort tiisg[[thread_index_in_simdgroup]],
+         ushort sgitg[[simdgroup_index_in_threadgroup]]) {
+ 
+-    kernel_mul_mv_q4_K_f32_impl<N_R0_Q4_K, constant ggml_metal_kargs_mul_mv &>(args, src0, src1, dst, nullptr, tgpig, tiisg, sgitg);
++    if (FC_mul_mv_split) {
++        kernel_mul_mv_q4_K_f32_impl<N_R0_Q4_K_SPLIT, constant ggml_metal_kargs_mul_mv &>(args, src0, src1, dst, nullptr, tgpig, tiisg, sgitg);
++    } else {
++        kernel_mul_mv_q4_K_f32_impl<N_R0_Q4_K, constant ggml_metal_kargs_mul_mv &>(args, src0, src1, dst, nullptr, tgpig, tiisg, sgitg);
++    }
+ }
+ 
+ template<int nr0, typename args_t>
+-- 
+2.50.1 (Apple Git-155)
+

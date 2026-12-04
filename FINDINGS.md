@@ -112,3 +112,18 @@ Metal, f16 KV, same IQ4_NL n-gram table via `--ple`; 6 x 2048, second half score
   Metal numbers (stock 0.1309 vs 0.1297).
 - Weights stay **unsloth's UD-IQ2_XXS unmodified**. The `hc_*_up` speedup (~5%) has to come from a kernel for
   Q4_K at k=256, not a re-type.
+
+## 2026-12-04: patch 0005 -- Q4_K mat-vec split for single-block rows (+6% decode)
+
+At k = 256 a Q4_K row is ONE 256-weight block, and `kernel_mul_mv_q4_K_f32` assigns blocks to four 8-lane
+groups (`ib = ix; ib += 4`), so 24 of 32 lanes idled -- the "~24 us floor" in the op table was really
+this. Under `FC_mul_mv_split` (set for ne00 == 256, the same mechanism the IQ kernels use) each 8-lane group
+takes its own 2 rows (nr0 = 8 per simdgroup) and reduces with three `simd_shuffle_xor`s.
+- **Op**: hc_*_up [256 -> 8192] Q4_K 50.5 -> **14.6 us/call** (IQ4_NL 29, Q4_0 25 on the stock kernels).
+  80 calls/token -> ~2.9 ms/token saved. Weights untouched: unsloth's Q4_K, so KL is unchanged.
+- **Correct**: test-backend-ops MUL_MAT 2782/2782 (70 Q4_K k=256 cases), MUL_MAT_ID 1209/1209;
+  PPL with every token through mat-vec (`-ub 1`): 1.9591 old vs 1.9587 split (reduction order).
+- **End to end** (ABBA, `bench/ab-speed.sh`, one binary, `GGML_METAL_Q4K_NOSPLIT=1` = old path):
+  tg64 old 23.62 / 23.16, split 24.81 / 25.09 -> **+6%**. pp512 unchanged (prefill uses mul_mm).
+  Swap rose to ~3 GB mid-run (machine not idle); ABBA order absorbs the drift.
+- This recovers the +5% the rejected IQ4_NL re-type bought, without its KL cost.
