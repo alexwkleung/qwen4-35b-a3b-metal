@@ -235,3 +235,13 @@ online softmax. Prefill only (ne01 > 32); decode keeps the vec kernel. `serve-qw
   reduction-order change instead. Op-level NMSE cannot tell a bug from noise when the model amplifies; the
   summation-order control can.
 - Pending: fresh-boot A/B through the router (`qwen4-35b-a3b-famma` entry), and tuning (C=64, more simdgroups).
+
+## 2026-12-04: fresh-boot A/B (bench/freshboot-ab.sh, results/2026-12-04-freshboot/)
+
+Booted 5 min, load < 4, level 90, swap 0, Chrome/Nori closed. Swap stayed 0.00M through every arm.
+- **oq4k decode**, tg64 @ d0 ABBA: base 25.49 / 25.99, oq4k 26.88 / 27.03 -> +4-6%, non-overlapping (min level 16-17, wired ~11.85 GiB).
+- **sparse_mma prefill at depth**, pp1024 @ d32768 ABBA: vec 161.5 / 146.5, mma 177.4 / 172.9 -> +14%, non-overlapping;
+  tg32 22.1 / 20.9 vs 22.2 / 21.7 (unchanged); arm wall (~ the 0->32k fill) 175 / 189 vs 165 / 164 s. Min level 8-10, wired 12.5-12.8 GiB both.
+- **End to end at the served config** (serve-qwen4.sh 65536 512, q4_0 KV, 60,000-token prompt, n=1 each, base first, 300 s cooldown):
+  vec 362.3 s (165.6 t/s), decode 19.34 t/s; mma **305.9 s (196.1 t/s)**, decode 18.57 t/s. Min level 10 / 9, wired 12.59 GiB both.
+  -> a 60k fill costs ~1 min less. The decode gap is within n=1 noise (decode never runs the new kernel; tied at 32k).

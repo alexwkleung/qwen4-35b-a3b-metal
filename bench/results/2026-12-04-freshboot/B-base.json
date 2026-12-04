@@ -1,0 +1,11 @@
+{
+ "cache_n": 0,
+ "prompt_n": 60000,
+ "prompt_ms": 362347.005,
+ "prompt_per_token_ms": 6.03911675,
+ "prompt_per_second": 165.58712828328746,
+ "predicted_n": 128,
+ "predicted_ms": 6566.956,
+ "predicted_per_token_ms": 51.70831496062992,
+ "predicted_per_second": 19.339249417842908
+}
