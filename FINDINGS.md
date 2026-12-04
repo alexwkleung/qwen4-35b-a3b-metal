@@ -190,3 +190,28 @@ Verified: only `ffn_gate_inp` (and `output` in oq4k) differ from unsloth's trunk
 Q8_0 trunk's F32 router exactly. Launcher `serve-qwen4.sh`: 64k, q4_0 KV, ub 512, card sampling, 4 checkpoints at
 tool/assistant starts. Smoke test through the router: 25.3 vs 26.6 t/s, tool calls and reasoning split OK.
 Memory level 7-8 after a 64k load on a non-fresh machine (2.7 GB swap). Pending: fresh-boot A/B in real use.
+
+## 2026-12-04: long-context prefill
+
+Depth curve (ub 512, q4_0 KV, n=1, non-fresh machine): pp512 220 / 177 / 149 / 148 t/s and tg32 25.2 / 23.5 / 23.3 /
+21.7 at depth 0 / 8k / 16k / 32k. ub 1024 / 2048 are SLOWER at 16k (135 / 119 vs 132-142): ub 512 stays.
+
+Where depth goes (GGML_METAL_PROFILE, 512-token chunk): FLASH_ATTN_EXT 718 ms at 16k, 728 ms at 32k (~30%); the
+indexer 38 -> 76 ms; top-k ~10 ms. FA is FLAT past 16k because QSA already runs llama.cpp's sparse FA path
+(`n_kv_max` = n_sel = 2051 -> per-token index lists -> vec kernel over the selected cells only). Dense tile skipping
+would not have helped anyway: `tools/mask-dump` measured only 17.8% of 8x64 FA tiles fully masked at 16k (12.5%
+density; even 1x16 tiles reach 71%) -- the selected blocks are scattered.
+
+TRIED, REVERTED: GQA-grouped sparse FA (8 query heads of a kv group as the FA query rows, one mask row per token,
+Q heads per threadgroup sharing each K/V load). Exact (KL 0), but FA 718 ms (1 head/TG) -> 826 (2) -> 1193 (4).
+The 8x re-reads hit cache; the vec kernel is compute/occupancy bound (~174 GFLOP/chunk at ~0.24 TFLOPS, scalar
+dots), and fewer fatter threadgroups lose parallelism. The remaining lever is a simdgroup-matrix sparse kernel
+(gather 8 heads x 32 selected cells per tile) -- not attempted.
+
+KEPT, patch 0008: the sparse path never dequantizes or pads the KV and runs one workgroup for large batches, but the
+op still reserved f16 K/V scratch + pad + split-KV temp. Sized 0 in sparse mode: MTL0 compute buffer at 64k
+365.4 -> 209.0 MiB, KL 0 vs before (16k, last 1024 scored), server smoke test OK.
+
+Method notes: llama-perplexity keeps logits for the whole context (~8 GB at 8k with this vocab) -> use
+PPL_SCORE_LAST (patch 0004) for any long-ctx KL. A stride-0 K view with ne[3]=T made the always-reserved
+f16 scratch ~4.3 GB each and OOM'd the GPU after 21 min of swap: check reserved sizes before inventing views.

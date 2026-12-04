@@ -1,0 +1,64 @@
+From ac8b74dae00eceb805ae889f6d935237a14e0012 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 4 Dec 2026 15:12:23 -0700
+Subject: [PATCH] metal: FA sparse path reserves no f16 KV / pad / split-KV
+ scratch it never uses
+
+-156 MiB compute buffer at 64k (365.4 -> 209.0 MiB) on qwen4exp QSA; exact (KL 0 vs before at 16k).
+---
+ ggml/src/ggml-metal/ggml-metal-ops.cpp | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 8856ef2..6da2cb9 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -3479,6 +3479,11 @@ static size_t ggml_metal_op_flash_attn_ext_kv_f16_k_size(const ggml_tensor * op)
+ 
+     GGML_TENSOR_LOCALS( int32_t, ne1, op->src[1], ne);
+ 
++    // the sparse path reads the KV inline and never dequantizes it
++    if (ggml_metal_op_flash_attn_ext_n_kv_max_sparse(op) > 0) {
++        return 0;
++    }
++
+     return GGML_PAD(sizeof(ggml_fp16_t)*(size_t) ne10*ne11*ne12*ne13, 16);
+ }
+ 
+@@ -3496,6 +3501,11 @@ size_t ggml_metal_op_flash_attn_ext_extra_pad(const ggml_tensor * op) {
+ 
+     size_t res = 0;
+ 
++    // the sparse path never pads the KV (has_kvpad = !use_sparse)
++    if (ggml_metal_op_flash_attn_ext_n_kv_max_sparse(op) > 0) {
++        return 0;
++    }
++
+     const bool has_mask = op->src[3] != nullptr;
+     const bool use_kv_f16 = ggml_metal_op_flash_attn_ext_use_kv_f16(op);
+ 
+@@ -3593,6 +3603,11 @@ size_t ggml_metal_op_flash_attn_ext_extra_tmp(const ggml_tensor * op) {
+ 
+     size_t res = 0;
+ 
++    // the sparse path runs a single workgroup for large batches (see the nwg choice in the vec dispatch)
++    if (ggml_metal_op_flash_attn_ext_n_kv_max_sparse(op) > 0 && ne01 > 32) {
++        return 0;
++    }
++
+     // note: always reserve the temp buffer to avoid graph reallocations
+     //if (ggml_metal_op_flash_attn_ext_use_vec(op)) {
+     if (true) {
+@@ -3626,7 +3641,8 @@ size_t ggml_metal_op_flash_attn_ext_extra_kv_f16(const ggml_tensor * op) {
+         return k_size;
+     }
+ 
+-    const size_t v_size = GGML_PAD(sizeof(ggml_fp16_t)*(size_t) ne20*ne21*ne22*ne23, 16);
++    const size_t v_size = ggml_metal_op_flash_attn_ext_n_kv_max_sparse(op) > 0 ? 0 :
++        GGML_PAD(sizeof(ggml_fp16_t)*(size_t) ne20*ne21*ne22*ne23, 16);
+ 
+     return k_size + v_size;
+ }
+-- 
+2.50.1 (Apple Git-155)
+
