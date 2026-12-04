@@ -166,3 +166,15 @@ clock -- the output head reads 12.4 ms there vs 4.48 ms in test-backend-ops. Ran
 Bytes/token: ~2.07 GB (always-on 1.66 GiB + experts 0.27) at ~40 ms = ~51 GB/s effective, vs ~90 achievable.
 Largest always-on items: output head Q5_K 350 MB, qkvz 425 MB (30 x 14.2), linear_attn_out 206 MB, hc_down_inject
 Q8_0 178 MB, shared experts Q8_0 133 MB, router F32 84 MB (40 x 2 MB).
+
+## 2026-12-04: router F32 -> BF16 (exact, +1.9%) and output head Q5_K -> Q4_K (+~6%, ~1 SE of KL)
+
+- **Router (`ffn_gate_inp`, 41 x [2048 x 256]) is BF16 data stored as F32**: all 21,495,808 values have zero low
+  16 bits. `tools/retype-float.py ... bf16` stores them as BF16: bit-identical weights, 84 -> 42 MB/token.
+  (llama-quantize never re-types routers, hence the tool.) F16 would round 5,372 values -- BF16 is the right
+  format. Op: f32 9.7 -> bf16 6.9 us/call. KL = stock (wiki 0.2048 vs 0.2049, code 0.1302 vs 0.1297).
+  **tg64 ABBA: stock 25.17 / 25.64, router 25.90 / 25.88 -> +1.9%.**
+- **Output head Q4_K** (re-typed from the Q8_0 trunk; unsloth's imatrix has no output.weight entry), 350 -> 273
+  MB/token: KL wiki 0.2132 (+0.0083, ~1 SE), code 0.1323 (+0.0026); same-top 82.9 -> 81.7% wiki, 93.5 -> 92.9% code.
+  **tg64 ABBA, router + output Q4_K: stock 24.74 / 25.73, both 27.24 / 27.24 -> +~6% on top of the router.**
+- pp512 unchanged within noise (~220-229) for both. Machine not fresh (swap ~2.9 GB, level 81-85); ABBA.

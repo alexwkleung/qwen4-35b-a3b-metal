@@ -1,0 +1,35 @@
+/Users/alex/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (870 copied, 41 from donors, 0 gate_up merged)
+[12:59:52] arm 1 stock level=85 swap=2971.38M
+  stock               pp512          221.55 ± 7.92 
+  stock                tg64           25.17 ± 0.23 
+[13:00:33] cooldown 120s
+[13:02:33] arm 2 router level=83 swap=2901.69M
+  router              pp512          224.37 ± 5.67 
+  router               tg64           25.90 ± 0.04 
+[13:03:10] cooldown 120s
+[13:05:10] arm 3 router level=82 swap=2773.50M
+  router              pp512          229.35 ± 8.26 
+  router               tg64           25.88 ± 0.03 
+[13:05:33] cooldown 120s
+[13:07:33] arm 4 stock level=82 swap=2736.62M
+  stock               pp512          220.69 ± 5.10 
+  stock                tg64           25.64 ± 0.10 
+[13:08:12] cooldown 120s
+/Users/alex/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (869 copied, 42 from donors, 0 gate_up merged)
+[13:11:09] arm 1 stock level=81 swap=2935.06M
+  stock               pp512          223.81 ± 3.21 
+  stock                tg64           24.74 ± 0.33 
+[13:11:32] cooldown 120s
+[13:13:32] arm 2 both level=83 swap=2949.38M
+  both                pp512          218.70 ± 8.61 
+  both                 tg64           27.24 ± 0.03 
+[13:14:11] cooldown 120s
+[13:16:11] arm 3 both level=83 swap=2994.81M
+  both                pp512          229.03 ± 6.57 
+  both                 tg64           27.24 ± 0.02 
+[13:16:32] cooldown 120s
+[13:18:32] arm 4 stock level=81 swap=2890.81M
+  stock               pp512          225.38 ± 7.92 
+  stock                tg64           25.73 ± 0.09 
+[13:19:09] cooldown 120s
+AB3 DONE
