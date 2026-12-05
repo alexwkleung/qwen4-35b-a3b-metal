@@ -216,12 +216,14 @@ Method notes: llama-perplexity keeps logits for the whole context (~8 GB at 8k w
 PPL_SCORE_LAST (patch 0004) for any long-ctx KL. A stride-0 K view with ne[3]=T made the always-reserved
 f16 scratch ~4.3 GB each and OOM'd the GPU after 21 min of swap: check reserved sizes before inventing views.
 
-## 2026-12-04: sparse FA on simdgroup matrices (patch 0009, GGML_METAL_FA_SPARSE_MMA=1, OFF by default)
+## 2026-12-04: sparse FA on simdgroup matrices (patch 0009, GGML_METAL_FA_SPARSE_MMA; ON by default since the same evening, =0 reverts)
 
 New Metal kernel `kernel_flash_attn_ext_sparse_mma`: one threadgroup per (token, KV head), the 8 GQA query heads as
 the rows of an 8x8-tile, the token's index list walked 32 cells at a time; K then V gathered + dequantized into
 threadgroup memory once per KV head (the vec kernel did it per query head), Q*K^T and P*V on simdgroup matrices,
-online softmax. Prefill only (ne01 > 32); decode keeps the vec kernel. `serve-qwen4.sh FA_MMA=1` turns it on.
+online softmax. Prefill only (ne01 > 32); decode keeps the vec kernel. `serve-qwen4.sh FA_MMA=1` turns it on. **Default flipped ON 2026-12-04 evening** after the fresh-boot A/B
+and a clean long-session reika smoke test (prefill >= 160 t/s, decode 20 -> worst 16 t/s). Check on the rebuilt
+binary, pp1024 @ d8192: env unset 202.7, =1 201.9, =0 188.7 t/s.
 
 - FA per 512-token chunk at 16k depth: 718 -> 523 ms (profiler). End to end, ABBA pp1024 @ d16384, 120 s cooldowns:
   old 135.4 / 176.3, new 204.9 / 204.7 t/s (non-overlapping; +16% vs the warmer old arm). tg32 unchanged (23-24).

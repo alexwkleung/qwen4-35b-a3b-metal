@@ -1,8 +1,8 @@
-From 57329f7dad752d19e0b108503c8e4463d82c70bc Mon Sep 17 00:00:00 2001
+From 85916c8e49485acc1070a04e75b98e9ebf90eee9 Mon Sep 17 00:00:00 2001
 From: Alex Leung <alexleung25@outlook.com>
 Date: Fri, 4 Dec 2026 15:46:33 -0700
 Subject: [PATCH] metal: sparse flash attention on simdgroup matrices
- (GGML_METAL_FA_SPARSE_MMA, off by default)
+ (GGML_METAL_FA_SPARSE_MMA, on by default)
 
 One threadgroup per token x KV head; the GQA heads are the rows of an 8-row tile, each selected K/V row is
 dequantized once per KV head, Q*K^T and P*V on simdgroup_multiply_accumulate. Large sparse batches only
@@ -11,10 +11,10 @@ Also: GGML_METAL_FA_SPARSE_NSG experiment hook, QSA-shape sparse tests, TBO_PRIN
 ---
  ggml/src/ggml-metal/ggml-metal-device.cpp |  18 ++
  ggml/src/ggml-metal/ggml-metal-device.h   |   2 +
- ggml/src/ggml-metal/ggml-metal-ops.cpp    |  37 ++++
+ ggml/src/ggml-metal/ggml-metal-ops.cpp    |  38 ++++
  ggml/src/ggml-metal/kernels/fa_aux.metal  | 226 ++++++++++++++++++++++
  tests/test-backend-ops.cpp                |   7 +
- 5 files changed, 290 insertions(+)
+ 5 files changed, 291 insertions(+)
 
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
 index 12037dc..b952179 100644
@@ -59,7 +59,7 @@ index c370ce9..75e39a9 100644
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_vec(
          ggml_metal_library_t lib,
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 6da2cb9..f9b9515 100644
+index 6da2cb9..377d147 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
 @@ -4356,6 +4356,11 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
@@ -74,14 +74,15 @@ index 6da2cb9..f9b9515 100644
              } else {
                  // small sparse batch
                  nwg = 32;
-@@ -4417,6 +4422,38 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4417,6 +4422,39 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
              /*.n_kv_max_padded =*/ n_kv_max_padded,
          };
  
-+        // LOCAL (qwen4): GGML_METAL_FA_SPARSE_MMA=1 runs large sparse batches on the simdgroup-matrix kernel instead
-+        // (one threadgroup per token x KV head, the GQA heads as the rows of an 8-row tile). Off by default.
++        // LOCAL (qwen4): large sparse batches run on the simdgroup-matrix kernel instead
++        // (one threadgroup per token x KV head, the GQA heads as the rows of an 8-row tile). ON by default since
++        // 2026-12-04 (fresh-boot A/B + long-session smoke test); GGML_METAL_FA_SPARSE_MMA=0 reverts to the vec kernel.
 +        {
-+            static const bool sparse_mma_env = getenv("GGML_METAL_FA_SPARSE_MMA") && atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) != 0;
++            static const bool sparse_mma_env = !getenv("GGML_METAL_FA_SPARSE_MMA") || atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) != 0;
 +            const ggml_type tk = op->src[1]->type;
 +            const bool sparse_mma = sparse_mma_env && use_sparse && !has_rows && has_mask && ne01 > 32 &&
 +                ne00 == 256 && ne10 == 256 && ne20 == 256 &&

@@ -8,7 +8,10 @@ Same shape as [`inkling-2-mini-metal`](https://github.com/alexwkleung/inkling-2-
 pinned at [`BASE`](BASE) + [`patches/`](patches/), weights as close to the publisher's as possible, and every
 change measured and gated in [`FINDINGS.md`](FINDINGS.md).
 
-**Status: day 1 (2026-12-03).** Stock engine, unsloth's UD-IQ2_XXS. No patches yet.
+**Status (2026-12-04): daily-driver candidate.** Nine patches on BASE; unsloth's UD-IQ2_XXS with the 41 MoE
+routers stored BF16 (bit-identical). Served at 64k context with q4_0 KV. The sparse-attention prefill kernel
+(patch 0009) is ON by default; `GGML_METAL_FA_SPARSE_MMA=0` reverts to the vec kernel. A long reika session ran
+stable (prefill >= 160 t/s, decode ~20 falling to a worst of 16 t/s at depth).
 
 ## Principles
 
@@ -29,5 +32,14 @@ change measured and gated in [`FINDINGS.md`](FINDINGS.md).
 | | decode (tg64) | prefill (pp512) | wired at 32k (f16 KV) |
 |---|---|---|---|
 | stock llama.cpp + unsloth UD-IQ2_XXS | 23.5 t/s | 213 t/s | ~11.3 GiB |
+
+Current build, fresh boot (2026-12-04, q4_0 KV, ABBA):
+
+| | decode (tg64 @ d0) | prefill (pp1024 @ d32768) | 60k-token fill | wired at 64k |
+|---|---|---|---|---|
+| BASE + patches, BF16 routers | 25.5-26.0 t/s | 173-177 t/s (vec kernel: 147-162) | 306 s (vec: 362) | 12.6 GiB |
+| same, output head Q4_K (`-oq4k`) | 26.9-27.0 t/s | -- | -- | -- |
+
+MTP (the model's own head) measured a wash and is not enabled; see FINDINGS.md.
 
 See [`bench/results/`](bench/results/).
