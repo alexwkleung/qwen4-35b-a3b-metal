@@ -21,12 +21,12 @@ for arm in base mtp mtp base; do
     i=$((i+1))
     SPEC=(); [ $arm = mtp ] && SPEC=(--spec-type draft-mtp --spec-draft-n-max "$NMAX")
     "$BIN" -m "$M" -ngl 99 -c 16384 -fa on -ub 512 -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
-        "${SPEC[@]}" --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &
+        ${SPEC[@]+"${SPEC[@]}"} --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &
     SP=$!
     ok=0; for _ in $(seq 300); do curl -sf localhost:8080/health >/dev/null && { ok=1; break; }; kill -0 $SP 2>/dev/null || break; sleep 1; done
     if [ $ok = 0 ]; then log "- $i $arm: SERVER FAILED (see $i-$arm.server.log)"; tail -5 "$R/$i-$arm.server.log" | tee -a "$L"; continue; fi
     r=$(python3 - "$R/$i-$arm" <<'EOF'
-import hashlib, json, sys, urllib.request
+import hashlib, json, sys, urllib.request, urllib.error
 code = open('/Volumes/SanDisk/llm-models/router.py').read()[:4000]
 prompts = {
     "copy":  "Rewrite the following Python code with type hints added to every function signature. Output only the code.\n\n" + code,
@@ -35,9 +35,12 @@ prompts = {
 out = []
 for name, p in prompts.items():
     body = {"messages": [{"role": "user", "content": p}], "max_tokens": 300, "temperature": 0, "top_k": 1,
-            "chat_template_kwargs": {"reasoning_effort": "off"}}
+            "chat_template_kwargs": {"reasoning_effort": "off", "enable_thinking": False}}
     req = urllib.request.Request("http://localhost:8080/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
-    r = json.load(urllib.request.urlopen(req, timeout=1800))
+    try:
+        r = json.load(urllib.request.urlopen(req, timeout=1800))
+    except urllib.error.HTTPError as e:
+        print(f"{name} HTTP {e.code}: {e.read().decode()[:300]}"); sys.exit(0)
     txt = r["choices"][0]["message"].get("content") or ""
     open(f"{sys.argv[1]}-{name}.txt", "w").write(txt)
     t = r.get("timings", {})

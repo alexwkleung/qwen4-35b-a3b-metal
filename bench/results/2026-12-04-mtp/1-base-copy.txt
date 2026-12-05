@@ -1,0 +1,23 @@
+```python
+#!/usr/bin/env python3
+"""Model-swap router for the local stack.
+
+Listens on one port (default 8000) and presents a single OpenAI-compatible
+endpoint. On each request it reads the `model` field, and if that model isn't
+the one currently loaded, it cleanly stops the running backend (process-group
+kill + wait for exit + port free) and launches the requested model's script,
+waits for it to become healthy, then reverse-proxies the request (streaming).
+
+One model resident at a time (16 GB reality). Requests are serialized.
+Config: models.yaml (key -> {script, port, [health], [startup_timeout], [proxy_timeout], [enabled]}).
+"""
+import os, re, sys, json, time, random, signal, socket, subprocess, threading, atexit
+import http.client, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Dict, List, Optional, Set, Tuple
+import yaml
+
+CONFIG: str = os.environ.get("ROUTER_CONFIG", "/Volumes/SanDisk/llm-models/models.yaml")
+LISTEN_PORT: int = int(os.environ.get("ROUTER_PORT", "8000"))
+# Native llama.cpp endpoints (no `model` field) -> forwarded to the CURRENTLY-LOADED backend as-is, so
+# a

@@ -1,0 +1,38 @@
+0.00.078.062 I srv  llama_server: initializing ...
+0.00.078.068 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.078.512 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.080.147 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf'
+0.01.868.423 I cmn          init: llama threadpool init, n_threads = 4
+0.01.993.106 I common_speculative_init_result: creating MTP draft context against the target model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf'
+0.02.007.470 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'
+0.02.041.082 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.02.045.580 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.02.045.595 I srv  server_run_i: model loaded
+0.02.045.638 I srv  server_on_li: listening on http://127.0.0.1:8080
+0.02.157.287 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.02.157.309 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.08.410.394 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   1169, progress = 1.00, t =   3.94 s / 296.46 tokens per second
+0.12.113.188 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  28.55 t/s, tg_3s =  28.84 t/s
+0.15.163.483 I slot print_timing: id  0 | task 0 | n_gen =    183, tg =  27.92 t/s, tg_3s =  27.21 t/s
+0.18.182.101 I slot print_timing: id  0 | task 0 | n_gen =    252, tg =  26.32 t/s, tg_3s =  22.86 t/s
+0.20.017.115 I slot print_timing: id  0 | task 0 | prompt eval time =    6488.35 ms /  1173 tokens (    5.53 ms per token,   180.79 tokens per second)
+0.20.017.118 I slot print_timing: id  0 | task 0 |        eval time =   11371.43 ms /   300 tokens (   38.03 ms per token,    26.29 tokens per second)
+0.20.017.119 I slot print_timing: id  0 | task 0 |       total time =   17859.78 ms /  1473 tokens
+0.20.017.119 I slot print_timing: id  0 | task 0 |    graphs reused =        103
+0.20.017.120 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.20.017.123 I slot print_timing: id  0 | task 0 | draft acceptance = 0.60000 (  192 accepted /   320 generated), mean len =  2.79
+0.20.017.729 I slot      release: id  0 | task 0 | stop processing: n_tokens = 1472, truncated = 0
+0.20.044.744 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.356 (> 0.100 thold), f_keep = 0.011
+0.20.044.798 I slot launch_slot_: id  0 | task 112 | processing task, is_child = 0
+0.25.007.672 I slot print_timing: id  0 | task 112 | n_gen =    100, tg =  22.13 t/s, tg_3s =  22.35 t/s
+0.28.092.804 I slot print_timing: id  0 | task 112 | n_gen =    168, tg =  22.09 t/s, tg_3s =  22.04 t/s
+0.31.098.841 I slot print_timing: id  0 | task 112 | n_gen =    240, tg =  22.62 t/s, tg_3s =  23.95 t/s
+0.33.385.218 I slot print_timing: id  0 | task 112 | prompt eval time =     489.55 ms /    32 tokens (   15.30 ms per token,    65.37 tokens per second)
+0.33.385.228 I slot print_timing: id  0 | task 112 |        eval time =   12850.86 ms /   300 tokens (   42.98 ms per token,    23.27 tokens per second)
+0.33.385.229 I slot print_timing: id  0 | task 112 |       total time =   13340.41 ms /   332 tokens
+0.33.385.230 I slot print_timing: id  0 | task 112 |    graphs reused =        220
+0.33.385.230 I slot print_timing: id  0 | task 112 |   graph reallocs =          5    /     0        (same size) / (changed size)
+0.33.385.236 I slot print_timing: id  0 | task 112 | draft acceptance = 0.49444 (  178 accepted /   360 generated), mean len =  2.48
+0.33.385.312 I slot      release: id  0 | task 112 | stop processing: n_tokens = 344, truncated = 0
+0.33.427.577 I srv    operator(): operator(): cleaning up before exit...
+0.33.430.335 W ~llama_context:       MTL0 compute buffer size of 117.5247 MiB, does not match expectation of 112.6756 MiB

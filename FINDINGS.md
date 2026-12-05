@@ -245,3 +245,20 @@ Booted 5 min, load < 4, level 90, swap 0, Chrome/Nori closed. Swap stayed 0.00M 
 - **End to end at the served config** (serve-qwen4.sh 65536 512, q4_0 KV, 60,000-token prompt, n=1 each, base first, 300 s cooldown):
   vec 362.3 s (165.6 t/s), decode 19.34 t/s; mma **305.9 s (196.1 t/s)**, decode 18.57 t/s. Min level 10 / 9, wired 12.59 GiB both.
   -> a 60k fill costs ~1 min less. The decode gap is within n=1 noise (decode never runs the new kernel; tied at 32k).
+
+## 2026-12-04: MTP (the model's own head, `--spec-type draft-mtp --spec-draft-n-max 3`) -- a wash, not enabled
+
+bench/mtp-ab.sh, fresh boot, ABBA, fresh server per arm, greedy, thinking off, 300 tokens, ctx 16k q4_0 KV:
+
+| arm | copy (rewrite ~1k tok of code with type hints) | novel (explain B-tree insertion) |
+|---|---|---|
+| base | 25.12 / 25.31 t/s | 25.21 / 25.74 t/s |
+| mtp  | 26.29 / 26.03 t/s, draft 192/320 accepted (60%, mean len 2.79) | 23.27 / 23.69 t/s, 178/360 (49%, mean len 2.48) |
+
+- copy +3.6%, novel -8%: both non-overlapping, opposite signs. Agentic turns are mostly novel text (reasoning,
+  prose), so the expected net is ~0 or slightly negative. NOT the 2.4x loss MTP was on Qwen3.6-35B-A3B (gotcha 10):
+  the head is cheap here, and with the hybrid's rollback it still only breaks even on copy-heavy output.
+- Output: every arm deterministic (both base arms and both mtp arms hash-identical within the pair), but mtp != base.
+  Divergences are near-tie word choices ("have" vs "has" at char 145; typing-import order at char 875), coherent on
+  both sides -- the batch-verify numerics, amplified by QSA (cf. patch 0009), not corruption like the ngram n_rs_seq bug.
+- Untested: n_max 2 (mean accepted length is 2.5-2.8 of 3, so shorter drafts waste less), and the cost at depth.

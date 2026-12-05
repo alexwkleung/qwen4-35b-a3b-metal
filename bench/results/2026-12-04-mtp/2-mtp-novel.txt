@@ -1,0 +1,46 @@
+# Inserting a Key into a B-Tree
+
+## Prerequisites
+
+A B-tree of order *m* has these properties:
+- Each node can hold at most **m − 1** keys and has at most **m** children.
+- Each node (except the root) must have at least **⌈m/2⌉ − 1** keys.
+- The root can have as few as 1 key (when the tree is empty or has only one node).
+
+Let me walk through a concrete example using a **B-tree of order 3** (max 2 keys per node, max 3 children, min 1 key per non-root node).
+
+---
+
+## Step 1: Start with an Empty Tree
+
+```
+[empty root]
+```
+
+An empty tree is just a root node with no keys.
+
+---
+
+## Step 2: Insert Key 10
+
+**Rule:** If the tree is empty, the key becomes the root.
+
+```
+[10]
+```
+
+---
+
+## Step 3: Insert Key 20
+
+**Rule:** The root is not full (it has 1 key, max is 2), so we insert directly into the root.
+
+```
+[10, 20]
+```
+
+---
+
+## Step 4: Insert Key 30
+
+**Rule:** The root is now **full** (2 keys =
