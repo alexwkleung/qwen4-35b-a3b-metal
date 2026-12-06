@@ -3,11 +3,12 @@
 #   Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf   trunk: unsloth's UD-IQ2_XXS shard 1 with the 41 MoE routers
 #                                                        (ffn_gate_inp) stored BF16 instead of F32. Bit-identical
 #                                                        values: every F32 router value is an exact BF16.
-#   Qwen4-35B-A3B-engram-Q5_1.gguf_file                  n-gram table: unsloth's own file, unchanged.
+#   Qwen4-35B-A3B-engram-Q5_1.gguf_file                  n-gram table: unsloth's own file, unchanged (mirrored in
+#                                                        HF_REPO; same sha256 as unsloth's).
 # Two ways:
-#   ./make-gguf.sh fetch   download the trunk from this recipe's HF repo, the table from unsloth; verify sha256 (default)
-#   ./make-gguf.sh build   rebuild the trunk from unsloth's shard 1 (tools/retype-float.py + tools/splice.py); the
-#                          result is byte-identical to the published trunk (same sha256)
+#   ./make-gguf.sh fetch   download both from this recipe's HF repo; verify sha256 (default)
+#   ./make-gguf.sh build   rebuild the trunk from unsloth's shard 1 (tools/retype-float.py + tools/splice.py) and take
+#                          the table from unsloth; the result is byte-identical to the published files (same sha256)
 # env: OUT_DIR (default ./gguf), LLAMA_DIR (default ./llama.cpp, from build.sh: its gguf-py is used), HF_REPO
 # Disk: fetch 25.3 GiB; build ~36.5 GiB peak (unsloth's shard 11.1 + trunk 11.0 + table 14.3), 25.3 after.
 # The unsloth shard is kept in $OUT_DIR/src/ after a build; delete it yourself.
@@ -25,10 +26,11 @@ TABLE_SHA=00cb6246372f4365b26eeda2fbda9c73f3a4292477e856be90e61aaf5759d0ae
 check() { echo "$2  $1" | shasum -a 256 -c - ; }
 mkdir -p "$OUT"
 
-table() {   # unsloth's Q5_1 n-gram table, pinned revision
+table() {   # the Q5_1 n-gram table: $1 = mirror (HF_REPO) or unsloth (pinned revision)
   if [ ! -s "$OUT/$TABLE" ]; then
-    hf download "$SRC_REPO" "engram/$TABLE" --revision "$SRC_REV" --local-dir "$OUT/src"
-    mv "$OUT/src/engram/$TABLE" "$OUT/$TABLE"
+    if [ "$1" = mirror ]; then hf download "$HF_REPO" "$TABLE" --local-dir "$OUT"
+    else hf download "$SRC_REPO" "engram/$TABLE" --revision "$SRC_REV" --local-dir "$OUT/src"
+         mv "$OUT/src/engram/$TABLE" "$OUT/$TABLE"; fi
   fi
   check "$OUT/$TABLE" "$TABLE_SHA"
 }
@@ -37,7 +39,7 @@ case "${1:-fetch}" in
 fetch)
   [ -s "$OUT/$TRUNK" ] || hf download "$HF_REPO" "$TRUNK" --local-dir "$OUT"
   check "$OUT/$TRUNK" "$TRUNK_SHA"
-  table ;;
+  table mirror ;;
 build)
   [ -d "$D/gguf-py" ] || { echo "run ./build.sh first (the tools use its gguf-py)" >&2; exit 1; }
   python3 -c 'import numpy' 2>/dev/null || { echo "needs numpy: pip install numpy" >&2; exit 1; }
@@ -50,7 +52,7 @@ build)
   GGUF_PY="$D/gguf-py" python3 -I "$HERE/tools/splice.py" "$OUT/src/$SRC" "$OUT/$TRUNK" "$OUT/src/routers-bf16.gguf"
   rm -f "$OUT/src/routers-bf16.gguf"
   check "$OUT/$TRUNK" "$TRUNK_SHA"
-  table ;;
+  table unsloth ;;
 *) echo "usage: $0 [fetch|build]" >&2; exit 1 ;;
 esac
 echo "ready: ./serve.sh"
