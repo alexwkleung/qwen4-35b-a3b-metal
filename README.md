@@ -38,7 +38,7 @@ Current build, fresh boot (2026-12-04, q4_0 KV, ABBA):
 | | decode (tg64 @ d0) | prefill (pp1024 @ d32768) | 60k-token fill | wired at 64k |
 |---|---|---|---|---|
 | BASE + patches, BF16 routers | 25.5-26.0 t/s | 173-177 t/s (vec kernel: 147-162) | 306 s (vec: 362) | 12.6 GiB |
-| same, output head Q4_K (`-oq4k`) | 26.9-27.0 t/s | -- | -- | -- |
+| same, output head Q4_K (`-oq4k`, rejected 2026-12-06) | 26.9-27.0 t/s | -- | -- | -- |
 
 MTP (the model's own head) measured a wash and is not enabled; see FINDINGS.md.
 
