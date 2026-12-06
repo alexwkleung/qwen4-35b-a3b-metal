@@ -8,9 +8,11 @@
 # verifying k tokens in one batch changes the matmul path vs one-at-a-time, and QSA's top-k amplifies rounding
 # (patch 0009 findings) -- so a mismatch gets read by hand (divergence point, coherence).
 set -u
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
 R=~/Git/qwen4-35b-a3b-metal/bench/results/2026-12-04-mtp; mkdir -p "$R"
 BIN=~/Git/qwen4-35b-a3b-metal/llama.cpp/build/bin/llama-server
 M=~/llm-models/gguf/Qwen4-35B-A3B/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf
+PLE=${PLE:-~/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file}  # the 2026-12-04 run used the bundled IQ4_NL shard
 NMAX=${NMAX:-3}
 L=$R/log.md
 log(){ echo "$*" | tee -a "$L"; }
@@ -20,14 +22,15 @@ i=0
 for arm in base mtp mtp base; do
     i=$((i+1))
     SPEC=(); [ $arm = mtp ] && SPEC=(--spec-type draft-mtp --spec-draft-n-max "$NMAX")
-    "$BIN" -m "$M" -ngl 99 -c 16384 -fa on -ub 512 -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
+    "$BIN" -m "$M" --ple "$PLE" -ngl 99 -c 16384 -fa on -ub 512 -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
         ${SPEC[@]+"${SPEC[@]}"} --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &
     SP=$!
     ok=0; for _ in $(seq 300); do curl -sf localhost:8080/health >/dev/null && { ok=1; break; }; kill -0 $SP 2>/dev/null || break; sleep 1; done
     if [ $ok = 0 ]; then log "- $i $arm: SERVER FAILED (see $i-$arm.server.log)"; tail -5 "$R/$i-$arm.server.log" | tee -a "$L"; continue; fi
-    r=$(python3 - "$R/$i-$arm" <<'EOF'
+    r=$(python3 - "$R/$i-$arm" "${CODE_FILE:-$HERE/llama.cpp/tools/server/server.cpp}" <<'EOF'
 import hashlib, json, sys, urllib.request, urllib.error
-code = open('/Volumes/SanDisk/llm-models/router.py').read()[:4000]
+# 2026-12-04 run: the copy prompt was a private file (outputs not published, numbers in log.md); now public source
+code = open(sys.argv[2]).read()[:4000]
 prompts = {
     "copy":  "Rewrite the following Python code with type hints added to every function signature. Output only the code.\n\n" + code,
     "novel": "Explain step by step how inserting a key into a B-tree works, including node splits. Be thorough.",

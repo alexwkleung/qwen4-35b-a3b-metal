@@ -1,5 +1,6 @@
 import sys, numpy as np
-sys.path.insert(0, '/Users/alex/git/llama.cpp-qwen4/gguf-py')
+import os
+sys.path.insert(0, os.environ.get('GGUF_PY', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'llama.cpp', 'gguf-py')))
 import gguf
 r = gguf.GGUFReader(sys.argv[1])
 for k in r.fields:

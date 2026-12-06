@@ -175,7 +175,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | `tools/opstable.py` | time and achieved bandwidth per op shape from `test-backend-ops perf` output |
 | `tools/routing.py` | per-layer expert routing coverage from an imatrix |
 | `tools/mask-dump` | dumps the sparse-attention mask to measure tile density |
-| `bench/` | every measurement script; results in `bench/results/` |
+| `bench/` | every measurement script; results in `bench/results/`. Scripts dated before 2026-12-06 load the trunk with unsloth's bundled IQ4_NL table (`UD-IQ2_XXS/…-00002-of-00002.gguf`), because `llama-bench` cannot pass `--ple`: download that shard next to the trunk to re-run them |
 
 ### Patch series
 

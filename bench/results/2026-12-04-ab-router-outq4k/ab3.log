@@ -1,4 +1,4 @@
-/Users/alex/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (870 copied, 41 from donors, 0 gate_up merged)
+~/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (870 copied, 41 from donors, 0 gate_up merged)
 [12:59:52] arm 1 stock level=85 swap=2971.38M
   stock               pp512          221.55 ± 7.92 
   stock                tg64           25.17 ± 0.23 
@@ -15,7 +15,7 @@
   stock               pp512          220.69 ± 5.10 
   stock                tg64           25.64 ± 0.10 
 [13:08:12] cooldown 120s
-/Users/alex/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (869 copied, 42 from donors, 0 gate_up merged)
+~/llm-models/gguf/Qwen4-35B-A3B/work/v/Qwen4-35B-A3B-v-00001-of-00002.gguf: 911 tensors (869 copied, 42 from donors, 0 gate_up merged)
 [13:11:09] arm 1 stock level=81 swap=2935.06M
   stock               pp512          223.81 ± 3.21 
   stock                tg64           24.74 ± 0.33 

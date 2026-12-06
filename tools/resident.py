@@ -1,5 +1,9 @@
-import sys, re, collections, ast
-full = open('/Volumes/SanDisk/llm-models/gguf-mixture.py').read()
+"""resident.py QUANT...: per-bucket bytes (experts / always-on / output / token_embd / MTP) of unsloth's Qwen4
+shards, read from the GGUF headers over HTTP. Reuses the header parser of the author's gguf-mixture.py (not in
+this repo): set GGUF_MIXTURE=<path to it>."""
+import os, sys, re, collections, ast
+if not os.environ.get("GGUF_MIXTURE"): sys.exit("set GGUF_MIXTURE to gguf-mixture.py (see the docstring)")
+full = open(os.environ["GGUF_MIXTURE"]).read()
 g = {}
 exec(full[:full.index('\nfor label, url in')], g)          # fetch/R/skipval/parse/classify
 i = full.index('BLK={'); j = full.index('\nprint(', i)

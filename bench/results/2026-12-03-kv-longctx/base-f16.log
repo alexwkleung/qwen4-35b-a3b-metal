@@ -31,7 +31,7 @@
 0.23.399.568 I cmn          init: llama threadpool init, n_threads = 4
 0.29.367.950 I 
 0.29.380.674 I system_info: n_threads = 4 (n_threads_batch = 4) / 8 | MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | ACCELERATE = 1 | REPACK = 1 | 
-0.30.418.836 I perplexity: saving all logits to /Users/alex/llm-models/gguf/Qwen4-35B-A3B/kld/f16-base.kld
+0.30.418.836 I perplexity: saving all logits to ~/llm-models/gguf/Qwen4-35B-A3B/kld/f16-base.kld
 0.30.420.121 I perplexity: tokenizing the input ..
 0.30.583.722 I perplexity: tokenization took 163.567 ms
 0.30.587.216 I perplexity: calculating perplexity over 6 chunks, n_ctx=32768, batch_size=512, n_seq=1
