@@ -184,9 +184,11 @@ Q8_0 178 MB, shared experts Q8_0 133 MB, router F32 84 MB (40 x 2 MB).
 Internal `~/llm-models/gguf/Qwen4-35B-A3B/UD-IQ2_XXS/`:
 - `*-rbf16-00001-of-00002.gguf` -- unsloth's trunk with routers BF16 (entry `qwen4-35b-a3b`). unsloth's own trunk was
   deleted for disk: it is this file with the routers widened back to F32 (exact), or re-download from HF.
-- `*-rbf16-oq4k-00001-of-00002.gguf` -- + output head Q4_K (entry `qwen4-35b-a3b-oq4k`, A/B arm). **REJECTED 2026-12-06** after reika use: same
-  task completions, but small slips it had to correct; +4-6% decode is not worth that. The head stays unsloth's Q5_K.
-- `*-00002-of-00002.gguf` -- the n-gram table, shared by both through `*-rbf16{,-oq4k}-00002-of-00002.gguf` symlinks.
+- (`*-rbf16-oq4k-*`, + output head Q4_K: **REJECTED 2026-12-06** after reika use -- same task completions, but small
+  slips it had to correct; +4-6% decode is not worth that. The head stays unsloth's Q5_K. File deleted.)
+- The n-gram table: **since 2026-12-06 unsloth's `engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file`** in
+  `~/llm-models/gguf/Qwen4-35B-A3B/engram/`, loaded with `--ple` (see the table section below). The bundled IQ4_NL
+  shard `-00002-of-00002` was deleted, so the trunk only loads with `--ple`.
 Verified: only `ffn_gate_inp` (and `output` in oq4k) differ from unsloth's trunk; every BF16 router expands to the
 Q8_0 trunk's F32 router exactly. Launcher `serve-qwen4.sh`: 64k, q4_0 KV, ub 512, card sampling, 4 checkpoints at
 tool/assistant starts. Smoke test through the router: 25.3 vs 26.6 t/s, tool calls and reasoning split OK.
@@ -289,3 +291,6 @@ own error was never in a number. Served trunk on Metal, only the table swapped v
 - Cost: +3.6 GiB internal disk. The table is CPU-mapped and read lazily (a few rows per token), so neither wired
   memory nor decode bandwidth should move -- to be confirmed with a short speed check before switching.
 - PPL does not separate them (both inside +/-0.2%); KL does.
+- **Speed check, ABBA, fresh server per arm (`bench/table-speed.sh`, 16k q4_0 KV):** IQ4_NL 226.8 / 227.3 pp4096,
+  24.55 / 24.83 tg at 4k, 25.87 / 25.65 tg at 64 tokens; Q5_1 226.9 / 228.3, 24.69 / 24.61, 25.82 / 25.55. Wired
+  12.42-12.48 GiB on both. No difference. **Adopted**: the served config is now trunk + Q5_1 table.

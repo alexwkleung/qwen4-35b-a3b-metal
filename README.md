@@ -9,7 +9,8 @@ pinned at [`BASE`](BASE) + [`patches/`](patches/), weights as close to the publi
 change measured and gated in [`FINDINGS.md`](FINDINGS.md).
 
 **Status (2026-12-04): daily-driver candidate.** Nine patches on BASE; unsloth's UD-IQ2_XXS with the 41 MoE
-routers stored BF16 (bit-identical). Served at 64k context with q4_0 KV. The sparse-attention prefill kernel
+routers stored BF16 (bit-identical). The n-gram table is unsloth's separate Q5_1 file (loaded with `--ple`) instead
+of the bundled IQ4_NL one: KL 0.0082 wiki / 0.0043 code closer, at no speed or memory cost. Served at 64k context with q4_0 KV. The sparse-attention prefill kernel
 (patch 0009) is ON by default; `GGML_METAL_FA_SPARSE_MMA=0` reverts to the vec kernel. A long reika session ran
 stable (prefill >= 160 t/s, decode ~20 falling to a worst of 16 t/s at depth).
 
