@@ -294,3 +294,25 @@ own error was never in a number. Served trunk on Metal, only the table swapped v
 - **Speed check, ABBA, fresh server per arm (`bench/table-speed.sh`, 16k q4_0 KV):** IQ4_NL 226.8 / 227.3 pp4096,
   24.55 / 24.83 tg at 4k, 25.87 / 25.65 tg at 64 tokens; Q5_1 226.9 / 228.3, 24.69 / 24.61, 25.82 / 25.55. Wired
   12.42-12.48 GiB on both. No difference. **Adopted**: the served config is now trunk + Q5_1 table.
+
+## 2026-12-06: fresh-boot sweep of the final served config (`bench/sweep-final.sh`, results/2026-12-06-sweep/)
+
+The models.yaml `qwen4-35b-a3b` line verbatim (64k, ub 512, q4_0 KV, Q5_1 table via `--ple`, sparse MMA on,
+checkpoints at all messages), driven through llama-server because llama-bench cannot pass `--ple`. Per depth: fresh
+server, timed cold fill of D tokens of llama.cpp source, 90 s cooldown, then +1024 tokens and 128 decoded at that depth.
+Fresh boot (started at uptime 6 min after indexing settled), Chrome/Nori closed, 120 s between arms, depths up then down:
+
+| depth | cold fill | pp1024 @ depth (t/s) | tg128 @ depth (t/s) |
+|---|---|---|---|
+| 0 | -- | 234.9 / 239.2 | 25.37 / 25.35 |
+| 16k | 73 / 73 s | 206.9 / 206.1 | 24.00 / 24.30 |
+| 32k | 150 / 151 s | 202.0 / 203.8 | 23.92 / 23.64 |
+| 60k | 304 / 316 s | 193.6 / 191.5 | 22.86 / 22.84 |
+
+- Repeat arms agree within ~4% everywhere (fill) and ~1% for decode: on a fresh boot with the cooldowns this config is
+  measurable to a few percent, unlike the 27B dense (AGENTS.md gotcha 17).
+- Decode loses only ~10% from 0 to 60k: QSA reads a bounded top-k of the KV, and KV lives in 10 of 40 layers.
+- A 60k-token prompt costs ~5 min cold. Prefill keeps ~200 t/s across depth.
+- Memory: 12.6-12.9 GiB wired for the whole session (KV and compute buffers are allocated at load, so depth barely
+  moves it), `kern.memorystatus_level` 8-12 while the server is up, **swap 0 throughout**. Tight: other apps will
+  page. Close Chrome/Nori for long sessions; 32k (`serve-qwen4.sh 32768 512`) is the lighter option (not measured in this sweep).
