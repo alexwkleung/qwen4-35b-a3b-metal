@@ -74,25 +74,38 @@ and llama.cpp's own source (code). Lower is better
 
 ### What to expect in real sessions
 
-The table above is a cool machine, one request at a time. In a long agent session (about 1 h 20 min of real use,
-not benchmarked) the same build held **prefill ≥ 160 t/s** and decode at **~20 t/s, falling to a worst of 16 t/s**
-deep into the context. The difference is mostly heat: the machine is fanless, and a matmul held under load loses
-~25% within about two minutes and stays there. Use the bench numbers to compare builds, and these to plan sessions.
+These come from different conditions. Keep them separate.
+
+| regime | decode | prefill | how measured |
+|---|---|---|---|
+| cool machine, short context | **~25.4 t/s** | **~235–239 t/s** | fresh boot, llama-server, cooldowns between runs |
+| cool machine, 60k context | ~22.8 t/s | ~192 t/s (a cold 60k prompt: ~5 min) | same sweep |
+| **long agent session, sustained** | **~20 t/s, worst 16** | **≥ 160 t/s** | one ~1 h 20 min session of real use, not benchmarked |
+| long session with the machine swapping (other apps open) | ~12–13 t/s at worst | ~120–130 t/s at worst | observed in real use, not benchmarked |
+
+The gap between the first rows and the long-session row is mostly heat. The machine is fanless: a matmul held
+under load loses ~25% within about two minutes and stays there, and an agent session never cools down between
+turns. Depth costs comparatively little here (~10% from 0 to 60k). The last row is memory pressure: with other
+apps open the system swaps and pages the model's working set, which costs another quarter to a third. Close heavy apps
+(browsers, Electron apps) for long sessions. Use the bench numbers to compare builds, and the last two rows to
+plan sessions.
 
 ## Quick start
 
 ```sh
 ./build.sh                 # llama.cpp at BASE + patches -> ./llama.cpp/build/bin (Metal, static)
 ./make-gguf.sh             # download the trunk and the Q5_1 table into ./gguf/ and verify their sha256
-                           # (or: ./make-gguf.sh build -> rebuild the trunk from unsloth's file)
+                           # (or: ./make-gguf.sh build -> rebuild the trunk from unsloth's file;
+                           #  byte-identical, same sha256 -- verified 2026-12-06, ~7 min)
 ./serve.sh                 # 64k ctx, q4_0 KV, checkpoints on; OpenAI API on 127.0.0.1:8080
-THINK=0 ./serve.sh         # reasoning off, with the card's non-thinking sampler
-EFFORT=low ./serve.sh      # less reasoning (low | high | xhigh; the template's default is high)
 ```
 
-`serve.sh` uses the sampling from Qwen's model card (thinking: temp 1.0, top_p 0.95, top_k 20). Without it, pass
-`--ple <table>` to llama-server: the trunk's header names a second shard that is not shipped, and `--ple` supplies
-the n-gram table in its place.
+The defaults are the model's own: reasoning on at the template's default effort (high), with the sampling from
+Qwen's model card (temp 1.0, top_p 0.95, top_k 20). Options, if you want them: `EFFORT=low|xhigh` changes the
+reasoning effort, and `THINK=0` turns reasoning off and switches to the card's non-thinking sampler.
+
+Without `serve.sh`, pass `--ple <table>` to llama-server: the trunk's header names a second shard that is not
+shipped, and `--ple` supplies the n-gram table in its place.
 
 Requirements:
 
@@ -102,7 +115,8 @@ Requirements:
 | Xcode command-line tools (clang, git) | `build.sh` | `xcode-select --install` |
 | cmake | `build.sh` | `brew install cmake` |
 | `hf` CLI | `make-gguf.sh` | `pip install -U huggingface_hub` |
-| ~26 GiB disk on the internal SSD | trunk 11.0 GiB + table 14.3 GiB + build tree | — |
+| Python 3 + numpy | `make-gguf.sh build` only | `pip install numpy` |
+| ~26 GiB disk on the internal SSD | trunk 11.0 GiB + table 14.3 GiB + build tree (`make-gguf.sh build`: ~37 GiB peak) | — |
 
 **Keep the model on the internal disk.** The n-gram table is read from disk during inference. On an external drive
 formatted exFAT (served by a userspace file system on macOS), memory pressure stalls every reader of that volume.
