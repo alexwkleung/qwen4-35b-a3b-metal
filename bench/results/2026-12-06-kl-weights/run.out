@@ -1,0 +1,23 @@
+[12:54:01] level=90 swap=0.00M
+13.20.841.329 I Final estimate: PPL = 5.8827 +/- 0.19257
+          8444395520  maximum resident set size
+[13:07:22] level=64 swap=0.00M
+13.24.033.901 I Final estimate: PPL = 1.7513 +/- 0.04151
+          8803762176  maximum resident set size
+[13:22:47] level=69 swap=0.00M
+== rbf16 wiki
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   5.635997 ±   0.171894
+Mean    KLD:   0.205291 ±   0.005037
+99.0%   KLD:   1.999705
+Median  KLD:   0.082720
+Same top p: 82.079 ± 0.490 %
+[13:24:51] level=87 swap=3560.94M
+== rbf16 code
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   1.686106 ±   0.033413
+Mean    KLD:   0.131016 ±   0.005821
+99.0%   KLD:   2.286817
+Median  KLD:   0.001502
+Same top p: 93.288 ± 0.319 %
+KLDONE 0

@@ -316,3 +316,18 @@ Fresh boot (started at uptime 6 min after indexing settled), Chrome/Nori closed,
 - Memory: 12.6-12.9 GiB wired for the whole session (KV and compute buffers are allocated at load, so depth barely
   moves it), `kern.memorystatus_level` 8-12 while the server is up, **swap 0 throughout**. Tight: other apps will
   page. Close Chrome/Nori for long sessions; 32k (`serve-qwen4.sh 32768 512`) is the lighter option (not measured in this sweep).
+
+## 2026-12-06: weight KL of the published config (`bench/kl-weights.sh`, results/2026-12-06-kl-weights/)
+
+Reference = unsloth's Q8_0 trunk on the CPU; arm = the served trunk (UD-IQ2_XXS, routers BF16) on Metal, f16 KV;
+the Q5_1 n-gram table on BOTH sides, so the trunk is the only variable. 6 x 2048, second half scored.
+
+| corpus | Q8_0 PPL | served PPL | mean KL | median | 99% | same top |
+|---|---|---|---|---|---|---|
+| wikitext-2 | 5.883 | 5.636 | 0.2053 ± 0.0050 | 0.0827 | 2.00 | 82.08% |
+| llama.cpp source | 1.751 | 1.686 | 0.1310 ± 0.0058 | 0.0015 | 2.29 | 93.29% |
+
+- Same as 2026-12-04 with the IQ4_NL table on both sides (router_bf16: 0.2048 / 0.1302): the table cancels when shared,
+  so this is the 2-bit trunk's own error. The table's own cost is separate (IQ4_NL vs Q5_1: 0.0082 / 0.0043, above).
+- PPL below Q8_0's is the usual small-sample artefact of an aggressive quant, not a quality gain; judge by KL.
+- References took ~13 min per corpus on the CPU (8.4-8.8 GB peak RSS, Q8_0 streamed from the SanDisk), no swap.
