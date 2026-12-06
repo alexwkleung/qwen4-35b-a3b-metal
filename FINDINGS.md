@@ -288,6 +288,8 @@ own error was never in a number. Served trunk on Metal, only the table swapped v
   noticed in reika as small self-corrected slips. Assuming independent errors, IQ4_NL alone is ~0.0066 / ~0.0034
   from a BF16 table and Q5_1 ~0.0016 / ~0.0009, i.e. Q5_1 removes ~3/4 of the table's share. Next to the trunk's
   0.205 / 0.130 vs Q8_0 that is ~3%: small, but it is the one cheap improvement left that costs no speed or RAM.
+- In use (2026-12-06, one reika smoke session, anecdotal): felt slightly cleaner than earlier IQ4_NL-table runs --
+  not significant on its own, but consistent with the measured KL and with the oq4k head going the other way.
 - Cost: +3.6 GiB internal disk. The table is CPU-mapped and read lazily (a few rows per token), so neither wired
   memory nor decode bandwidth should move -- to be confirmed with a short speed check before switching.
 - PPL does not separate them (both inside +/-0.2%); KL does.
