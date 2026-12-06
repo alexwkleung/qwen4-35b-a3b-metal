@@ -352,3 +352,26 @@ ub 512, q4_0 KV). Fresh boot (uptime 5 min), apps closed, ABBA, fresh server per
 - Modest next to Inkling's 1.58x: upstream's qwen4exp support is already efficient (no NVFP4 or looped-graph overhead
   to remove). The recipe's value here is as much the measured config (table, KV, context) as the patches.
 - Swap 0 -> 164 MB by the end of the 4th arm; wired 12.7-13.0 GiB both arms.
+
+## 2026-12-06: "polite memory" probe -- can wired weights become evictable page cache? (`bench/polite-mem.sh`, results/2026-12-06-polite-mem/)
+
+Served config (64k, q4_0 KV, Q5_1 table, sparse MMA) against `--n-cpu-moe 2|4` (the first 2/4 layers' routed experts
+stay CPU-side in the mmap) and ub 256. Fresh boot, apps closed, ABBA, fresh server per arm, 120 s cooldowns. Bar agreed
+beforehand: decode loss <= 5% at 0 and 16k, prefill loss <= 10%, wired saving >= 0.75 GiB. Means of the two runs:
+
+| arm | wired added at load | pp1024 @0 | tg128 @0 | pp1024 @16k | tg128 @16k | verdict |
+|---|---|---|---|---|---|---|
+| base | 10.93 GiB | 243.6 | 25.16 | 206.5 | 24.31 | -- |
+| ncmoe2 | -0.37 | 170.1 (-30%) | 23.24 (-8%) | 199.9 (-3%) | 22.48 (-8%) | fail |
+| ncmoe4 | -0.80 | 134.9 (-45%) | 22.13 (-12%) | 194.1 (-6%) | 22.08 (-9%) | fail |
+| ub256 | -0.09 | 226.1 (-7%) | 25.25 (0%) | 193.3 (-6%) | 24.10 (-1%) | no saving |
+
+- **All three fail; nothing adopted.** Runs agree to within ~3% per cell.
+- ub 256 saves nothing worth having: patch 0008 already shrank the compute buffer.
+- `--n-cpu-moe` frees ~0.2 GiB per layer, about half the 0.42 GiB of experts it moves (151 MB per gate/up/down
+  tensor). Not chased further: the speed cost alone rules it out.
+- Short-prompt prefill takes the worst hit: ggml's scheduler copies CPU-resident expert weights to the GPU for every
+  batch of >= 32 tokens (the same mechanism as the stack's gotcha 22). Decode loses ~2-3% per CPU layer from the
+  CPU<->GPU hops alone. A per-expert hot/cold split would hit the same sync cost in every layer a token touches a cold
+  expert, so it needs a paper feasibility check (routing log -> cold-hit layers per token) before any engine work.
+- The unused MTP block (blk.40) is not wired: base's 10.93 GiB is the active weights + KV + compute.
