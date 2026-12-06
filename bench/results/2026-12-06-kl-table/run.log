@@ -1,0 +1,37 @@
+[01:23:54] level=74 swap=0.25M
+1.39.184.958 I Final estimate: PPL = 5.6360 +/- 0.17189
+[01:26:34] level=85 swap=2841.94M
+== iq4nl wiki
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   5.636122 ±   0.171739
+Mean    KLD:   0.008152 ±   0.000276
+99.0%   KLD:   0.080676
+Median  KLD:   0.002811
+Same top p: 96.204 ± 0.244 %
+[01:28:46] level=88 swap=3379.62M
+== ctrl wiki
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   5.635997 ±   0.171894
+Mean    KLD:  -0.000000 ±   0.000000
+99.0%   KLD:   0.000037
+Median  KLD:  -0.000000
+Same top p: 99.984 ± 0.016 %
+[01:30:55] level=88 swap=3375.44M
+1.08.469.943 I Final estimate: PPL = 1.6861 +/- 0.03341
+[01:33:04] level=88 swap=3418.88M
+== iq4nl code
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   1.684837 ±   0.033356
+Mean    KLD:   0.004254 ±   0.000233
+99.0%   KLD:   0.066418
+Median  KLD:   0.000086
+Same top p: 98.697 ± 0.145 %
+[01:35:13] level=89 swap=3470.12M
+== ctrl code
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean PPL(Q)                   :   1.686106 ±   0.033413
+Mean    KLD:   0.000000 ±   0.000000
+99.0%   KLD:   0.000029
+Median  KLD:   0.000000
+Same top p: 100.000 ± 0.000 %
+[01:37:22] done

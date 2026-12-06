@@ -265,3 +265,27 @@ bench/mtp-ab.sh, fresh boot, ABBA, fresh server per arm, greedy, thinking off, 3
   Divergences are near-tie word choices ("have" vs "has" at char 145; typing-import order at char 875), coherent on
   both sides -- the batch-verify numerics, amplified by QSA (cf. patch 0009), not corruption like the ngram n_rs_seq bug.
 - Untested: n_max 2 (mean accepted length is 2.5-2.8 of 3, so shorter drafts waste less), and the cost at depth.
+
+## 2026-12-06: n-gram table precision, IQ4_NL vs Q5_1 (`bench/kl-table.sh`)
+
+unsloth ships the table separately (`engram/`): IQ4_NL 11.52 GB (7.6% row RMSE vs BF16, the table in every quant up
+to Q4_K_XL), Q5_1 15.36 GB (3.8%), Q8_0 21.76 GB (0.5%). Every earlier KL held the table fixed at IQ4_NL, so its
+own error was never in a number. Served trunk on Metal, only the table swapped via `--ple`, 6 x 2048, second half:
+
+| | wiki | code |
+|---|---|---|
+| IQ4_NL vs Q5_1 table: mean KL | 0.0082 +/- 0.0003 | 0.0043 +/- 0.0002 |
+| median / 99% KL | 0.0028 / 0.081 | 0.0001 / 0.066 |
+| same top token | 96.2% | 98.7% |
+| PPL ratio | 1.0004 +/- 0.0018 | 0.9995 +/- 0.0014 |
+| control (Q5_1, other FA kernel) | 0.0000 | 0.0000 |
+
+- Not noise: the control is exactly 0 (at 2048 ctx QSA's 2048-cell budget covers everything, so the sparse kernels
+  never engage -- the control is a no-op here, but it also means there is no rounding term to subtract).
+- Size of the effect: the same scale as the rejected output-head Q4_K re-type (+0.008 / +0.003), which the user
+  noticed in reika as small self-corrected slips. Assuming independent errors, IQ4_NL alone is ~0.0066 / ~0.0034
+  from a BF16 table and Q5_1 ~0.0016 / ~0.0009, i.e. Q5_1 removes ~3/4 of the table's share. Next to the trunk's
+  0.205 / 0.130 vs Q8_0 that is ~3%: small, but it is the one cheap improvement left that costs no speed or RAM.
+- Cost: +3.6 GiB internal disk. The table is CPU-mapped and read lazily (a few rows per token), so neither wired
+  memory nor decode bandwidth should move -- to be confirmed with a short speed check before switching.
+- PPL does not separate them (both inside +/-0.2%); KL does.
