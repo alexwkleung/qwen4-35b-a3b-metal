@@ -9,8 +9,9 @@ sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This reci
   attention scratch buffers, and mid-prompt checkpoints for agent harnesses
 - **Weights**: unsloth's UD-IQ2_XXS **unchanged except for storage**. The 41 MoE routers are stored as BF16
   instead of F32; their values are bit-identical, since every F32 value was already an exact BF16. The n-gram
-  table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant
-  <!-- TODO: link the HF repo once uploaded -->
+  table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant. The trunk is published at
+  [`alexwkleung/Qwen4-35B-A3B-Metal-GGUF`](https://huggingface.co/alexwkleung/Qwen4-35B-A3B-Metal-GGUF); the table
+  comes from unsloth's repo unchanged
 - **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
   were rejected
 
