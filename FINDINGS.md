@@ -331,3 +331,22 @@ the Q5_1 n-gram table on BOTH sides, so the trunk is the only variable. 6 x 2048
   so this is the 2-bit trunk's own error. The table's own cost is separate (IQ4_NL vs Q5_1: 0.0082 / 0.0043, above).
 - PPL below Q8_0's is the usual small-sample artefact of an aggressive quant, not a quality gain; judge by KL.
 - References took ~13 min per corpus on the CPU (8.4-8.8 GB peak RSS, Q8_0 streamed from the SanDisk), no swap.
+
+## 2026-12-06: stock vs recipe, headline A/B (`bench/stock-vs-recipe.sh`, results/2026-12-06-stock-vs-recipe/)
+
+Stock = upstream llama.cpp at BASE with no patches (`PATCHES=0 ./build.sh`) running unsloth's UD-IQ2_XXS shard 1
+unmodified (F32 routers); recipe = patched build + BF16-router trunk. Same Q5_1 table (`--ple`), same flags (64k,
+ub 512, q4_0 KV). Fresh boot (uptime 5 min), apps closed, ABBA, fresh server per arm, 120 s between arms:
+
+| arm | pp1024 @0 | tg128 @0 | cold 16k fill | pp1024 @16k | tg128 @16k | min level | max wired |
+|---|---|---|---|---|---|---|---|
+| stock | 227.3 | 23.42 | 80 s | 186.9 | 22.74 | 6 | 12.97 GiB |
+| recipe | 246.4 | 25.04 | 74 s | 207.8 | 24.20 | 8 | 12.83 |
+| recipe | 246.3 | 25.14 | 74 s | 207.5 | 23.99 | 9 | 12.71 |
+| stock | 235.2 | 23.29 | 80 s | 191.1 | 22.55 | 8 | 12.74 |
+
+- Every metric separates without overlap: decode +7.4% (@0) / +6.4% (@16k), prefill +6.5% (@0) / +9.9% (@16k), 16k fill
+  80 -> 74 s. The parts add up: patch 0005 +6% and routers +1.9% on decode; patch 0009 at depth.
+- Modest next to Inkling's 1.58x: upstream's qwen4exp support is already efficient (no NVFP4 or looped-graph overhead
+  to remove). The recipe's value here is as much the measured config (table, KV, context) as the patches.
+- Swap 0 -> 164 MB by the end of the 4th arm; wired 12.7-13.0 GiB both arms.

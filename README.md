@@ -22,9 +22,30 @@ macOS 26). The kernels pass `test-backend-ops` against the CPU, but only Metal o
 
 ### Speed
 
-The served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512) on a freshly rebooted machine, other apps
-closed. Each depth was run twice, depths going up and then back down, with cooldowns between runs. Every pair
-agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
+Against **plain llama.cpp today** (upstream at `BASE`, no patches, unsloth's file unmodified, the same Q5_1 table
+and server flags), interleaved stock / recipe / recipe / stock on a freshly rebooted machine
+([`bench/results/2026-12-06-stock-vs-recipe/`](bench/results/2026-12-06-stock-vs-recipe/)):
+
+| | decode (tg128) | prefill (pp1024) | decode at 16k | prefill at 16k | cold 16k fill |
+|---|---|---|---|---|---|
+| stock llama.cpp + unsloth's file | 23.3–23.4 t/s | 227–235 t/s | 22.6–22.7 t/s | 187–191 t/s | 80 s |
+| **this recipe** | **25.0–25.1 t/s (+7%)** | **246 t/s (+7%)** | **24.0–24.2 t/s (+6%)** | **208 t/s (+10%)** | **74 s** |
+
+Upstream llama.cpp already runs this model well, so the gains are modest. They come from the changes in the next
+table.
+
+Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
+
+| change | effect |
+|---|---|
+| patch 0005: Q4_K mat-vec split for single-block rows | **+6% decode** |
+| routers stored BF16 (same values) | **+1.9% decode** |
+| patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
+| patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
+
+By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512) on a freshly rebooted
+machine, other apps closed. Each depth was run twice, depths going up and then back down, with cooldowns between
+runs. Every pair agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
 
 | context depth | decode (tg128) | prefill (pp1024 at that depth) | cold fill to that depth |
 |---|---|---|---|
@@ -35,18 +56,6 @@ agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-
 
 Decode loses only ~10% between an empty context and 60k: the sparse attention reads a bounded set of past
 positions, and only 10 of the 40 layers have a KV cache at all.
-
-Against plain llama.cpp at `BASE` (no patches), each change was measured in interleaved A/B runs (FINDINGS.md):
-
-| change | effect |
-|---|---|
-| patch 0005: Q4_K mat-vec split for single-block rows | **+6% decode** |
-| routers stored BF16 (same values) | **+1.9% decode** |
-| patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
-| patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
-
-<!-- TODO before publishing: one interleaved stock-vs-recipe run on a single fresh boot, like the Inkling README's
-headline table. The stock baseline so far (tg64 23.5-24.0, pp512 213-236 cold) is from different sessions. -->
 
 ### Quality
 
