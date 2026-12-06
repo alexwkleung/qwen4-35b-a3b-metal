@@ -4,7 +4,7 @@
 # llama-bench cannot take --ple, so this drives llama-server the way llama-bench -d does: per depth D, a fresh server,
 # fill D tokens of the code corpus (timed = the real cold-fill cost), cool, then append 1024 tokens + decode 128
 # (= pp1024 @ D and tg128 @ D). Depths 0 16k 32k 60k, then reversed (ABBA over depth), cooldown between arms.
-# Memory level / wired / swap sampled every 2 s per arm. Run on a fresh boot, Chrome/Nori closed, router stopped.
+# Memory level / wired / swap sampled every 2 s per arm. Run on a fresh boot, browser and other heavy apps closed, router stopped.
 #   bench/sweep-final.sh            results -> bench/results/2026-12-06-sweep/
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

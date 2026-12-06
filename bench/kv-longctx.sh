@@ -10,7 +10,7 @@
 #   bench/kv-longctx.sh kl      f16 base logits, then arms f16 (negative control, expect ~0), q8_0, q4_0
 #   bench/kv-longctx.sh speed   llama-bench tg64 at depth 0 and 16384, arms f16 q8 q4 q4 q8 f16 (ABBA), cooldowns
 #   bench/kv-longctx.sh all     both
-# Run with Chrome/Nori closed and the router stopped. Results -> $OUT.
+# Run with browser and other heavy apps closed and the router stopped. Results -> $OUT.
 # Disk: the base .kld is ~3 GB (6 chunks x 1023 tokens x 248k vocab x 2 bytes), on INTERNAL ($KLD).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

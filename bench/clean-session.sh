@@ -1,5 +1,5 @@
 #!/bin/bash
-# Clean-boot speed session (run after a reboot, Chrome/Nori closed, router stopped):
+# Clean-boot speed session (run after a reboot, browser and other heavy apps closed, router stopped):
 #   1. stock baseline   llama-bench pp512 / tg64, r=3
 #   2. op table         test-backend-ops perf at Qwen4's decode shapes (patch 0003, Q4_PERF=1), Metal
 #   3. KV speed         bench/kv-longctx.sh speed (tg64 at depth 0 and 16384, f16/q8_0/q4_0, ABBA)

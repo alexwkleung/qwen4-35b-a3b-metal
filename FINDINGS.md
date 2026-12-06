@@ -76,7 +76,7 @@ llama.cpp source, last 1024 tokens of each chunk scored, i.e. positions ~31k-32k
 
 ## 2026-12-04: clean-boot speed, op table, weight re-types (none pass)
 
-**Clean boot** (Chrome/Nori closed, 0 swap, `bench/clean-session.sh`): stock pp512 236 (cold first run; warm runs
+**Clean boot** (browser and other heavy apps closed, 0 swap, `bench/clean-session.sh`): stock pp512 236 (cold first run; warm runs
 ~275-278) / tg64 23.95. **KV type does not change decode speed**: f16 / q8_0 / q4_0 all 23.5-23.9 t/s at depth
 0 and ~22.4 at depth 16384 (ABBA, `bench/kv-longctx.sh speed`). 16k depth costs ~6% -- QSA's fixed budget.
 
@@ -243,7 +243,7 @@ binary, pp1024 @ d8192: env unset 202.7, =1 201.9, =0 188.7 t/s.
 
 ## 2026-12-04: fresh-boot A/B (bench/freshboot-ab.sh, results/2026-12-04-freshboot/)
 
-Booted 5 min, load < 4, level 90, swap 0, Chrome/Nori closed. Swap stayed 0.00M through every arm.
+Booted 5 min, load < 4, level 90, swap 0, browser and other heavy apps closed. Swap stayed 0.00M through every arm.
 - **oq4k decode**, tg64 @ d0 ABBA: base 25.49 / 25.99, oq4k 26.88 / 27.03 -> +4-6%, non-overlapping (min level 16-17, wired ~11.85 GiB).
 - **sparse_mma prefill at depth**, pp1024 @ d32768 ABBA: vec 161.5 / 146.5, mma 177.4 / 172.9 -> +14%, non-overlapping;
   tg32 22.1 / 20.9 vs 22.2 / 21.7 (unchanged); arm wall (~ the 0->32k fill) 175 / 189 vs 165 / 164 s. Min level 8-10, wired 12.5-12.8 GiB both.
@@ -300,7 +300,7 @@ own error was never in a number. Served trunk on Metal, only the table swapped v
 The models.yaml `qwen4-35b-a3b` line verbatim (64k, ub 512, q4_0 KV, Q5_1 table via `--ple`, sparse MMA on,
 checkpoints at all messages), driven through llama-server because llama-bench cannot pass `--ple`. Per depth: fresh
 server, timed cold fill of D tokens of llama.cpp source, 90 s cooldown, then +1024 tokens and 128 decoded at that depth.
-Fresh boot (started at uptime 6 min after indexing settled), Chrome/Nori closed, 120 s between arms, depths up then down:
+Fresh boot (started at uptime 6 min after indexing settled), browser and other heavy apps closed, 120 s between arms, depths up then down:
 
 | depth | cold fill | pp1024 @ depth (t/s) | tg128 @ depth (t/s) |
 |---|---|---|---|
@@ -315,7 +315,7 @@ Fresh boot (started at uptime 6 min after indexing settled), Chrome/Nori closed,
 - A 60k-token prompt costs ~5 min cold. Prefill keeps ~200 t/s across depth.
 - Memory: 12.6-12.9 GiB wired for the whole session (KV and compute buffers are allocated at load, so depth barely
   moves it), `kern.memorystatus_level` 8-12 while the server is up, **swap 0 throughout**. Tight: other apps will
-  page. Close Chrome/Nori for long sessions; 32k (`serve-qwen4.sh 32768 512`) is the lighter option (not measured in this sweep).
+  page. Close browsers and other heavy apps for long sessions; 32k (`serve-qwen4.sh 32768 512`) is the lighter option (not measured in this sweep).
 
 ## 2026-12-06: weight KL of the published config (`bench/kl-weights.sh`, results/2026-12-06-kl-weights/)
 
