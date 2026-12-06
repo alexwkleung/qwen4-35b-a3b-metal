@@ -1,46 +1,197 @@
 # Qwen4-35B-A3B recipe for a 16 GB M2 MacBook Air
 
-A reproducible recipe for running Qwen's **Qwen4-35B-A3B** (hybrid Gated DeltaNet + sparse-attention MoE,
-35B total / 3B active, plus a 20B n-gram table) on a base Apple M2 with 16 GB unified memory, through
-llama.cpp, for agentic coding at 32k-128k context. Text only.
+A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 with 16 GB unified memory, through
+llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
+sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
-Same shape as [`inkling-2-mini-metal`](https://github.com/alexwkleung/inkling-2-mini-metal): upstream llama.cpp
-pinned at [`BASE`](BASE) + [`patches/`](patches/), weights as close to the publisher's as possible, and every
-change measured and gated in [`FINDINGS.md`](FINDINGS.md).
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 9 patches ([`patches/`](patches/)): a faster Q4_K
+  mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
+  attention scratch buffers, and mid-prompt checkpoints for agent harnesses
+- **Weights**: unsloth's UD-IQ2_XXS **unchanged except for storage**. The 41 MoE routers are stored as BF16
+  instead of F32; their values are bit-identical, since every F32 value was already an exact BF16. The n-gram
+  table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant
+  <!-- TODO: link the HF repo once uploaded -->
+- **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
+  were rejected
 
-**Status (2026-12-04): daily-driver candidate.** Nine patches on BASE; unsloth's UD-IQ2_XXS with the 41 MoE
-routers stored BF16 (bit-identical). The n-gram table is unsloth's separate Q5_1 file (loaded with `--ple`) instead
-of the bundled IQ4_NL one: KL 0.0082 wiki / 0.0043 code closer, at no speed or memory cost. Served at 64k context with q4_0 KV. The sparse-attention prefill kernel
-(patch 0009) is ON by default; `GGML_METAL_FA_SPARSE_MMA=0` reverts to the vec kernel. A long reika session ran
-stable (prefill >= 160 t/s, decode ~20 falling to a worst of 16 t/s at depth).
+This was ported out of a personal local LLM setup, so it is tuned to one machine (MacBook Air M2, 16 GB, fanless,
+macOS 26). The kernels pass `test-backend-ops` against the CPU, but only Metal on a base M2 has been benchmarked.
 
-## Principles
+## Results
 
-- **Vanilla weights first.** All 256 experts, unsloth's published imatrix, no pruning. Re-types are allowed
-  only where they cost about one error bar of KL or less.
-- **The n-gram table lives on the SSD.** It is read lazily, a few rows per token, so it needs internal disk,
-  not wired memory.
-- **Judge quality by KL against Q8_0, and speed by interleaved runs on a cool machine.**
+### Speed
 
-## Build
+The served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512) on a freshly rebooted machine, other apps
+closed. Each depth was run twice, depths going up and then back down, with cooldowns between runs. Every pair
+agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
 
-```bash
-./build.sh   # llama.cpp at BASE + patches/*.patch -> ./llama.cpp/build/bin
+| context depth | decode (tg128) | prefill (pp1024 at that depth) | cold fill to that depth |
+|---|---|---|---|
+| 0 | **25.4 t/s** | **235–239 t/s** | — |
+| 16k | 24.0–24.3 t/s | 206–207 t/s | 73 s |
+| 32k | 23.6–23.9 t/s | 202–204 t/s | 150 s |
+| 60k | 22.8–22.9 t/s | 192–194 t/s | 304–316 s |
+
+Decode loses only ~10% between an empty context and 60k: the sparse attention reads a bounded set of past
+positions, and only 10 of the 40 layers have a KV cache at all.
+
+Against plain llama.cpp at `BASE` (no patches), each change was measured in interleaved A/B runs (FINDINGS.md):
+
+| change | effect |
+|---|---|
+| patch 0005: Q4_K mat-vec split for single-block rows | **+6% decode** |
+| routers stored BF16 (same values) | **+1.9% decode** |
+| patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
+| patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
+
+<!-- TODO before publishing: one interleaved stock-vs-recipe run on a single fresh boot, like the Inkling README's
+headline table. The stock baseline so far (tg64 23.5-24.0, pp512 213-236 cold) is from different sessions. -->
+
+### Quality
+
+Mean KL divergence from unsloth's Q8_0, 6 × 2048 tokens, second half of each chunk scored, on wikitext-2 (prose)
+and llama.cpp's own source (code). Lower is better
+([`bench/results/2026-12-06-kl-weights/`](bench/results/2026-12-06-kl-weights/),
+[`bench/results/2026-12-06-kl-table/`](bench/results/2026-12-06-kl-table/)):
+
+| | wiki: mean KL | code: mean KL | same top token (wiki / code) |
+|---|---|---|---|
+| this recipe's trunk vs the Q8_0 trunk (same n-gram table on both sides) | 0.205 ± 0.005 | 0.131 ± 0.006 | 82.1% / 93.3% |
+| n-gram table: unsloth's bundled IQ4_NL vs the Q5_1 used here | 0.0082 ± 0.0003 | 0.0043 ± 0.0002 | 96.2% / 98.7% |
+
+- **The trunk is unsloth's**, so its KL is unsloth's 2-bit quantization error: the BF16 routers score the same as
+  the original file (0.2048 vs 0.2049 wiki).
+- **The Q5_1 table removes a measurable error at no runtime cost.** The table is memory-mapped and read a few rows
+  per token, so swapping it changed neither speed nor wired memory. It costs 3.6 GiB more disk.
+- **Rejected:** re-typing the output head to Q4_K was +4–6% decode for +0.008 / +0.003 KL. In real agent use it
+  finished the same tasks but made small slips it then had to correct. The head stays unsloth's Q5_K.
+- **Also tried and not adopted** (all in FINDINGS.md): other re-types of the hyper-connection weights (a KL cost,
+  or no gain), merging gate/up experts (no gain), three rewrites of the IQ expert kernels (none beat stock), kernel
+  fusion (~0.7 µs saved per kernel, ~1% at best), and the model's own MTP head (+3.6% on copy-heavy output, −8% on
+  novel text: a wash).
+- **KV cache q4_0** costs KL 0.0029 against f16 at 32k depth (q8_0: 0.0009), about 2% of the weights' own error,
+  at the same decode speed.
+
+### What to expect in real sessions
+
+The table above is a cool machine, one request at a time. In a long agent session (about 1 h 20 min of real use,
+not benchmarked) the same build held **prefill ≥ 160 t/s** and decode at **~20 t/s, falling to a worst of 16 t/s**
+deep into the context. The difference is mostly heat: the machine is fanless, and a matmul held under load loses
+~25% within about two minutes and stays there. Use the bench numbers to compare builds, and these to plan sessions.
+
+## Quick start
+
+```sh
+./build.sh                 # llama.cpp at BASE + patches -> ./llama.cpp/build/bin (Metal, static)
+./make-gguf.sh             # download the trunk and the Q5_1 table into ./gguf/ and verify their sha256
+                           # (or: ./make-gguf.sh build -> rebuild the trunk from unsloth's file)
+./serve.sh                 # 64k ctx, q4_0 KV, checkpoints on; OpenAI API on 127.0.0.1:8080
+THINK=0 ./serve.sh         # reasoning off, with the card's non-thinking sampler
+EFFORT=low ./serve.sh      # less reasoning (low | high | xhigh; the template's default is high)
 ```
 
-## Results so far
+`serve.sh` uses the sampling from Qwen's model card (thinking: temp 1.0, top_p 0.95, top_k 20). Without it, pass
+`--ple <table>` to llama-server: the trunk's header names a second shard that is not shipped, and `--ple` supplies
+the n-gram table in its place.
 
-| | decode (tg64) | prefill (pp512) | wired at 32k (f16 KV) |
+Requirements:
+
+| what | for | install |
+|---|---|---|
+| Apple Silicon Mac, 16 GB+ | running it | tested on a base M2 / 16 GB, macOS 26 |
+| Xcode command-line tools (clang, git) | `build.sh` | `xcode-select --install` |
+| cmake | `build.sh` | `brew install cmake` |
+| `hf` CLI | `make-gguf.sh` | `pip install -U huggingface_hub` |
+| ~26 GiB disk on the internal SSD | trunk 11.0 GiB + table 14.3 GiB + build tree | — |
+
+**Keep the model on the internal disk.** The n-gram table is read from disk during inference. On an external drive
+formatted exFAT (served by a userspace file system on macOS), memory pressure stalls every reader of that volume.
+
+## GPU memory limit
+
+macOS caps how much memory the GPU may wire. On a 16 GB Mac the default is ~12.7 GB (`iogpu.wired_limit_mb` = 0).
+Every measurement here was taken with it raised to **14 GiB** (14336 MB), which leaves ~2 GB for macOS. It is a
+ceiling, not a reservation: nothing is held while no model is loaded.
+
+The weights are ~10.3 GiB of what gets wired, so **context size barely moves the total**: the KV cache lives in 10
+layers only. Wired delta when the model loads (2026-12-03, stock engine, machine already in swap):
+
+| ctx (KV) | wired at load | memory level | verdict |
 |---|---|---|---|
-| stock llama.cpp + unsloth UD-IQ2_XXS | 23.5 t/s | 213 t/s | ~11.3 GiB |
+| 32k (f16) | 11.32 GiB | 5 | fine |
+| **64k (q4_0)** | **11.19 GiB** | 7 | **default** (`./serve.sh`). Fresh boot, apps closed: 12.6–12.9 GiB system wired, level 8–12, no swap through 60k |
+| 64k (q8_0) | 11.60 GiB | 5 | possible: `KVQ=q8_0 ./serve.sh` |
+| 128k (q4_0) | 11.90 GiB | 6 | possible: `./serve.sh 131072`; a cold 128k prompt would take ~11–12 min (extrapolated) |
+| 128k (q8_0) | 12.76 GiB | 2 | not recommended |
 
-Current build, fresh boot (2026-12-04, q4_0 KV, ABBA):
+Because the weights dominate, closing heavy apps (browsers, Electron apps) matters more than the context setting.
+Single-digit memory levels (`sysctl kern.memorystatus_level`) are expected while it runs, and other apps will page.
 
-| | decode (tg64 @ d0) | prefill (pp1024 @ d32768) | 60k-token fill | wired at 64k |
-|---|---|---|---|---|
-| BASE + patches, BF16 routers | 25.5-26.0 t/s | 173-177 t/s (vec kernel: 147-162) | 306 s (vec: 362) | 12.6 GiB |
-| same, output head Q4_K (`-oq4k`, rejected 2026-12-06) | 26.9-27.0 t/s | -- | -- | -- |
+```sh
+# one session (resets at reboot)
+sudo sysctl iogpu.wired_limit_mb=14336
+sudo sysctl iogpu.wired_limit_mb=0          # back to the default
 
-MTP (the model's own head) measured a wash and is not enabled; see FINDINGS.md.
+# every boot: install the LaunchDaemon in extras/
+sudo cp extras/com.local.iogpu-wired-limit.plist /Library/LaunchDaemons/
+sudo chown root:wheel /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+sudo chmod 644 /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+sysctl iogpu.wired_limit_mb                 # -> 14336
 
-See [`bench/results/`](bench/results/).
+# remove it
+sudo launchctl bootout system /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+sudo rm /Library/LaunchDaemons/com.local.iogpu-wired-limit.plist
+```
+
+When it is too tight, the failure is a beachballed machine (memory pressure), not a clean error.
+
+## Layout
+
+| path | what |
+|---|---|
+| `BASE` | upstream llama.cpp commit the patches apply to |
+| `patches/` | `git am` series; see the table below |
+| `build.sh` | fetch BASE (shallow), apply the series, build |
+| `make-gguf.sh` | download the trunk and the n-gram table, or rebuild the trunk from unsloth's file |
+| `serve.sh` | llama-server with the settings used in practice |
+| `extras/com.local.iogpu-wired-limit.plist` | LaunchDaemon that raises the GPU wired limit to 14 GiB at boot |
+| `tools/retype-float.py` | casts matching F32 tensors to BF16 or F16; used for the routers |
+| `tools/extract.py`, `tools/splice.py` | re-type a few tensors and splice them into a file, everything else byte-identical (the re-type experiments) |
+| `tools/opstable.py` | time and achieved bandwidth per op shape from `test-backend-ops perf` output |
+| `tools/routing.py` | per-layer expert routing coverage from an imatrix |
+| `tools/mask-dump` | dumps the sparse-attention mask to measure tile density |
+| `bench/` | every measurement script; results in `bench/results/` |
+
+### Patch series
+
+| # | what | effect |
+|---|---|---|
+| 0001 | `GGML_METAL_PROFILE=1`: per-op GPU profiler | off unless set |
+| 0002 | `LLAMA_CKPT_ALL_MSGS=1`: server checkpoints at tool/assistant message starts | fewer re-prefilled tokens when a harness drops old tool results (−7.5% / −11.6% on two other hybrid models; not measured on this one) |
+| 0003 | `Q4_PERF=1` perf cases at this model's decode shapes (test-backend-ops) | tests only |
+| 0004 | `PPL_SCORE_LAST=N` in llama-perplexity: score only the last N tokens of each chunk | tools only; keeps long-context KL runs in memory |
+| 0005 | Q4_K mat-vec split for single-block rows (k = 256) | +6% decode; `GGML_METAL_Q4K_NOSPLIT=1` reverts |
+| 0006 | `GGML_METAL_PREP`: experiment hook for the IQ mat-vec launch shape | inert unless set |
+| 0007 | `Q4_PERF` adds F32 and router shapes | tests only |
+| 0008 | the sparse attention path reserves no f16 KV, pad, or split-KV scratch | −156 MiB GPU compute buffer at 64k, exact |
+| 0009 | sparse attention prefill on simdgroup matrices (`GGML_METAL_FA_SPARSE_MMA`, on by default; `=0` reverts) | +14–16% prefill at depth; decode unchanged |
+
+Each effect is measured against the build before that patch.
+
+## Support
+
+If this is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/U6U21EB7NZ). It goes toward local
+hardware for quantizing and testing larger models. I also build [Reika](https://github.com/alexwkleung/reika), a
+coding agent designed for small local models.
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/U6U21EB7NZ)
+
+## Credits and licenses
+
+- Model: Qwen (Alibaba Cloud), Qwen4-35B-A3B (Apache-2.0).
+- Quantization: unsloth (`unsloth/Qwen4-35B-A3B-GGUF`: the UD-IQ2_XXS trunk and the Q5_1 n-gram table).
+- Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
+- This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
+  are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.
+  The model weights are not in this repo; they keep Apache-2.0.

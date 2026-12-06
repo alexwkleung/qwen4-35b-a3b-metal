@@ -1,0 +1,42 @@
+#!/bin/bash
+# llama-server for Qwen4-35B-A3B on the patched build. OpenAI API on 127.0.0.1:$PORT.
+# Usage: ./serve.sh [ctx] [ubatch]          defaults 65536 512
+# env:
+#   GGUF       trunk (default ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf)
+#   PLE        n-gram table (default ./gguf/Qwen4-35B-A3B-engram-Q5_1.gguf_file). Required: the trunk's header names a
+#              second shard that is not shipped, and --ple supplies the table in its place.
+#   LLAMA_BIN  llama-server (default ./llama.cpp/build/bin/llama-server)
+#   KVQ        KV cache type, default q4_0: KL 0.0029 vs f16 at 32k depth, same decode speed (FINDINGS.md).
+#              KVQ=q8_0 (KL 0.0009), KVQ=0 = f16. KV exists in only 10 of 40 layers, so it is small either way.
+#   CKPT=1     checkpoints at tool/assistant message starts (patch 0002): fewer re-prefilled tokens when an agent
+#              harness drops older tool results. CKPT_N of them (default 4). Default on.
+#   THINK=0    reasoning off (reasoning_effort=off) + the card's non-thinking sampler.
+#   EFFORT     low|high|xhigh (template default: high). Anything else makes the template raise.
+#   FA_MMA=0   QSA prefill attention on the vec kernel instead of patch 0009's simdgroup-matrix kernel.
+#   PORT NP CACHE_RAM TEMP TOPP TOPK PRES
+# Sampling defaults = the Qwen/Qwen4-35B-A3B card: thinking temp 1.0 / top_p 0.95 / top_k 20 / presence 0;
+# non-thinking temp 0.7 / top_p 0.8 / top_k 20 / presence 1.5.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+GGUF="${GGUF:-$HERE/gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf}"
+PLE="${PLE:-$HERE/gguf/Qwen4-35B-A3B-engram-Q5_1.gguf_file}"
+LLAMA_BIN="${LLAMA_BIN:-$HERE/llama.cpp/build/bin/llama-server}"
+CTX="${1:-65536}"; UB="${2:-512}"
+[ -s "$GGUF" ] || { echo "missing $GGUF (./make-gguf.sh)" >&2; exit 1; }
+[ -s "$PLE" ] || { echo "missing n-gram table $PLE (./make-gguf.sh)" >&2; exit 1; }
+[ -x "$LLAMA_BIN" ] || { echo "missing $LLAMA_BIN (./build.sh)" >&2; exit 1; }
+KVQ="${KVQ:-q4_0}"; KV=(); case "$KVQ" in 0) ;; 1) KV=(-ctk q8_0 -ctv q8_0) ;; *) KV=(-ctk "$KVQ" -ctv "$KVQ") ;; esac
+if [ "${CKPT:-1}" = 1 ]; then
+  export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS="${CKPT_N:-4}"
+fi
+if [ "${THINK:-1}" = 0 ]; then
+  EFF=(--chat-template-kwargs '{"reasoning_effort":"off","enable_thinking":false}')
+  TEMP="${TEMP:-0.7}"; TOPP="${TOPP:-0.8}"; TOPK="${TOPK:-20}"; PRES="${PRES:-1.5}"
+else
+  EFF=(); [ -n "${EFFORT:-}" ] && EFF=(--chat-template-kwargs "{\"reasoning_effort\":\"$EFFORT\"}")
+  TEMP="${TEMP:-1.0}"; TOPP="${TOPP:-0.95}"; TOPK="${TOPK:-20}"; PRES="${PRES:-0}"
+fi
+[ -n "${FA_MMA:-}" ] && export GGML_METAL_FA_SPARSE_MMA="$FA_MMA"
+exec "$LLAMA_BIN" -m "$GGUF" --ple "$PLE" -ngl 99 -c "$CTX" -fa on -ub "$UB" ${KV[@]+"${KV[@]}"} \
+  -np "${NP:-1}" --cache-ram "${CACHE_RAM:-0}" --jinja ${EFF[@]+"${EFF[@]}"} \
+  --temp "$TEMP" --top-p "$TOPP" --top-k "$TOPK" --min-p 0 --presence-penalty "$PRES" \
+  --host 127.0.0.1 --port "${PORT:-8080}"
