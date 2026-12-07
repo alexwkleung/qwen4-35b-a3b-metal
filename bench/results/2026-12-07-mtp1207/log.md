@@ -19,3 +19,4 @@
     0.25.800.947 I slot print_timing: id  0 | task 0 | draft acceptance = 0.81853 (  212 accepted /   259 generated), mean len =  3.44
     0.35.811.511 I slot print_timing: id  0 | task 92 | draft acceptance = 0.64052 (  196 accepted /   306 generated), mean len =  2.92
 - 8 base: copy 27.30 t/s (300 tok, sha 9b82de727a) | novel 27.12 t/s (300 tok, sha 3810a5c4b0) [level 13, footprint 579 MB]
+DONE 15:45:37
