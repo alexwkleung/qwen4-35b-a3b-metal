@@ -368,8 +368,8 @@ beforehand: decode loss <= 5% at 0 and 16k, prefill loss <= 10%, wired saving >=
 
 - **All three fail; nothing adopted.** Runs agree to within ~3% per cell.
 - ub 256 saves nothing worth having: patch 0008 already shrank the compute buffer.
-- `--n-cpu-moe` frees ~0.2 GiB per layer, about half the 0.42 GiB of experts it moves (151 MB per gate/up/down
-  tensor). Not chased further: the speed cost alone rules it out.
+- `--n-cpu-moe` frees what it moves: layers 0-23 hold 0.20 GiB of routed experts each (0.40 / 0.80 GiB for 2 / 4
+  layers). (The 0.42 GiB first assumed was blk.40, the unused MTP layer.)
 - Short-prompt prefill takes the worst hit: ggml's scheduler copies CPU-resident expert weights to the GPU for every
   batch of >= 32 tokens (the same mechanism as the stack's gotcha 22). Decode loses ~2-3% per CPU layer from the
   CPU<->GPU hops alone. A per-expert hot/cold split would hit the same sync cost in every layer a token touches a cold
@@ -385,3 +385,32 @@ GiB resident; llama-server's own footprint stays < 1 GiB. Media started BEFORE t
 switching tracks or opening new media fails -- the stack's gotcha-20 signature (cold code paths fault in from swap).
 The only lossless lever left is fewer wired weights (~1.5 GiB would match Inkling's headroom) -> hot/cold expert
 split feasibility check.
+
+## 2026-12-06: hot/cold expert split -- paper feasibility (`tools/route-dump`, `coldsim.py`)
+
+`route-dump` records every token's 8 routed experts in all 40 layers (eval callback on `ffn_moe_topk-*`; all tokens
+marked as outputs, otherwise the last layer computes only the output row). 126,420 tokens of reika sessions rendered
+with the GGUF's template (corpus local, not committed). `coldsim.py` picks the cold set on the first half, greedily by
+routing count per byte over all (layer, expert) pairs, and scores the held-out second half:
+
+| cold GiB | cold experts | cold routing mass | layers/token with a cold hit | p95 | tokens with no hit | layers hit per 512-token ubatch |
+|---|---|---|---|---|---|---|
+| 0.50 | 583 | 0.14% | 0.45 | 2 | 70% | 30.7 |
+| 0.75 | 876 | 0.34% | 1.02 | 4 | 48% | 36.7 |
+| 1.00 | 1167 | 0.59% | 1.75 | 6 | 32% | 39.0 |
+| 1.50 | 1746 | 1.29% | 3.61 | 10 | 15% | 39.8 |
+| 2.00 | 2328 | 2.25% | 5.88 | 15 | 7% | 40.0 |
+
+- **Routing on this workload is far more skewed than assumed**: the least-used 1.5 GiB of experts carry 1.3% of
+  picks (a 7k-token sample said 9%: a small calibration set badly overstates the tail -- use >= 60k tokens).
+- **But a split costs per layer, not per hit, so it fails anyway.** ggml fixes the CPU/GPU split when it builds the
+  graph, so every layer that contains a cold expert pays the round trip on every token, hit or not. From polite-mem,
+  one CPU layer costs ~1.65 ms/token (ncmoe2 +3.3 ms for 2 layers) of which CPU compute is ~0.1 ms (8 x 0.8 MB of
+  weights) -- the rest is the handoff. Cold experts in all 40 layers = ~60 ms on a 40 ms token. Concentrating them in
+  a few layers degenerates to `--n-cpu-moe`. Avoiding the per-layer handoff needs the router result on the CPU
+  before the GPU continues, which is the same sync. **Closed.** (The GPU cannot read pageable memory, so the cold
+  experts cannot simply stay GPU-side and unwired.)
+- **What the skew does buy: pruning.** Dropping the experts instead of offloading them has no handoff. ~1.0-1.5 GiB
+  of experts carry 0.6-1.3% of held-out routing -- the shape that made the Qwen3.6 prune work. It is lossy (KL must
+  be measured, and tasks outside the calibration corpus are where it bites) and needs per-layer expert counts
+  (the stack's `patches/0007`, written for qwen35moe) ported to qwen4exp.
