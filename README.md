@@ -4,12 +4,15 @@ A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 wi
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
 sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 9 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 10 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
-  attention scratch buffers, and mid-prompt checkpoints for agent harnesses
+  attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
+  shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
 - **Weights**: unsloth's UD-IQ2_XXS **unchanged except for storage**. The 41 MoE routers are stored as BF16
   instead of F32; their values are bit-identical, since every F32 value was already an exact BF16. The n-gram
-  table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant. Both files are published at
+  table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant. For the two-stage head
+  the trunk carries a Q2_K re-quantization of the output head, and unsloth's Q5_K head ships byte-identical as its
+  own file. All files are published at
   [`alexwkleung/Qwen4-35B-A3B-Metal-GGUF`](https://huggingface.co/alexwkleung/Qwen4-35B-A3B-Metal-GGUF); the table is
   a mirror of unsloth's, byte-identical
 - **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
@@ -32,7 +35,7 @@ and server flags), interleaved stock / recipe / recipe / stock on a freshly rebo
 | **this recipe** | **25.0–25.1 t/s (+7%)** | **246 t/s (+7%)** | **24.0–24.2 t/s (+6%)** | **208 t/s (+10%)** | **74 s** |
 
 Upstream llama.cpp already runs this model well, so the gains are modest. They come from the changes in the next
-table.
+table. This comparison and the depth sweep below predate the two-stage head (patch 0010), whose gain comes on top.
 
 Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 
@@ -42,6 +45,7 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | routers stored BF16 (same values) | **+1.9% decode** |
 | patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
+| patch 0010: two-stage output head (`HEAD=2`, the default) | **+6–7% decode** empty, **+2–4%** at 16k; prefill unchanged; ~0.17 GiB less wired; same top-20 logits |
 
 By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512) on a freshly rebooted
 machine, other apps closed. Each depth was run twice, depths going up and then back down, with cooldowns between
@@ -73,8 +77,13 @@ and llama.cpp's own source (code). Lower is better
   the original file (0.2048 vs 0.2049 wiki).
 - **The Q5_1 table removes a measurable error at no runtime cost.** The table is memory-mapped and read a few rows
   per token, so swapping it changed neither speed nor wired memory. It costs 3.6 GiB more disk.
-- **Rejected:** re-typing the output head to Q4_K was +4–6% decode for +0.008 / +0.003 KL. In real agent use it
-  finished the same tasks but made small slips it then had to correct. The head stays unsloth's Q5_K.
+- **The output head's precision is unsloth's Q5_K.** The two-stage head (patch 0010) uses a Q2_K copy only to pick
+  256 candidates; the Q5_K head then scores those exactly. On 4,096 held-out tokens the Q2_K top 256 always held the
+  Q5_K top 20, and greedy generations match the plain trunk token for token (top-20 logprobs within 2.3e-5,
+  [`bench/results/2026-12-06-head-exact/`](bench/results/2026-12-06-head-exact/)). Tokens outside the shortlist keep
+  approximate logits, so it is exact for sampling with top_k up to ~20 (the card's value), not for tools that read
+  the whole distribution. Plainly re-typing the head to Q4_K, by contrast, was rejected: +4–6% decode for +0.008 /
+  +0.003 KL and small slips in real agent use.
 - **Also tried and not adopted** (all in FINDINGS.md): other re-types of the hyper-connection weights (a KL cost,
   or no gain), merging gate/up experts (no gain), three rewrites of the IQ expert kernels (none beat stock), kernel
   fusion (~0.7 µs saved per kernel, ~1% at best), and the model's own MTP head (+3.6% on copy-heavy output, −8% on
@@ -104,18 +113,19 @@ plan sessions.
 
 ```sh
 ./build.sh                 # llama.cpp at BASE + patches -> ./llama.cpp/build/bin (Metal, static)
-./make-gguf.sh             # download the trunk and the Q5_1 table into ./gguf/ and verify their sha256
-                           # (or: ./make-gguf.sh build -> rebuild the trunk from unsloth's file;
-                           #  byte-identical, same sha256 -- verified 2026-12-06, ~7 min)
+./make-gguf.sh             # download the trunk, the Q5_K head and the Q5_1 table into ./gguf/, verify sha256
+                           # (or: ./make-gguf.sh build -> rebuild them from unsloth's file; byte-identical)
 ./serve.sh                 # 64k ctx, q4_0 KV, checkpoints on; OpenAI API on 127.0.0.1:8080
 ```
 
 The defaults are the model's own: reasoning on at the template's default effort (high), with the sampling from
 Qwen's model card (temp 1.0, top_p 0.95, top_k 20). Options, if you want them: `EFFORT=low|xhigh` changes the
-reasoning effort, and `THINK=0` turns reasoning off and switches to the card's non-thinking sampler.
+reasoning effort, and `THINK=0` turns reasoning off and switches to the card's non-thinking sampler. `HEAD=1`
+(with `HEAD=1 ./make-gguf.sh`) serves the plain trunk, with the Q5_K head on the GPU, instead of the two-stage head.
 
 Without `serve.sh`, pass `--ple <table>` to llama-server: the trunk's header names a second shard that is not
-shipped, and `--ple` supplies the n-gram table in its place.
+shipped, and `--ple` supplies the n-gram table in its place. For the two-stage head also set
+`LLAMA_HEAD_EXACT=<Q5_K head file>`; without it the hq2k trunk runs on its Q2_K head alone, which is not exact.
 
 Requirements:
 
@@ -126,7 +136,7 @@ Requirements:
 | cmake | `build.sh` | `brew install cmake` |
 | `hf` CLI | `make-gguf.sh` | `pip install -U huggingface_hub` |
 | Python 3 + numpy | `make-gguf.sh build` only | `pip install numpy` |
-| ~26 GiB disk on the internal SSD | trunk 11.0 GiB + table 14.3 GiB + build tree (`make-gguf.sh build`: ~37 GiB peak) | — |
+| ~26.5 GiB disk on the internal SSD | trunk 10.9 GiB + Q5_K head 0.3 GiB + table 14.3 GiB + build tree (`make-gguf.sh build`: ~37 GiB peak) | — |
 
 **Keep the model on the internal disk.** The n-gram table is read from disk during inference. On an external drive
 formatted exFAT (served by a userspace file system on macOS), memory pressure stalls every reader of that volume.
@@ -148,7 +158,8 @@ layers only. Wired delta when the model loads (2026-12-03, stock engine, machine
 | 128k (q4_0) | 11.90 GiB | 6 | possible: `./serve.sh 131072`; a cold 128k prompt would take ~11–12 min (extrapolated) |
 | 128k (q8_0) | 12.76 GiB | 2 | not recommended |
 
-Because the weights dominate, closing heavy apps (browsers, Electron apps) matters more than the context setting.
+The two-stage head (the default) wires ~0.17 GiB less than these figures: its Q5_K head is read from an ordinary
+memory-mapped file instead of sitting on the GPU. Because the weights dominate, closing heavy apps (browsers, Electron apps) matters more than the context setting.
 Single-digit memory levels (`sysctl kern.memorystatus_level`) are expected while it runs, and other apps will page.
 
 ```sh
@@ -177,10 +188,12 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | `BASE` | upstream llama.cpp commit the patches apply to |
 | `patches/` | `git am` series; see the table below |
 | `build.sh` | fetch BASE (shallow), apply the series, build |
-| `make-gguf.sh` | download the trunk and the n-gram table, or rebuild the trunk from unsloth's file |
+| `make-gguf.sh` | download the trunk, the Q5_K head and the n-gram table, or rebuild them from unsloth's file (`HEAD=1`: the plain trunk) |
 | `serve.sh` | llama-server with the settings used in practice |
 | `extras/com.local.iogpu-wired-limit.plist` | LaunchDaemon that raises the GPU wired limit to 14 GiB at boot |
 | `tools/retype-float.py` | casts matching F32 tensors to BF16 or F16; used for the routers |
+| `tools/route-dump/` | `head-requant` (re-quantizes the output head; built by `build.sh`), `route-dump` (per-token expert routing and final hidden states), and the offline simulations behind the two-stage head and the rejected hot/cold expert split |
+| `tools/head-files.py`, `data/head-imatrix-public.f32` | write the two-stage head's files; the Q2_K head's importance weights, from wikitext-2 + llama.cpp source hidden states |
 | `tools/extract.py`, `tools/splice.py` | re-type a few tensors and splice them into a file, everything else byte-identical (the re-type experiments) |
 | `tools/opstable.py` | time and achieved bandwidth per op shape from `test-backend-ops perf` output |
 | `tools/routing.py` | per-layer expert routing coverage from an imatrix |
@@ -200,6 +213,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0007 | `Q4_PERF` adds F32 and router shapes | tests only |
 | 0008 | the sparse attention path reserves no f16 KV, pad, or split-KV scratch | −156 MiB GPU compute buffer at 64k, exact |
 | 0009 | sparse attention prefill on simdgroup matrices (`GGML_METAL_FA_SPARSE_MMA`, on by default; `=0` reverts) | +14–16% prefill at depth; decode unchanged |
+| 0010 | two-stage output head: `LLAMA_HEAD_EXACT` re-scores the top `LLAMA_HEAD_N` (256) logits with an mmapped exact head; `LLAMA_HEAD_CACHE` rows (16384) kept in RAM | +6–7% decode, same top-20 logits; inert unless set |
 
 Each effect is measured against the build before that patch.
 

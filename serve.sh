@@ -2,7 +2,14 @@
 # llama-server for Qwen4-35B-A3B on the patched build. OpenAI API on 127.0.0.1:$PORT.
 # Usage: ./serve.sh [ctx] [ubatch]          defaults 65536 512
 # env:
-#   GGUF       trunk (default ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf)
+#   HEAD       2 (default): two-stage output head (patch 0010) -- the hq2k trunk's Q2_K head shortlists 256 tokens,
+#              the exact Q5_K head (EXACT, mmapped, not wired) re-scores them on the CPU. Same top-20 logits as HEAD=1
+#              (to rounding), +6-7% decode empty / +2-4% at 16k, ~0.17 GiB less wired (FINDINGS.md). Exact for
+#              sampling only while top_k <= 20-ish: tokens outside the shortlist keep the Q2_K head's logits.
+#              HEAD_CACHE = re-scored rows kept in RAM (default 16384, 22 MiB). HEAD=1: the plain trunk, Q5_K on GPU.
+#   GGUF       trunk (default ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf; HEAD=1:
+#              ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf)
+#   EXACT      exact head for HEAD=2 (default ./gguf/Qwen4-35B-A3B-head-Q5_K.gguf)
 #   PLE        n-gram table (default ./gguf/Qwen4-35B-A3B-engram-Q5_1.gguf_file). Required: the trunk's header names a
 #              second shard that is not shipped, and --ple supplies the table in its place.
 #   LLAMA_BIN  llama-server (default ./llama.cpp/build/bin/llama-server)
@@ -17,11 +24,19 @@
 # Sampling defaults = the Qwen/Qwen4-35B-A3B card: thinking temp 1.0 / top_p 0.95 / top_k 20 / presence 0;
 # non-thinking temp 0.7 / top_p 0.8 / top_k 20 / presence 1.5.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GGUF="${GGUF:-$HERE/gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf}"
+HEAD="${HEAD:-2}"
+if [ "$HEAD" = 2 ]; then
+  GGUF="${GGUF:-$HERE/gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf}"
+  EXACT="${EXACT:-$HERE/gguf/Qwen4-35B-A3B-head-Q5_K.gguf}"
+  [ -s "$EXACT" ] || { echo "missing exact head $EXACT (./make-gguf.sh)" >&2; exit 1; }
+  export LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_N="${HEAD_N:-256}" LLAMA_HEAD_CACHE="${HEAD_CACHE:-16384}"
+else
+  GGUF="${GGUF:-$HERE/gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf}"
+fi
 PLE="${PLE:-$HERE/gguf/Qwen4-35B-A3B-engram-Q5_1.gguf_file}"
 LLAMA_BIN="${LLAMA_BIN:-$HERE/llama.cpp/build/bin/llama-server}"
 CTX="${1:-65536}"; UB="${2:-512}"
-[ -s "$GGUF" ] || { echo "missing $GGUF (./make-gguf.sh)" >&2; exit 1; }
+[ -s "$GGUF" ] || { echo "missing $GGUF (./make-gguf.sh$([ "$HEAD" = 1 ] && echo ' with HEAD=1'))" >&2; exit 1; }
 [ -s "$PLE" ] || { echo "missing n-gram table $PLE (./make-gguf.sh)" >&2; exit 1; }
 [ -x "$LLAMA_BIN" ] || { echo "missing $LLAMA_BIN (./build.sh)" >&2; exit 1; }
 KVQ="${KVQ:-q4_0}"; KV=(); case "$KVQ" in 0) ;; 1) KV=(-ctk q8_0 -ctv q8_0) ;; *) KV=(-ctk "$KVQ" -ctv "$KVQ") ;; esac
@@ -35,6 +50,8 @@ else
   EFF=(); [ -n "${EFFORT:-}" ] && EFF=(--chat-template-kwargs "{\"reasoning_effort\":\"$EFFORT\"}")
   TEMP="${TEMP:-1.0}"; TOPP="${TOPP:-0.95}"; TOPK="${TOPK:-20}"; PRES="${PRES:-0}"
 fi
+[ "$HEAD" = 2 ] && { [ "$TOPK" -le 0 ] || [ "$TOPK" -gt 64 ]; } && \
+  echo "warning: TOPK=$TOPK with HEAD=2 -- tokens outside the 256 shortlist keep approximate (Q2_K) logits" >&2
 [ -n "${FA_MMA:-}" ] && export GGML_METAL_FA_SPARSE_MMA="$FA_MMA"
 exec "$LLAMA_BIN" -m "$GGUF" --ple "$PLE" -ngl 99 -c "$CTX" -fa on -ub "$UB" ${KV[@]+"${KV[@]}"} \
   -np "${NP:-1}" --cache-ram "${CACHE_RAM:-0}" --jinja ${EFF[@]+"${EFF[@]}"} \

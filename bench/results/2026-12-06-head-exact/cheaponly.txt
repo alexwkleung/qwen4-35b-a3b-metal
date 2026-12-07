@@ -1,1 +1,1 @@
-base1.json vs cheaponly.json: identical text 0/6; steps compared 148; same top-20 set 3/148; worst |logprob gap diff| over same-set steps 2.01e+00; diverged at [(0, 71), (1, 4), (2, 22), (3, 45), (4, 5), (5, 1)]
+base1.json vs cheaponly.json: identical text 0/6; steps compared 83; same top-20 set 2/83; worst |logprob gap diff| over same-set steps 1.56e+00; diverged at [(0, 22), (1, 4), (2, 22), (3, 29), (4, 5), (5, 1)]
