@@ -1,0 +1,40 @@
+The user wants a step-by-step explanation of B-tree insertion including node splits, plus a short Python implementation. Let me give a clear, accurate explanation.
+
+Key facts about B-trees:
+- A B-tree of order m (max children m), node can hold between t = ⌈m/2⌉ - 1 and m - 1 keys (CLRS convention), or with t as minimum degree, each node holds t-1 to 2t-1 keys and has t to 2t children.
+- Insertion is always done at a leaf (in the standard B-tree). Unlike a 2-3 tree, the tree doesn't split on the way down during search; instead you descend to the leaf, then split bottom-up as recursion unwinds.
+- Steps: search for insertion point, descend to leaf; if leaf has fewer than t-1 keys, just insert (sorted). If leaf has 2t-1 keys (full), split it: promote the middle key to parent, create new node with remaining keys. If parent full, split parent, recursively. Root full → split root first, making tree taller.
+- Key invariant: all keys in a node, split, and the promoted key maintain order.
+
+Let me detail the algorithm carefully.
+
+Standard CLRS insertion:
+1. If tree is empty, create root as leaf node.
+2. Otherwise, check if root is full (has 2t-1 keys). If so, split root: create new empty root, old root becomes a child with the middle key promoted.
+   - Actually a cleaner way: split the root first, then descend. This avoids special-casing at the top.
+3. Descend from the root, looking for the node n in which to insert. Since the root has been split, there's always room.
+4. While descending: if a child is full, split it (push up middle key, create new node), then continue down into the appropriate one of the two resulting children.
+5. At leaf n: if full, split it too. Insert key into n (in sorted position) and insert key into the new sibling, choosing which side.
+
+Wait — order of split matters: In CLRS, insertion procedure is:
+```
+B-TREE-INSERT(T, k, z)
+  root = T.root
+  SPLIT-CHILD(T, root, 1)   // split full root if needed
+  X = T.root
+  while X not a leaf:
+      find child index i such that X.children[i].leaf... 
+      actually: find i = the child that k would fall into
+      if X.children[i].full: SPLIT-CHILD(T, X, i)
+      X = X.children[i]
+  insert k into X in sorted position
+```
+And SPLIT-CHILD pushes the parent's middle key up.
+
+So the order: split full nodes on the way down (top-down), then insert at leaf which may require splitting the leaf as well (after which the parent already has room because we split it beforehand).
+
+Alternatively bottom-up: insert and if a node overflows, split it, promote median to parent (creating parent if needed). That's the "B-link"/simplified approach used in many implementations. Both are correct; I'll describe the top-down pre-split approach as the canonical one but mention the bottom-up variant.
+
+Let me write it clearly.
+
+Structure explanation with a concrete example maybe: order 3 B-tree (2-3 tree) or order 4. Let's use a B-tree with max 2 keys per node (2-3 tree, order 3) for clarity, or max 3 keys. Hmm. Let me use a simple example: insert keys into an empty B-tree of order 4 (max

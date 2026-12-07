@@ -1,0 +1,34 @@
+The task: Add a one-line comment above every function definition in this C++ code explaining what it does. Return the complete modified code, unchanged otherwise.
+
+Note the code is truncated at the end (ends mid-function `static const std::unordered_set<std::string> frontend_paths = []() { ... paths { "/" };`). I should return the code as given, with comments added above function definitions.
+
+Function definitions in this code:
+
+1. `server_http_task_queue::server_http_task_queue(httplib::ThreadPool & pool)` — constructor
+2. `server_http_task_queue::enqueue(...)` — inline in-class
+3. `server_http_task_queue::shutdown()`
+4. `server_http_context::server_http_context()`
+5. `server_http_context::~server_http_context()`
+6. `static void log_server_request(...)`
+7. `static std::string ascii_lower(std::string s)`
+8. `static bool ipv4_is_loopback(...)` — already has a comment above
+9. `static bool addr_is_loopback(...)` — already has a comment
+10. `static std::string host_name(...)` — already has comment
+11. `static bool request_host_is_allowed(...)` — already has comment
+12. `static bool request_origin_is_allowed(...)` — already has comment
+13. `struct gcp_params { ... gcp_params() {...} static std::string getenv(...) }`
+14. `bool server_http_context::init(...)`
+15. `bool server_http_context::init_listener(...)`
+16. lambda inside `init_listener` for exception handler
+17. lambda for socket options
+18. lambda for frontend_paths set initializer
+
+I need to add one-line comments above every function definition, unchanged otherwise. For functions that already have a comment above them, I should presumably add... hmm. The instruction says "Add a one-line comment above every function definition". For those that already have comments, adding another might be redundant. But the safest approach: ensure each function definition has a one-line comment directly above explaining what it does. If there's already a comment directly above (immediately adjacent), then... The existing comment for `ipv4_is_loopback` is exactly that: "true if the text is a dotted IPv4 address in 127.0.0.0/8" — which explains what it does. So it's already compliant. I'll leave those as-is (they're already one-line comments explaining what it does). But maybe I should add for completeness? Adding a duplicate would be noisy. I think leaving existing explanatory comments is right, but to be safe maybe I keep them since they already fulfill the requirement.
+
+Hmm, but strictly "add a one-line comment above every function definition" — for those already having one, nothing needs adding. I'll note that in my answer briefly? The user asked to return the complete modified code. I'll return the code, and I can mention that pre-existing comments already satisfying the requirement were left unchanged.
+
+Actually, to be safe and consistent, I could add a comment above those too — but then there would be two comment lines above, which is fine but redundant. I think I'll leave the existing ones (they already explain what the function does) and mention it.
+
+Hmm, but a strict grader might expect a comment above each. Let me consider: the existing comments are one-line comments above function definitions explaining what the function does. That satisfies "add a one-line comment above every function definition". Fine.
+
+Now, what about the inline lambdas? "Function definition" typically means named function definitions. Lambdas are functions... I'd add comments above the lambdas too, to be thorough. Let's do that carefully — the lambdas are inside function bodies; adding a comment line above them is a modification but

@@ -1,0 +1,51 @@
+The user wants a step-by-step explanation of B-tree insertion including node splits, plus a short Python implementation. Let me give a clear, accurate explanation.
+
+Key facts about B-trees:
+- A B-tree of order m (max children m), each node holds at most m-1 keys, at least ⌈m/2⌉-1 keys (except root which can have 0).
+- Insertion: 
+  1. Descend from root to find the leaf where the key belongs. But B-trees typically do "top-down split" — split full nodes on the way down so you never insert into a full node. This is the standard approach (Cormen). Alternative: bottom-up splitting after inserting into a leaf (simpler but requires either a copy of the parent path or storing parent pointers).
+  
+Let me describe the top-down approach as the main one, and mention the simpler bottom-up variant.
+
+Algorithm (top-down, Cormen CLRS):
+1. Start at root. While descending, if you encounter a node that is full (m-1 keys), split it: split the median key out to become a new node; the parent gets the median. Do this before descending into the appropriate child.
+2. Insert the key into the leaf found (guaranteed not full).
+3. Note: no rotations needed for B-trees (unlike AVL), only splits (and merges on delete).
+
+Splitting procedure: given node with keys k1..k_{m-1} (full), create a new node; the median is k_{ceil(m/2)} (index depends on convention). Keys less than median go left, greater go right. Median is promoted to parent along with the two halves becoming its children.
+
+Number of splits in one insertion: at most log_{m/2}(n) + 1 — O(log n) splits.
+
+Why top-down: you need to split the parent before descending; if you split bottom-up you must keep the path to the root (stack), and if root becomes full, you insert a new root and height increases.
+
+Let me be careful about the exact conventions. I'll use order t (min degree), which is what the common Wikipedia "B+ tree" / "2-3 tree" implementations use... Actually let's use the simplest: "minimum degree t": each node has at most 2t-1 keys, at least t-1 keys, at most t children.
+
+Insertion with min-degree t (top-down splitting):
+
+```
+def insert(t, key, x):  # x is node
+    if x.full():
+        split_child(t, x, 0)
+        # x is now the new root (left child of the split), height increases
+    insert_nonfull(t, x, key)
+```
+
+Where split_child(t, y, i) takes the i-th child of y (which is full) and splits it:
+- Create z with 2t-2 keys: the last t-1 keys of y's child
+- y gets t-1 keys
+- Insert median and children
+
+Recursive insert_nonfull:
+```
+def insert_nonfull(t, x, key):
+    if x.is_leaf():
+        insert key into x in sorted order
+    else:
+        find i such that key >= x.keys[i]  (i = number of keys < key)
+        if x.children[i] full: split_child(t, x, i); adjust if i > ...
+        insert_nonfull(t, x.children[i], key)
+```
+
+Note the subtlety in CLRS: after splitting child i, if i == t (the last child) the child pointer must be updated. Actually in CLRS Insert-Non-Full:
+```
+i =

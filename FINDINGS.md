@@ -566,7 +566,7 @@ top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
 - So the greedy +16% does not transfer to how this model is served. NOT adopted; the stack keeps MTP=1 as an
   opt-in on serve-qwen4.sh (for greedy / low-temperature use) and the -mtp1207 trunk (~0.5 GiB, APFS clone).
 
-## 2026-12-07: ngram-mod speculation (patch 0012 = the stack's n_rs_seq fix) -- gates passed, live A/B pending
+## 2026-12-07: ngram-mod speculation (patch 0012 = the stack's n_rs_seq fix) -- correct and free, but no measurable gain; not enabled
 
 - Gate 1 memory (bench/ngram-gate.sh, 64k served config, n_max 4): wired after load 12.33 vs base 12.32 GiB -- the extra
   recurrent-state rows are negligible here.
@@ -590,3 +590,18 @@ top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
 - Verify cost (bench/verify-cost.py, cached 3.9k prompt, served config): decode step 38.4 ms; an n-token batch on the
   prompt path costs 47.9 / 64.9 / 73.4 / 123.2 / 166.4 ms for n = 1 / 2 / 3 / 5 / 9 (cost jumps between 3 and 5).
 - Predicted decode gain: n_match 8 / n_max 4 +3-4.5%; 8 / 2 +5.5-6%; 6 / 2 +6.5-8%. Prefill untouched (no draft model).
+
+- LIVE (bench/ngram-live.sh, same boot, served config + card sampler temp 1.0 / thinking on, 800 tokens, seed 1,
+  palindrome base / 6-2 / 8-4 / 8-4 / 6-2 / base). Both prompts spent all 800 tokens reasoning (the reasoning is most of
+  what real turns generate too):
+
+  | arm | edit (comment every function of 12k chars of C++) | novel (B-tree explanation) |
+  |---|---|---|
+  | base | 25.35 / 26.35 t/s | 26.30 / 26.65 t/s |
+  | ngram 6/2 | 26.00 / 25.97 t/s, 53 of 800 tokens accepted (6.6%) | 26.06 / 25.36, 0/8 |
+  | ngram 8/4 | 25.51 / 25.83 t/s, 44 accepted (5.5%) | 25.93 / 25.47, 0/8 |
+
+  Edit arms sit inside base's range; novel arms 1-4% under it (the few failed drafts cost a 2-3 token verify each).
+  The cost model predicted ~+4% for the edit run's counts; measured ~+0.5% -- per-pass overhead beyond the batch cost
+  eats most of it. Scaling that to the sessions' 11.7% coverage gives ~+1-3%, under this machine's floor. Wired memory
+  unchanged. Patch 0012 stays (it is the correctness fix any ngram use needs); nothing is enabled.
