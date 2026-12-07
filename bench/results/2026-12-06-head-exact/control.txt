@@ -1,0 +1,1 @@
+base1.json vs base2.json: identical text 6/6; steps compared 678; same top-20 set 678/678; worst |logprob gap diff| over same-set steps 0.00e+00; diverged at []

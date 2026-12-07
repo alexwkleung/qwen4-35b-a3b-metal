@@ -442,3 +442,25 @@ tokens 4096-8191. "All-20" = share of tokens whose cheap top-N contains every on
   -174 MiB wired if Q5_K leaves the GPU); q4_K @N=48 is the safe one (~+3.5%, matching oq4k's measured +4-6%).
   Estimates only -- the patch measures them.
 - Risk to measure: an unwired Q5_K head is pageable; under pressure re-scored rows fault in from disk.
+
+## 2026-12-06: two-stage head -- patch 0010, exactness (`bench/head-exact.sh`, results/2026-12-06-head-exact/)
+
+Patch 0010: `LLAMA_HEAD_EXACT=<gguf with output.weight>` makes the trunk's own `output.weight` the shortlist head; in
+`synchronize()` each output row's top `LLAMA_HEAD_N` (256) cheap logits are overwritten with f32 dot products against
+the exact head's rows (mmapped read-only, not wired). Files: `head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-*.gguf` (the
+served trunk with `output.weight` re-quantized Q5_K -> Q2_K, imatrix = mean squared hidden state from reika text,
+11.65 GB vs 11.83) and `head/Qwen4-35B-A3B-head-Q5_K.gguf` (the trunk's Q5_K head bytes, unchanged, 333 MiB).
+
+Exactness, greedy, 6 prompts x 128 tokens, top-20 logprobs per step, gaps to the top-1 (normalisation-free):
+
+| comparison | identical text | same top-20 set | worst logprob-gap diff |
+|---|---|---|---|
+| base vs base (control) | 6/6 | 678/678 | 0 |
+| **two-stage vs base** | **6/6** | **678/678** | **2.3e-5** (CPU vs Metal summation order) |
+| Q2_K head alone vs base | 0/6 | 3/148 | 2.0 (diverges within 1-71 tokens) |
+
+Re-score cost, in situ: first version ~1.2 ms/token warm (heap top-N 0.45 + scalar exact rows 0.7) gave the head's
+gain back. Now: top-N ~0.11 ms (1-in-16 sample threshold, NEON block-max filter, ~470 survivors, nth_element); exact
+rows ~0.1 ms intrinsic (8-way GCD), ~0.3-0.4 ms in situ because the head file is evictable: under the model's memory
+pressure only ~39% of it stayed resident, 2-3 major faults per token warm, ~16 cold. Unrested machine, indicative:
+two-stage 26.6-27.2 t/s vs base ~23-24 earlier the same session. Fresh-boot ABBA: `bench/two-stage-ab.sh`.
