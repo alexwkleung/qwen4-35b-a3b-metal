@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""graft-mtp.py <trunk.gguf> <out.gguf> <donor-url-or-path>
+
+Replace the MTP layer (blk.40.*) of our trunk with the one in a donor GGUF (unsloth's updated UD-IQ2_XXS shard 1,
+2026-12-07 "Official Qwen4 MTP update"), downloading only the donor's blk.40 byte ranges.
+
+The output starts as an APFS clone of the trunk (cp -c: no extra disk until written) and is patched in place, so
+every other byte stays identical. Each donor tensor must match ours in name, shape and type, except the MoE router
+(ffn_gate_inp), which we store as BF16 and unsloth as F32: it is converted only if every F32 value is exactly
+BF16-representable (low 16 bits zero), else the script refuses.
+"""
+import os, struct, subprocess, sys, urllib.request
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "llama.cpp", "gguf-py"))
+from gguf import GGUFReader
+
+trunk, out, donor = sys.argv[1:4]
+SCALAR = {0:'<B',1:'<b',2:'<H',3:'<h',4:'<I',5:'<i',6:'<f',7:'<?',10:'<Q',11:'<q',12:'<d'}
+
+
+def fetch(lo, n):
+    if not donor.startswith("http"):
+        with open(donor, "rb") as f:
+            f.seek(lo); return f.read(n)
+    hdr = {"Range": f"bytes={lo}-{lo+n-1}"}
+    try:
+        from huggingface_hub import get_token
+        if get_token(): hdr["Authorization"] = "Bearer " + get_token()
+    except ImportError:
+        pass
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(donor, headers=hdr)) as r:
+                b = r.read()
+            if len(b) == n: return b
+        except OSError as e:
+            print("retry", attempt, e, file=sys.stderr)
+    sys.exit(f"range {lo}+{n}: failed")
+
+
+def donor_tensors():
+    buf = fetch(0, 64 << 20); o = 0
+    def un(f):
+        nonlocal o; v = struct.unpack_from(f, buf, o); o += struct.calcsize(f); return v[0]
+    def st():
+        nonlocal o; n = un('<Q'); s = buf[o:o+n]; o += n; return s.decode('utf-8', 'replace')
+    def val(t):
+        if t == 8: return st()
+        if t == 9:
+            et = un('<I'); n = un('<Q'); return [val(et) for _ in range(n)]
+        return un(SCALAR[t])
+    assert buf[:4] == b"GGUF"; o = 4; un('<I'); nt = un('<Q'); nk = un('<Q'); kv = {}
+    for _ in range(nk):
+        k = st(); kv[k] = val(un('<I'))
+    al = kv.get("general.alignment", 32); ts = []
+    for _ in range(nt):
+        name = st(); nd = un('<I'); sh = [un('<Q') for _ in range(nd)]; ty = un('<I'); off = un('<Q')
+        ts.append([name, sh, ty, off])
+    base = (o + al - 1) // al * al
+    ts.sort(key=lambda t: t[3])
+    return {t[0]: (t[1], t[2], base + t[3]) for t in ts}
+
+
+ours = {t.name: t for t in GGUFReader(trunk).tensors if t.name.startswith("blk.40.")}
+dt = {k: v for k, v in donor_tensors().items() if k.startswith("blk.40.")}
+if set(ours) != set(dt):
+    sys.exit(f"tensor sets differ: {sorted(set(ours) ^ set(dt))}")
+
+if os.path.exists(out):
+    sys.exit(f"{out} exists")
+subprocess.run(["cp", "-c", trunk, out], check=True)
+F32, BF16 = 0, 30
+changed = same = 0
+with open(out, "r+b") as f:
+    for name in sorted(ours, key=lambda n: ours[n].data_offset):
+        t = ours[name]; sh, ty, off = dt[name]
+        if list(sh) != [int(x) for x in t.shape]:
+            sys.exit(f"{name}: shape {sh} != {list(t.shape)}")
+        n = int(t.n_bytes)
+        if ty == int(t.tensor_type):
+            b = fetch(off, n)
+        elif ty == F32 and int(t.tensor_type) == BF16:
+            raw = np.frombuffer(fetch(off, 2 * n), dtype=np.uint32)
+            if np.any(raw & 0xFFFF):
+                sys.exit(f"{name}: donor F32 is not BF16-exact ({int(np.count_nonzero(raw & 0xFFFF))} values)")
+            b = (raw >> 16).astype(np.uint16).tobytes()
+        else:
+            sys.exit(f"{name}: type {ty} vs ours {int(t.tensor_type)}")
+        assert len(b) == n
+        f.seek(int(t.data_offset))
+        old = f.read(n)
+        if old == b:
+            same += 1
+        else:
+            f.seek(int(t.data_offset)); f.write(b); changed += 1
+        print(f"{'CHANGED' if old != b else 'same   '} {name} {n} B", flush=True)
+print(f"done: {changed} changed, {same} identical")

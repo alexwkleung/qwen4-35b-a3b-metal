@@ -524,3 +524,28 @@ logit; with M = 3.5 > the largest measured error, the exact top 20 holds by cons
   tokens, 18.5 extra rows per token, ~0.1 ms/token. Decode @0 twostage 25.69 / 26.20 vs guard 26.08 / 26.98; @16k
   25.18 / 24.76 vs 24.99 / 25.10; prefill and wired identical. Not measurable end to end. **0 catches in 2,560
   guarded tokens.** Default on in serve.sh (`HEAD_GUARD=0` turns it off).
+
+## 2026-12-07: MTP re-test after Qwen's MTP weight update (1207) -- now a clear win
+
+Qwen re-released the MTP layer only (`blk.40`; HF commit e45bb952 touched the last three safetensors shards). Our
+trunk's `blk.40` matches unsloth's updated UD-IQ2_XXS shard 1 in name, shape and type for all 30 tensors except the
+router (ours BF16, theirs F32; the new router is still BF16-exact), so `tools/graft-mtp.py` ranged-downloads only those
+~464 MiB and patches an APFS clone of the hq2k trunk (`...-hq2k-mtp1207-...gguf`); every other byte is unchanged.
+
+bench/mtp1207-ab.sh, fresh boot, palindrome base/new3/old3/new2/new2/old3/new3/base, same prompts and settings as
+2026-12-04 (greedy, thinking off, 300 tokens, 16k q4_0 KV), two-stage head + guard on in every arm:
+
+| arm | copy t/s | novel t/s | copy accepted/drafted | novel accepted/drafted |
+|---|---|---|---|---|
+| base | 26.12 / 27.30 | 26.54 / 27.12 | | |
+| old MTP, n_max 3 | 25.54 / 25.87 | 22.56 / 22.12 | 178/359 | 164/402 |
+| **new MTP, n_max 3** | **35.97 / 35.88** | **31.23 / 31.28** | 212/259 | 196/306 |
+| new MTP, n_max 2 | 33.25 / 33.08 | 28.80 / 30.20 | 188/220 | 175/248 |
+
+- new3 vs base: copy +34%, novel +16%, ranges far apart; old MTP reproduces the 12-04 wash (novel -17% here).
+  n_max 3 beats 2 on both prompts. accepted/generated: copy 212/300 = 71%, novel 196/300 = 65% of tokens drafted.
+- Output: deterministic per arm (both runs of each arm hash-identical; old3 and new3 hash-identical, as they must be:
+  verification decides). vs base the divergences are near-tie wording again (typing import order at char 49;
+  "can hold" vs "holds" at char 107) -- same class as 12-04.
+- Memory: `kern.memorystatus_level` after each arm: base 13-14, MTP 9-10 (16k ctx). Not yet measured at 64k.
+- Untested: sampled decoding (temp > 0 lowers acceptance), long-context decode, real agentic turns.

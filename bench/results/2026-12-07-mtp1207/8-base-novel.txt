@@ -1,0 +1,24 @@
+# Inserting a Key into a B-Tree
+
+## Prerequisites
+
+A B-tree of order *m* has these properties:
+- Each node can hold at most **m − 1** keys and have at most **m** children.
+- Every node (except the root) must have at least **⌈m/2⌉ − 1** keys.
+- The root can have as few as 1 key (unless the tree is empty).
+
+---
+
+## Step-by-Step Insertion Algorithm
+
+### Step 1: Search for the Correct Leaf Node
+
+Start at the root and traverse down the tree:
+
+1. At each internal node, find the child that the new key belongs to by comparing the key against the node's keys.
+2. If the key already exists in the tree, **stop** — B-trees typically don't allow duplicates.
+3. Continue until you reach a **leaf node** (a node with no children).
+
+> **Example (order 3, max 2 keys per node):**
+> Tree: `[10 | 20]` as root, with children `[3,5]`, `[12,15]`, `[25,30]`
+> Inserting **17**: 17 > 10, so go right; 17 < 20, so go middle → leaf `[12, 15

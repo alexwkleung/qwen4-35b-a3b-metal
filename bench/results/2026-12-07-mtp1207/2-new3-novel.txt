@@ -1,0 +1,41 @@
+# Inserting a Key into a B-Tree
+
+## Prerequisites
+
+A B-tree of order *m* has these properties:
+- Each node holds at most **m − 1** keys and has at most **m** children.
+- Every node (except the root) must have at least **⌈m/2⌉ − 1** keys.
+- The root may have as few as 1 key.
+- All leaves are at the same depth.
+
+---
+
+## Step 1: Search for the Insertion Point
+
+Start at the root and traverse downward:
+
+1. At each internal node, find the child whose range contains the new key.
+2. Recurse into that child until you reach a **leaf node**.
+
+This is the same as a standard B-tree search — O(log n) time.
+
+---
+
+## Step 2: Check if the Leaf Has Room
+
+### Case A: The leaf has fewer than (m − 1) keys
+
+Simply insert the key in sorted order. **Done.** No further work needed.
+
+---
+
+### Case B: The leaf already has (m − 1) keys (it's full)
+
+A **split** is required. Proceed to Step 3.
+
+---
+
+## Step 3: Split the Full Leaf
+
+1. Create a **new node**.
+2. Move the **median key** (the middle key) up to the

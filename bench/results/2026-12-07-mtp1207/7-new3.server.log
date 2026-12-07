@@ -1,0 +1,36 @@
+0.00.178.555 I srv  llama_server: initializing ...
+0.00.178.560 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.179.168 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.180.816 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.11.344.568 I cmn          init: llama threadpool init, n_threads = 4
+0.11.696.584 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+0.11.704.801 I common_speculative_init_result: creating MTP draft context against the target model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.11.722.868 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'
+0.11.756.080 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.11.763.364 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.11.763.376 I srv  server_run_i: model loaded
+0.11.763.889 I srv  server_on_li: listening on http://127.0.0.1:8080
+0.12.373.680 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.12.373.697 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.20.556.989 I slot print_timing: id  0 | task 0 | n_gen =    102, tg =  32.69 t/s, tg_3s =  33.01 t/s
+0.23.617.365 I slot print_timing: id  0 | task 0 | n_gen =    218, tg =  35.28 t/s, tg_3s =  37.90 t/s
+0.25.800.941 I slot print_timing: id  0 | task 0 | prompt eval time =    5093.19 ms /  1019 tokens (    5.00 ms per token,   200.07 tokens per second)
+0.25.800.943 I slot print_timing: id  0 | task 0 |        eval time =    8334.04 ms /   300 tokens (   27.87 ms per token,    35.88 tokens per second)
+0.25.800.943 I slot print_timing: id  0 | task 0 |       total time =   13427.23 ms /  1319 tokens
+0.25.800.944 I slot print_timing: id  0 | task 0 |    graphs reused =         83
+0.25.800.944 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.25.800.947 I slot print_timing: id  0 | task 0 | draft acceptance = 0.81853 (  212 accepted /   259 generated), mean len =  3.44
+0.25.801.128 I slot      release: id  0 | task 0 | stop processing: n_tokens = 1318, truncated = 0
+0.25.804.229 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.356 (> 0.100 thold), f_keep = 0.012
+0.25.804.246 I slot launch_slot_: id  0 | task 92 | processing task, is_child = 0
+0.29.503.479 I slot print_timing: id  0 | task 92 | n_gen =    102, tg =  31.06 t/s, tg_3s =  31.37 t/s
+0.32.578.989 I slot print_timing: id  0 | task 92 | n_gen =    193, tg =  30.35 t/s, tg_3s =  29.59 t/s
+0.35.580.411 I slot print_timing: id  0 | task 92 | n_gen =    291, tg =  31.09 t/s, tg_3s =  32.65 t/s
+0.35.811.501 I slot print_timing: id  0 | task 92 | prompt eval time =     447.75 ms /    32 tokens (   13.99 ms per token,    71.47 tokens per second)
+0.35.811.506 I slot print_timing: id  0 | task 92 |        eval time =    9559.50 ms /   300 tokens (   31.97 ms per token,    31.28 tokens per second)
+0.35.811.507 I slot print_timing: id  0 | task 92 |       total time =   10007.25 ms /   332 tokens
+0.35.811.507 I slot print_timing: id  0 | task 92 |    graphs reused =        183
+0.35.811.508 I slot print_timing: id  0 | task 92 |   graph reallocs =          4    /     0        (same size) / (changed size)
+0.35.811.511 I slot print_timing: id  0 | task 92 | draft acceptance = 0.64052 (  196 accepted /   306 generated), mean len =  2.92
+0.35.811.570 I slot      release: id  0 | task 92 | stop processing: n_tokens = 344, truncated = 0
+0.35.949.020 I srv    operator(): operator(): cleaning up before exit...

@@ -1,0 +1,29 @@
+# Inserting a Key into a B-Tree
+
+## Prerequisites
+
+A B-tree of order *m* has these properties:
+- Each node can hold at most **m − 1** keys and have at most **m** children.
+- Every node (except the root) must have at least **⌈m/2⌉ − 1** keys.
+- The root can have as few as 1 key (when the tree is empty or has only one node).
+
+---
+
+## Step-by-Step Insertion Algorithm
+
+### Step 1: Search for the Correct Leaf Node
+
+Start at the root and traverse down the tree to find the **leaf node** where the new key belongs.
+
+At each internal node, compare the key with the node's keys to determine which child subtree to descend into:
+- If the key is less than the smallest key in the node → go to the **leftmost** child.
+- If the key falls between keys `K[i]` and `K[i+1]` → go to child `i+1`.
+- If the key is greater than the largest key → go to the **rightmost** child.
+
+Continue until you reach a **leaf node**.
+
+---
+
+### Step 2: Check for Overflow
+
+Once you've found the target leaf node, check if it is **full** (i.e., it already contains *m − 1* keys
