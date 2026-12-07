@@ -482,3 +482,21 @@ flags (64k, q4_0 KV, Q5_1 table). Means of two runs (ranges in the log; base and
   fault in from disk. Not confirmed -- the stats interval (512 rows) exceeded the ~258 rows each arm decoded.
 - Candidate fix: copy re-scored rows into an in-process cache (anonymous memory is compressed, not dropped, under
   pressure); the head's vocab use is Zipfian, so a few thousand rows should cover most shortlists.
+
+## 2026-12-06: two-stage head + row cache -- fresh-boot A/Bs (results/2026-12-06-two-stage-cache/, -two-stage-warm/)
+
+Row cache (patch 0010, `LLAMA_HEAD_CACHE`, default 16384 raw Q5_K rows = 22 MiB anonymous memory, CLOCK). Simulated on
+8,192 session tokens' Q2_K shortlists (56k distinct rows): LRU hit 60/75/86/92.5/96.8% at 2k/4k/8k/16k/32k rows.
+Same boot, apps closed, ABBA base/twostage/twostage/base each; means of two:
+
+| run | arm | wired | tg128 @0 | tg128 @16k | cache hit | disk faults/token |
+|---|---|---|---|---|---|---|
+| cold (fresh server, 256 tokens) | base | 10.94 | 25.34 | 24.43 | | |
+| | twostage | 10.78 | 27.12 (+7.0%) | 24.95 (+2.1%) | 80% | ~13.5 |
+| warm (`WARM=4`: 4 x 256 tokens first, every arm) | base | 10.98 | 25.22 | 24.13 | | |
+| | twostage | 10.78 | 26.71 (+5.9%) | 25.00 (+3.6%) | 92.4% | ~2 |
+
+Prefill +-1% throughout; decode ranges never overlap the base's. With the earlier uncached run (+7.1% / +3.7%):
+**exact output at +6-7% decode on an empty context and +2-4% at 16k, ~0.17-0.2 GiB less wired.** The cache cuts
+disk faults ~7x once warm (re-score ~0.4 ms/token) but does not close the gap to the Q2_K-alone ceiling at 16k
+(25.9): ~1 ms/token there is still unexplained. Adopt as is; the remaining gap is a possible follow-up.

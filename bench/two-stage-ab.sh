@@ -1,5 +1,5 @@
 #!/bin/bash
-# Two-stage output head A/B (patch 0010, 2026-12-06). Arms (served flags: 64k, q4_0 KV, Q5_1 table, sparse MMA on):
+# Two-stage output head A/B (patch 0010, 2026-12-06). WARM=<n>: decode n x 256 tokens of varied prompts first (fills the row cache as a session would; every arm does it, so heat is equal). Arms (served flags: 64k, q4_0 KV, Q5_1 table, sparse MMA on):
 #   base      the served trunk (Q5_K head on Metal)
 #   twostage  the hq2k trunk (Q2_K head on Metal) + LLAMA_HEAD_EXACT (Q5_K head mmapped, top-N re-scored on the CPU)
 #   cheap     the hq2k trunk alone: the speed ceiling (NOT exact -- reference only)
@@ -37,12 +37,16 @@ for arm in $ARMS; do
   [ $ok = 1 ] || { log "| $i | $arm | SERVER FAILED |"; tail -5 "$R/$i-$arm.server.log" | tee -a "$L"; kill $SP 2>/dev/null; continue; }
   sleep 5; dw=$(awk -v a="$(wired)" -v b="$w0" 'BEGIN{printf "%.2f", a-b}')
   ( while :; do sysctl -n kern.memorystatus_level; sleep 2; done ) > "$R/$i.mem" & MP=$!
-  r=$(python3 - "$CORPUS" <<'EOF'
+  r=$(WARM="${WARM:-0}" python3 - "$CORPUS" <<'EOF'
 import json, sys, time, urllib.request
 def post(body, path="/completion"):
     req = urllib.request.Request("http://localhost:8080" + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(req, timeout=3600))
 toks = post({"content": open(sys.argv[1]).read()}, "/tokenize")["tokens"]
+import os
+for w in range(int(os.environ.get("WARM", "0"))):
+    post({"prompt": toks[20000 + w * 3000: 20000 + w * 3000 + 512], "n_predict": 256, "cache_prompt": False, "ignore_eos": True, "temperature": 0.7})
+if int(os.environ.get("WARM", "0")): time.sleep(30)
 a = post({"prompt": toks[-1024:], "n_predict": 128, "cache_prompt": False, "ignore_eos": True, "temperature": 0})["timings"]
 time.sleep(30)
 post({"prompt": toks[:16384], "n_predict": 1, "cache_prompt": True, "temperature": 0})
