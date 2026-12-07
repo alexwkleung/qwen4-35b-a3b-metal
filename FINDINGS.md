@@ -623,3 +623,20 @@ top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
 - Side finding (LLAMA_HEAD_STATS=256): at 64k the two-stage head's exact re-score costs ~1.0 ms/token in BASE
   (20 major page faults/row, row-cache hit 85.5%) vs ~0.1-0.2 ms at 16k: the mmapped Q5_K head gets evicted under the
   64k working set. Not yet A/B'd at 64k against HEAD=1.
+
+### MTP with probabilistic drafting (`--spec-draft-sampling probabilistic`: draft sampled, target verifies by rejection
+### sampling, min(1, p/q) -- exact target distribution), served config, same session
+
+| arm | prefill | sampled decode | draft |
+|---|---|---|---|
+| base | 219.9 / 219.9 t/s | 26.11 / 26.11 t/s | |
+| mtp n_max 3, probabilistic | 195.9 / 196.6 t/s | 25.48 / 25.30 t/s | 358/719 (50%), 2.48 tokens/pass |
+
+The best MTP variant at temp 1.0 (greedy drafting: 42%, 2.24/pass, 23.4 t/s) but still -2.7%: break-even is ~2.55
+tokens/pass with ~10 ms draft steps. Prefill -11% and +0.9 GiB wired unchanged. MTP closed for the served config.
+
+## 2026-12-07: two-stage head row cache size at 64k -- no effect (bench/head-cache-64k.sh)
+
+HEAD_CACHE 16384 / 65536 / 131072 rows, palindrome, served config, LLAMA_HEAD_STATS=256: decode 26.79 / 26.06,
+26.75 / 26.21, 26.08 / 26.80 t/s; hit rate 85.5-86.0% and ~20 major faults/row in every arm. The misses are first-touch
+rows on a fresh server (stats cover its first 512 tokens), not capacity: a bigger cache cannot fix them. 16384 stays.

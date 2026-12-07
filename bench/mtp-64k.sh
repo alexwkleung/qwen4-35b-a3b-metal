@@ -5,7 +5,7 @@
 # (600 tokens, fixed seed) -> decode t/s and draft accepted/generated, wired GiB and memory level after.
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-R=${R:-$HERE/bench/results/2026-12-07-mtp-64k${NMAX:+-n$NMAX}}; mkdir -p "$R"
+R=${R:-$HERE/bench/results/2026-12-07-mtp-64k${NMAX:+-n$NMAX}${DSAMP:+-$DSAMP}}; mkdir -p "$R"
 BIN=$HERE/llama.cpp/build/bin/llama-server
 D=~/llm-models/gguf/Qwen4-35B-A3B/head
 M=$D/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf
@@ -19,7 +19,7 @@ log "# MTP 64k $(date '+%F %T'), level $(sysctl -n kern.memorystatus_level), swa
 i=0
 for arm in ${ARMS:-base mtp mtp base}; do
     i=$((i+1))
-    SPEC=(); [ $arm = mtp ] && SPEC=(--spec-type draft-mtp --spec-draft-n-max "${NMAX:-3}")
+    SPEC=(); [ $arm = mtp ] && SPEC=(--spec-type draft-mtp --spec-draft-n-max "${NMAX:-3}" ${DSAMP:+--spec-draft-sampling $DSAMP})
     "$BIN" -m "$M" --ple "$PLE" -ngl 99 -c 65536 -fa on -ub 512 -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
         --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 \
         ${SPEC[@]+"${SPEC[@]}"} --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &

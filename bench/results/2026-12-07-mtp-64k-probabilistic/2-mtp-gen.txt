@@ -1,0 +1,32 @@
+The user wants an explanation of B-tree insertion, including node splits, and a short Python implementation. Let me give a careful, step-by-step explanation.
+
+Key facts to get right:
+- B-tree of order m (max m children): each node has at most m-1 keys and m children. Root can have fewer.
+- Alternative formulation: max degree t (min degree) where each node has at most 2t-1 keys and at least t-1 keys (except root and leaves).
+- I'll use the classic CLRS "order m" definition: max keys = m-1.
+- Insertion strategy: recursive descent; before descending into a child, check if that child is full. If it's full, split it, then descend into the appropriate half. This "split-on-the-way-down" approach guarantees the tree never exceeds height+1 and guarantees the root never splits (or if root splits, we just increase height — which is O(log n) amortized).
+- Why split on the way down: it means we only need to split one node per level along the descent path, and the split is done before inserting, so we always find non-full leaves.
+- The median key gets pushed up to the parent. Parent gains one key; if parent was full when we split it, that's a problem — but that can't happen because we split parents before descending into them.
+
+Let me detail the algorithm:
+
+Node representation: keys sorted list, children list.
+
+Insert(k):
+1. If tree is empty: create root node, insert k. Done.
+2. Recursively insert into non-full leaf:
+   - find index i such that k < keys[i] (bisect_left)
+   - if node is a leaf: insert k at position i. Done.
+   - else: if len(children[i]) == m-1 (child full): split it:
+       - median = child.keys[m//2] (for order m, that's index (m-1)//2)
+       - left keys = child.keys[:mid], right keys = child.keys[mid+1:]
+       - insert median at position i in parent's keys; insert new right node into children at position i+1
+       - (if i >= len(keys) after insertion, i.e., i points past the end, the median becomes a new rightmost child)
+       - adjust i: if k >= median, i -= 1, and target child index becomes i+1; else target index i.
+     - then recurse into new target child.
+3. Root split: after step, if root has m-1 keys, create a new root containing just the median, with the old root as children[0] and the new root as children[1]. Height increases by 1.
+
+Careful about the split code details.
+
+
+=====
