@@ -18,13 +18,25 @@
 #include <sstream>
 #include <vector>
 
-struct st_t { std::map<int, std::vector<uint8_t>> ub; int n_used = 0; int64_t nt = 0; };
+struct st_t { std::map<int, std::vector<uint8_t>> ub; int n_used = 0; int64_t nt = 0;
+              FILE * hid = nullptr; FILE * lgt = nullptr; int lgt_left = 0; };
+// HIDDEN_OUT=<file>: also append every token's final hidden state (`result_norm`, f32 [n_tokens][n_embd]).
+// LOGITS_OUT=<file>: the first LOGITS_N (default 8) tokens' logits (`result_output`, f32), to check an offline head.
+static void dump_rows(ggml_tensor * t, FILE * f, int64_t rows) {
+    GGML_ASSERT(t->type == GGML_TYPE_F32 && ggml_is_contiguous(t));
+    std::vector<float> v(ggml_nelements(t)); ggml_backend_tensor_get(t, v.data(), 0, ggml_nbytes(t));
+    fwrite(v.data(), sizeof(float), (size_t) t->ne[0] * rows, f);
+}
 
 static bool cb(struct ggml_tensor * t, bool ask, void * ud) {
     auto * st = (st_t *) ud;
-    bool want = strncmp(t->name, "ffn_moe_topk-", 13) == 0;
+    const bool hid = st->hid && strcmp(t->name, "result_norm") == 0;
+    const bool lgt = st->lgt && st->lgt_left > 0 && strcmp(t->name, "result_output") == 0;
+    bool want = strncmp(t->name, "ffn_moe_topk-", 13) == 0 || hid || lgt;
     if (ask) return want;
     if (!want) return true;
+    if (hid) { dump_rows(t, st->hid, t->ne[1]); return true; }
+    if (lgt) { const int64_t r = std::min<int64_t>(st->lgt_left, t->ne[1]); dump_rows(t, st->lgt, r); st->lgt_left -= (int) r; return true; }
     const int il = atoi(t->name + 13);
     const int64_t k = t->ne[0], nt = t->ne[1];
     GGML_ASSERT(t->type == GGML_TYPE_I32);
@@ -48,7 +60,10 @@ int main(int argc, char ** argv) {
     if (!pf || !of) { fprintf(stderr, "set ROUTE_PROMPT and ROUTE_OUT\n"); return 1; }
     const int ntok_max = getenv("ROUTE_NTOK") ? atoi(getenv("ROUTE_NTOK")) : 0;
     const int minl = getenv("ROUTE_MIN_LEVEL") ? atoi(getenv("ROUTE_MIN_LEVEL")) : 15;
-    st_t st; params.cb_eval = cb; params.cb_eval_user_data = &st; params.warmup = false;
+    st_t st;
+    if (getenv("HIDDEN_OUT")) st.hid = fopen(getenv("HIDDEN_OUT"), "wb");
+    if (getenv("LOGITS_OUT")) { st.lgt = fopen(getenv("LOGITS_OUT"), "wb"); st.lgt_left = getenv("LOGITS_N") ? atoi(getenv("LOGITS_N")) : 8; }
+    params.cb_eval = cb; params.cb_eval_user_data = &st; params.warmup = false;
     llama_backend_init();
     auto init = common_init_from_params(params);
     auto * ctx = init->context(); if (!ctx) return 1;
@@ -85,7 +100,7 @@ int main(int argc, char ** argv) {
         }
         fprintf(stderr, "tokens %ld / %zu, level %d\n", done, toks.size(), level());
     }
-    fclose(out);
+    fclose(out); if (st.hid) fclose(st.hid); if (st.lgt) fclose(st.lgt);
     fprintf(stderr, "DONE %ld tokens -> %s\n", done, of);
     return 0;
 }

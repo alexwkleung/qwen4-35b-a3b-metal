@@ -414,3 +414,31 @@ routing count per byte over all (layer, expert) pairs, and scores the held-out s
   of experts carry 0.6-1.3% of held-out routing -- the shape that made the Qwen3.6 prune work. It is lossy (KL must
   be measured, and tasks outside the calibration corpus are where it bites) and needs per-layer expert counts
   (the stack's `patches/0007`, written for qwen35moe) ported to qwen4exp.
+
+## 2026-12-06: two-stage output head -- paper gate (`tools/route-dump/head-requant.cpp`, `headsim.py`)
+
+Idea: a cheap head on the GPU shortlists the top N tokens, the exact Q5_K head re-scores only those N rows on the CPU
+during the logits copy (no extra GPU<->CPU handoff), so sampling at the card's top_k 20 sees exact logits whenever the
+shortlist holds the Q5_K top 20. The Q5_K head (333 MiB) then need not be wired at all.
+Method: `route-dump HIDDEN_OUT=` captured 8,192 held-out reika tokens' final hidden states; the offline Q5_K head
+matches the GPU logits (max |diff| 0.005, same top 20 on 8/8). Cheap heads = ggml's own quantizers on the dequantized
+Q5_K, imatrix = mean squared hidden state of tokens 0-4095 (unsloth's imatrix has no `output` entry); scored on
+tokens 4096-8191. "All-20" = share of tokens whose cheap top-N contains every one of the Q5_K top 20:
+
+| cheap head | MiB | top-1 agree | all-20 @N=32 | @48 | @64 | @96 | @128 | @256 |
+|---|---|---|---|---|---|---|---|---|
+| q4_K | 273 | 97.4% | 99.90% | **100%** | 100% | 100% | 100% | 100% |
+| q3_K | 208 | 93.9% | 95.75% | 99.95% | **100%** | 100% | 100% | 100% |
+| iq3_xxs | 186 | 92.5% | 91.48% | 99.73% | 99.98% | **100%** | 100% | 100% |
+| q2_K | 159 | 88.0% | 67.60% | 93.90% | 98.29% | 99.58% | 99.93% | **100%** |
+| iq2_s | 155 | 89.0% | 72.05% | 96.00% | 99.24% | 99.90% | **100%** | 100% |
+| iq2_xxs | 125 | 84.6% | 47.41% | 84.25% | 94.36% | 98.95% | 99.71% | **100%** |
+
+- **The gate passes**: every candidate reaches 100% on 4,096 tokens at some N <= 256 (i.e. miss rate < ~0.07%).
+  Re-scoring 256 Q5_K rows is ~360 KB of reads, ~0.1 ms on the CPU.
+- **Size is not speed here**: the head is one big mat-vec, so its time is bytes / that type's Metal kernel rate. Old
+  op table: q5_K 76 GB/s, q4_K 90, q2_K 76, iq3_xxs 62, q3_K 56, iq2_s 40 -> estimated head time q5_K 4.6 ms, q4_K 3.2,
+  q3_K 3.9, iq3_xxs 3.1, iq2_s 4.0, **q2_K 2.2 ms**. So q2_K @N=256 is the speed candidate (~-2.4 ms/token, ~+6%,
+  -174 MiB wired if Q5_K leaves the GPU); q4_K @N=48 is the safe one (~+3.5%, matching oq4k's measured +4-6%).
+  Estimates only -- the patch measures them.
+- Risk to measure: an unwired Q5_K head is pageable; under pressure re-scored rows fault in from disk.
