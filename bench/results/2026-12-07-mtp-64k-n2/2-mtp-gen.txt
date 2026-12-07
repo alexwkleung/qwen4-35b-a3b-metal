@@ -1,0 +1,29 @@
+The user wants a step-by-step explanation of B-tree insertion including node splits, plus a short Python implementation. Let me give a clear, accurate explanation.
+
+Key facts about B-trees:
+- A B-tree of order m (max children m): internal nodes have between ⌈m/2⌉ - 1 and m - 1 keys, and between ⌈m/2⌉ and m children.
+- Leaves hold keys (in many definitions) or the tree stores keys in all nodes (Knuth's original definition where leaves are also internal nodes). I'll use the common implementation where all nodes can hold keys (simpler) — actually let me pick one consistent design. The simplest common Python implementation: every node holds up to 2t-1 keys and up to 2t children; leaves are nodes with no children. That's the CLRS-style B-tree where leaves are just nodes with 0 children.
+
+Insertion steps:
+1. Start at root, descend to find the leaf node where the key belongs (the child subtree whose key range contains the key).
+2. If node is not full, insert key in sorted position, done.
+3. If node is full (has t-1 keys... wait with CLRS t is min degree, node holds at most 2t-1 keys, 2t children), then split:
+   - Create new node.
+   - The full node has 2t-1 keys and 2t children. Split at the middle: the t-th key (index t-1) and the last t-1 keys (indices t..2t-2) go to the new node; the first t-1 keys (indices 0..t-2) and first t-1 children (indices 0..t-2) stay.
+   - The median key moves up to the parent.
+4. If parent is full, recursively split parent, inserting the median key into the grandparent. Continue upward.
+5. If the root becomes full, split it first (before descent) to increase tree height; the root becomes a new root with 2 children: old root as left, new node as right, and one key between.
+6. Update all affected nodes' key/child arrays.
+
+Invariant: after inserting, all nodes have at least t-1 keys, height is O(log n), keys always sorted within node, and node's keys separate child subtrees.
+
+Implementation details:
+- I'll implement with t (minimum degree) = 2, so max 3 keys, max 4 children. Simple and short.
+- Recursive insert: `_insert(node, key, idx_of_child)` where we descend.
+
+Let me write the code carefully.
+
+```python
+class BTreeNode:
+    __slots__ = ("keys", "children", "leaf
+=====

@@ -605,3 +605,21 @@ top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
   The cost model predicted ~+4% for the edit run's counts; measured ~+0.5% -- per-pass overhead beyond the batch cost
   eats most of it. Scaling that to the sessions' 11.7% coverage gives ~+1-3%, under this machine's floor. Wired memory
   unchanged. Patch 0012 stays (it is the correctness fix any ngram use needs); nothing is enabled.
+
+### MTP n_max 2 at the served config, and where an MTP pass goes (bench/mtp-64k.sh NMAX=2, same boot)
+
+| arm | prefill | sampled decode | draft |
+|---|---|---|---|
+| base | 219.8 / 220.4 t/s | 26.36 / 27.04 t/s | |
+| mtp n_max 2 | 195.7 / 196.4 t/s | 23.47 / 24.34 t/s | 299/599 (50%), 1.99 tokens/pass |
+
+- n_max 2 is no better than 3 (23.4). Per pass ~85 ms = a 3-token verify (~64 ms on the decode path, bench/verify-cost.py)
+  + 2 draft steps at ~10 ms each. One MTP layer + the Q2_K head is ~3 ms of bytes and the draft rows' exact re-score
+  ~1.3 ms (the two-stage hook runs on the draft context too), so most of a draft step is per-call latency (graph,
+  sync, CPU top-k), which a compressed MTP layer would not touch. Break-even at 1.99 tokens/pass needs draft steps
+  <= ~5 ms; +10% needs ~1.5 ms. Compressing the layer + skipping the draft re-score gets to ~7 ms: still ~-4%.
+- The prefill loss is NOT avoidable logits: the draft context adds every prompt token with output off; it is the MTP
+  layer's real forward pass (MoE + QSA) over the prompt.
+- Side finding (LLAMA_HEAD_STATS=256): at 64k the two-stage head's exact re-score costs ~1.0 ms/token in BASE
+  (20 major page faults/row, row-cache hit 85.5%) vs ~0.1-0.2 ms at 16k: the mmapped Q5_K head gets evicted under the
+  64k working set. Not yet A/B'd at 64k against HEAD=1.
