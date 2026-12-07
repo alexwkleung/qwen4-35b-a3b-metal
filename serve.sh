@@ -7,9 +7,9 @@
 #              (to rounding), +6-7% decode empty / +2-4% at 16k, ~0.17 GiB less wired (FINDINGS.md). Exact for
 #              sampling only while top_k <= 20-ish: tokens outside the shortlist keep the Q2_K head's logits.
 #              HEAD_CACHE = re-scored rows kept in RAM (default 16384, 22 MiB). HEAD=1: the plain trunk, Q5_K on GPU.
-#              HEAD_GUARD=<margin> (patch 0011, off by default): also re-score outside tokens whose Q2_K logit is within
-#              <margin> of the 20th exact one -- exact top 20 by construction for margins above the Q2_K head's largest
-#              error near the cutoff (3.1 measured; use 3.5). Logs catches every 1024 tokens.
+#              HEAD_GUARD=<margin> (patch 0011, default 3.5; 0 = off): also re-score outside tokens whose Q2_K logit is
+#              within <margin> of the 20th exact one -- exact top 20 by construction, since the Q2_K head's largest error
+#              near the cutoff measured 3.1. Cost ~0.1 ms/token, not measurable end to end. Logs catches every 1024 tokens.
 #   GGUF       trunk (default ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf; HEAD=1:
 #              ./gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf)
 #   EXACT      exact head for HEAD=2 (default ./gguf/Qwen4-35B-A3B-head-Q5_K.gguf)
@@ -33,7 +33,7 @@ if [ "$HEAD" = 2 ]; then
   EXACT="${EXACT:-$HERE/gguf/Qwen4-35B-A3B-head-Q5_K.gguf}"
   [ -s "$EXACT" ] || { echo "missing exact head $EXACT (./make-gguf.sh)" >&2; exit 1; }
   export LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_N="${HEAD_N:-256}" LLAMA_HEAD_CACHE="${HEAD_CACHE:-16384}"
-  [ -n "${HEAD_GUARD:-}" ] && export LLAMA_HEAD_GUARD="$HEAD_GUARD"
+  export LLAMA_HEAD_GUARD="${HEAD_GUARD:-3.5}"
 else
   GGUF="${GGUF:-$HERE/gguf/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-00001-of-00002.gguf}"
 fi

@@ -508,3 +508,19 @@ wikitext-2 and llama.cpp source (`data/head-imatrix-public.f32`). Scored on the 
 session-derived head: all-20 recall 98.56 / 99.80 / 99.95 / **100%** at N = 64 / 96 / 128 / 256 (session imatrix:
 98.29 / 99.58 / 99.93 / 100%) -- no loss from calibrating on other text. Exactness re-checked on the final file (6/6,
 678/678, 2.3e-5). `make-gguf.sh build` reproduces both files' sha256 (head-requant is deterministic).
+
+## 2026-12-06: two-stage head guard (patch 0011), ON by default
+
+Offline, on 4,096 held-out reika tokens, no token outside the 256 shortlist had an exact logit reaching the exact top 20
+-- but the margin is thinner than recall@N suggests: the gap (20th exact logit minus the best cheap logit outside the
+shortlist) was as small as 1.45, and the Q2_K head's error on tokens near the cutoff reaches 3.1 (p99 2.5). So a miss is
+possible, just not observed. The guard re-scores every outside token whose cheap logit is within M of the 20th exact
+logit; with M = 3.5 > the largest measured error, the exact top 20 holds by construction.
+
+- **It catches what it should**: shortlist N=20 without the guard kept the right top-20 set on 41/678 steps; with
+  M=3.5, 678/678 (logprobs within 2.3e-5 of the plain trunk), 5,084 catches. At N=256: 678/678, 0 catches.
+- **Cost, fresh boot, `ARMS="twostage guard guard twostage" WARM=4`**
+  ([`bench/results/2026-12-06-two-stage-guard/`](bench/results/2026-12-06-two-stage-guard/)): flagged 22-24% of
+  tokens, 18.5 extra rows per token, ~0.1 ms/token. Decode @0 twostage 25.69 / 26.20 vs guard 26.08 / 26.98; @16k
+  25.18 / 24.76 vs 24.99 / 25.10; prefill and wired identical. Not measurable end to end. **0 catches in 2,560
+  guarded tokens.** Default on in serve.sh (`HEAD_GUARD=0` turns it off).

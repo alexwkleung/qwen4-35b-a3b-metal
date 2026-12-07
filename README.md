@@ -4,7 +4,7 @@ A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 wi
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
 sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 10 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 11 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -80,9 +80,11 @@ and llama.cpp's own source (code). Lower is better
 - **The output head's precision is unsloth's Q5_K.** The two-stage head (patch 0010) uses a Q2_K copy only to pick
   256 candidates; the Q5_K head then scores those exactly. On 4,096 held-out tokens the Q2_K top 256 always held the
   Q5_K top 20, and greedy generations match the plain trunk token for token (top-20 logprobs within 2.3e-5,
-  [`bench/results/2026-12-06-head-exact/`](bench/results/2026-12-06-head-exact/)). Tokens outside the shortlist keep
-  approximate logits, so it is exact for sampling with top_k up to ~20 (the card's value), not for tools that read
-  the whole distribution. Plainly re-typing the head to Q4_K, by contrast, was rejected: +4–6% decode for +0.008 /
+  [`bench/results/2026-12-06-head-exact/`](bench/results/2026-12-06-head-exact/)). A guard (patch 0011, on by
+  default) also re-scores any token outside the shortlist whose Q2_K logit comes within 3.5 of the 20th exact one,
+  more than the Q2_K head's largest measured error near the cutoff (3.1), so the top 20 is exact by construction, at
+  ~0.1 ms per token. Tokens further down keep approximate logits: exact for sampling with top_k up to 20 (the card's
+  value), not for tools that read the whole distribution. Plainly re-typing the head to Q4_K, by contrast, was rejected: +4–6% decode for +0.008 /
   +0.003 KL and small slips in real agent use.
 - **Also tried and not adopted** (all in FINDINGS.md): other re-types of the hyper-connection weights (a KL cost,
   or no gain), merging gate/up experts (no gain), three rewrites of the IQ expert kernels (none beat stock), kernel
@@ -214,6 +216,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0008 | the sparse attention path reserves no f16 KV, pad, or split-KV scratch | −156 MiB GPU compute buffer at 64k, exact |
 | 0009 | sparse attention prefill on simdgroup matrices (`GGML_METAL_FA_SPARSE_MMA`, on by default; `=0` reverts) | +14–16% prefill at depth; decode unchanged |
 | 0010 | two-stage output head: `LLAMA_HEAD_EXACT` re-scores the top `LLAMA_HEAD_N` (256) logits with an mmapped exact head; `LLAMA_HEAD_CACHE` rows (16384) kept in RAM | +6–7% decode, same top-20 logits; inert unless set |
+| 0011 | two-stage head guard: `LLAMA_HEAD_GUARD=<margin>` re-scores outside tokens that could still reach the exact top `LLAMA_HEAD_GUARD_K` (20); logs catches | exact top 20 by construction; ~0.1 ms/token, unmeasurable end to end |
 
 Each effect is measured against the build before that patch.
 
