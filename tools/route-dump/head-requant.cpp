@@ -1,7 +1,7 @@
 // head-requant <trunk.gguf> <type|ref> <out.f32> [imatrix.f32]
 // Dequantize the trunk's output.weight (Q5_K) to f32; with a type, re-quantize it to that type with ggml's own
 // quantizer (optionally weighted by an imatrix: n_embd f32 = mean squared head input per column) and dequantize
-// again. Writes f32 [n_vocab][n_embd]. Used to test cheap shortlist heads offline (two-stage head, 2026-12-06).
+// again (RAW_OUT=<file>: also write the quantized bytes). Writes f32 [n_vocab][n_embd]. Used to test cheap shortlist heads offline (two-stage head, 2026-12-06).
 #include "ggml.h"
 #include "gguf.h"
 #include <cstdio>
@@ -32,6 +32,7 @@ int main(int argc, char ** argv) {
         ggml_quantize_init(t);
         std::vector<uint8_t> q(ggml_row_size(t, ne0) * nrow);
         ggml_quantize_chunk(t, w.data(), q.data(), 0, nrow, ne0, im.empty() ? nullptr : im.data());
+        if (getenv("RAW_OUT")) { FILE * r = fopen(getenv("RAW_OUT"), "wb"); fwrite(q.data(), 1, q.size(), r); fclose(r); }
         ggml_get_type_traits(t)->to_float(q.data(), w.data(), (int64_t) w.size());
         fprintf(stderr, "-> %s, %.1f MiB\n", ggml_type_name(t), q.size() / 1048576.0);
     }

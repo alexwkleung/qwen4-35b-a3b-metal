@@ -464,3 +464,21 @@ gain back. Now: top-N ~0.11 ms (1-in-16 sample threshold, NEON block-max filter,
 rows ~0.1 ms intrinsic (8-way GCD), ~0.3-0.4 ms in situ because the head file is evictable: under the model's memory
 pressure only ~39% of it stayed resident, 2-3 major faults per token warm, ~16 cold. Unrested machine, indicative:
 two-stage 26.6-27.2 t/s vs base ~23-24 earlier the same session. Fresh-boot ABBA: `bench/two-stage-ab.sh`.
+
+## 2026-12-06: two-stage head -- fresh-boot A/B (`bench/two-stage-ab.sh`, results/2026-12-06-two-stage/)
+
+Fresh boot (uptime 6 min), apps closed, ABBA base / twostage / cheap, fresh server per arm, 120 s cooldowns, served
+flags (64k, q4_0 KV, Q5_1 table). Means of two runs (ranges in the log; base and twostage decode ranges do not overlap):
+
+| arm | wired added | pp1024 @0 | tg128 @0 | pp1024 @16k | tg128 @16k |
+|---|---|---|---|---|---|
+| base (Q5_K head on Metal) | 10.93 GiB | 241.8 | 25.02 | 204.3 | 24.03 |
+| **twostage** (Q2_K + exact re-score) | **10.81** (-0.12) | 244.5 (+1%) | **26.80 (+7.1%)** | 206.2 (+1%) | **24.91 (+3.7%)** |
+| cheap (Q2_K head alone, NOT exact) | 10.74 (-0.19) | 245.1 | 27.14 (+8.5%) | 206.6 | 25.89 (+7.7%) |
+
+- Exact output (previous section) at +7.1% decode empty / +3.7% at 16k, prefill unchanged, 0.12 GiB less wired.
+- The re-score costs ~0.5 ms/token empty but ~1.5 ms at 16k (twostage vs cheap), varying between runs (24.63 vs 25.19).
+  Likely cause: the evictable head file's pages are pushed out (the 16k fill churns the page cache), so re-scored rows
+  fault in from disk. Not confirmed -- the stats interval (512 rows) exceeded the ~258 rows each arm decoded.
+- Candidate fix: copy re-scored rows into an in-process cache (anonymous memory is compressed, not dropped, under
+  pressure); the head's vocab use is Zipfian, so a few thousand rows should cover most shortlists.
