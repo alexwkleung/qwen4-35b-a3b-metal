@@ -565,3 +565,28 @@ top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
   65-71% (greedy) to 42%, below the ~55% break-even the 12-04 numbers imply for a verify pass here.
 - So the greedy +16% does not transfer to how this model is served. NOT adopted; the stack keeps MTP=1 as an
   opt-in on serve-qwen4.sh (for greedy / low-temperature use) and the -mtp1207 trunk (~0.5 GiB, APFS clone).
+
+## 2026-12-07: ngram-mod speculation (patch 0012 = the stack's n_rs_seq fix) -- gates passed, live A/B pending
+
+- Gate 1 memory (bench/ngram-gate.sh, 64k served config, n_max 4): wired after load 12.33 vs base 12.32 GiB -- the extra
+  recurrent-state rows are negligible here.
+- Gate 2 correctness: greedy output byte-identical to base on both prompts. (The bench's "copy" prompt is really a
+  C++ -> Python translation, so ngram drafted only 8 tokens on it: it is not a copy test. MTP did well on it by predicting
+  structure, which ngram cannot.)
+- Offline replay of ngram-mod's exact rules (tools/ngram-sim.py) over all 17 local Qwen4 reika sessions, 1,025 assistant
+  turns, 779,687 generated tokens (reasoning + content + tool args), tokenized with the model's tokenizer:
+
+  | n_match / n_max | accepted, % of generated | draft passes, % of passes |
+  |---|---|---|
+  | 24 / 4 (defaults) | 3.2% | 1.0% |
+  | 12 / 4 | 7.3% | 2.7% |
+  | 8 / 2 | 9.1% | 6.5% |
+  | 8 / 4 | 10.8% | 4.7% |
+  | 8 / 8 | 11.9% | 3.5% |
+  | 6 / 2 | 11.7% | 9.5% |
+  | 6 / 4 | 13.9% | 7.2% |
+
+  Spread, not lumpy: the top 10 turns hold 13% of accepted tokens (938/1025 turns accept something at n_match 8).
+- Verify cost (bench/verify-cost.py, cached 3.9k prompt, served config): decode step 38.4 ms; an n-token batch on the
+  prompt path costs 47.9 / 64.9 / 73.4 / 123.2 / 166.4 ms for n = 1 / 2 / 3 / 5 / 9 (cost jumps between 3 and 5).
+- Predicted decode gain: n_match 8 / n_max 4 +3-4.5%; 8 / 2 +5.5-6%; 6 / 2 +6.5-8%. Prefill untouched (no draft model).

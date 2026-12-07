@@ -1,0 +1,43 @@
+From 13bf26b42ebc09c73685abce45ed40f8295224a3 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 7 Dec 2026 16:07:28 -0700
+Subject: [PATCH] speculative: size n_rs_seq for the ngram types instead of
+ returning 0
+
+The ngram speculative types are absent from need_n_rs_seq(), so on a recurrent-state arch they run with
+n_rs_seq = 0: every rejection takes the checkpoint-restore branch and discards the verify pass (wrong output).
+Size each from its own draft length. RS memory is mem_size * (1 + n_rs_seq), so cap --spec-ngram-mod-n-max.
+Same fix as the local-llm stack's patches/0001 (verified there on qwen35), ported to this base.
+---
+ common/common.h | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/common/common.h b/common/common.h
+index e5f4fb2..fb1d6a7 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -425,7 +425,20 @@ struct common_params_speculative {
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR;
+         });
+ 
+-        return needs_rs_seq ? draft.n_max : 0u;
++        // recipe: the ngram types were absent from this list, so on a recurrent arch they ran with n_rs_seq = 0 and
++        // every rejection took the checkpoint-restore branch, discarding the verify pass (wrong output). Size them from
++        // their own draft length; RS memory is mem_size * (1 + n_rs_seq), so cap --spec-ngram-mod-n-max (4..8).
++        uint32_t n = needs_rs_seq ? (uint32_t) draft.n_max : 0u;
++        for (const auto t : types) {
++            switch (t) {
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:     n = std::max(n, (uint32_t) ngram_mod.n_max);      break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE:  n = std::max(n, (uint32_t) ngram_simple.size_m);  break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K:   n = std::max(n, (uint32_t) ngram_map_k.size_m);   break;
++                case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V: n = std::max(n, (uint32_t) ngram_map_k4v.size_m); break;
++                default: break;
++            }
++        }
++        return n;
+     }
+ };
+ 
+-- 
+2.50.1 (Apple Git-155)
+
