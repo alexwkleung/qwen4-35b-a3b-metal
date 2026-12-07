@@ -375,3 +375,13 @@ beforehand: decode loss <= 5% at 0 and 16k, prefill loss <= 10%, wired saving >=
   CPU<->GPU hops alone. A per-expert hot/cold split would hit the same sync cost in every layer a token touches a cold
   expert, so it needs a paper feasibility check (routing log -> cold-hit layers per token) before any engine work.
 - The unused MTP block (blk.40) is not wired: base's 10.93 GiB is the active weights + KV + compute.
+
+## 2026-12-06: what squeezes other apps in a real session (`bench/session-mem.py`, reika + browser + media app)
+
+Total wired jumps 1.4 -> 12.6-12.8 GiB the moment the model loads (memory level 84 -> 9) and stays flat; compressed
+~1.6 GiB, so ~1.7 GiB is left for macOS and every app. Opening a browser and a media app swapped 0 -> 3.0 GiB in a
+minute and playback would not start. The n-gram table is NOT the squeeze: under pressure it was evicted to 0.01-0.08
+GiB resident; llama-server's own footprint stays < 1 GiB. Media started BEFORE the model loads keeps playing, but
+switching tracks or opening new media fails -- the stack's gotcha-20 signature (cold code paths fault in from swap).
+The only lossless lever left is fewer wired weights (~1.5 GiB would match Inkling's headroom) -> hot/cold expert
+split feasibility check.
