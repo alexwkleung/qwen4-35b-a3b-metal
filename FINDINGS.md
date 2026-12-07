@@ -500,3 +500,11 @@ Prefill +-1% throughout; decode ranges never overlap the base's. With the earlie
 **exact output at +6-7% decode on an empty context and +2-4% at 16k, ~0.17-0.2 GiB less wired.** The cache cuts
 disk faults ~7x once warm (re-score ~0.4 ms/token) but does not close the gap to the Q2_K-alone ceiling at 16k
 (25.9): ~1 ms/token there is still unexplained. Adopt as is; the remaining gap is a possible follow-up.
+
+## 2026-12-06: two-stage head adopted (`HEAD=2` default in serve.sh)
+
+The published Q2_K head's imatrix comes from public text: mean squared final hidden state over 4,096 tokens each of
+wikitext-2 and llama.cpp source (`data/head-imatrix-public.f32`). Scored on the same held-out SESSION tokens as the
+session-derived head: all-20 recall 98.56 / 99.80 / 99.95 / **100%** at N = 64 / 96 / 128 / 256 (session imatrix:
+98.29 / 99.58 / 99.93 / 100%) -- no loss from calibrating on other text. Exactness re-checked on the final file (6/6,
+678/678, 2.3e-5). `make-gguf.sh build` reproduces both files' sha256 (head-requant is deterministic).
