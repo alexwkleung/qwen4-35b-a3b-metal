@@ -1,0 +1,112 @@
+From bd71d410079cf2c9774cf1b970d5aea35bec9ca6 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Sun, 6 Dec 2026 23:07:03 -0700
+Subject: [PATCH] context: two-stage head guard (LLAMA_HEAD_GUARD=<margin>,
+ LLAMA_HEAD_GUARD_K)
+
+Re-scores every token outside the shortlist whose cheap logit is within <margin> of the K-th largest exact logit, so
+the exact top K cannot contain a token that kept its cheap logit. Counts flagged rows, extra rows and real catches.
+---
+ src/llama-context.cpp | 58 +++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 56 insertions(+), 2 deletions(-)
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 4ce5a2e..024bf21 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -957,6 +957,13 @@ struct head_exact_t {
+     // anonymous memory, which macOS compresses under pressure instead of dropping -- unlike the mmapped head file's
+     // pages. CLOCK eviction. Raw bytes, not f32: 5.8x the rows per MiB; dequantizing a hit is cheap, a disk fault is not.
+     int64_t cache_n = 16384, hand = 0;
++    // guard (LLAMA_HEAD_GUARD=<margin M>, off by default): after the shortlist is re-scored, every OUTSIDE token whose
++    // cheap logit is >= (the K-th largest exact logit) - M is re-scored too (K = LLAMA_HEAD_GUARD_K, default 20). With
++    // M above the cheap head's worst error near the cutoff (measured max 3.1 for Q2_K vs Q5_K), the exact top K cannot
++    // contain a token that kept a cheap logit. Counters: rows flagged, extra rows, and real catches (an extra row whose
++    // exact logit reached the top K) -- logged every LLAMA_HEAD_STATS (default 1024) rows.
++    float guard_m = 0.0f; int guard_k = 20;
++    int64_t g_rows = 0, g_flag = 0, g_extra = 0, g_caught = 0, g_rows_caught = 0; double g_us = 0;
+     std::vector<uint8_t> cache;        // [cache_n][row bytes]
+     std::vector<int32_t> slot_of;      // [n_vocab] -> slot or -1
+     std::vector<int32_t> tok_of;       // [cache_n] -> vocab id or -1
+@@ -977,6 +984,8 @@ static head_exact_t & head_exact() {
+         he.cache_n = 0;
+     }
+     he.stats = getenv("LLAMA_HEAD_STATS") ? atoi(getenv("LLAMA_HEAD_STATS")) : 0; // log every this many rows
++    if (getenv("LLAMA_HEAD_GUARD")) he.guard_m = std::max(0.0f, (float) atof(getenv("LLAMA_HEAD_GUARD")));
++    if (getenv("LLAMA_HEAD_GUARD_K")) he.guard_k = std::max(1, atoi(getenv("LLAMA_HEAD_GUARD_K")));
+     gguf_init_params ip = { /*no_alloc*/ true, nullptr };
+     gguf_context * g = gguf_init_from_file(p, ip);
+     if (!g) { LLAMA_LOG_ERROR("%s: cannot read %s\n", __func__, p); return he; }
+@@ -994,8 +1003,9 @@ static head_exact_t & head_exact() {
+     he.data = (const uint8_t *) m + off;
+     madvise(m, (size_t) sb.st_size, MADV_WILLNEED); // prefetch once; the pages stay ordinary evictable page cache
+     he.ok = true;
+-    LLAMA_LOG_WARN("%s: two-stage head: exact %s head from %s (%.1f MiB, mmapped), shortlist N = %d, row cache %lld rows\n",
+-                   __func__, ggml_type_name(he.type), p, he.size / 1048576.0, he.N, (long long) he.cache_n);
++    LLAMA_LOG_WARN("%s: two-stage head: exact %s head from %s (%.1f MiB, mmapped), shortlist N = %d, row cache %lld rows, guard %s (M %.2f, K %d)\n",
++                   __func__, ggml_type_name(he.type), p, he.size / 1048576.0, he.N, (long long) he.cache_n,
++                   he.guard_m > 0 ? "on" : "off", he.guard_m, he.guard_k);
+     return he;
+ }
+ 
+@@ -1037,6 +1047,7 @@ static void head_rescore_row(float * L, const float * h, int64_t n_vocab, int64_
+     }
+     std::nth_element(cand.begin(), cand.begin() + (N - 1), cand.end(), [L](int32_t a, int32_t b) { return L[a] > L[b]; });
+     cand.resize(N);
++    const float cheap_nth = L[cand[N-1]]; // every token outside the shortlist has a cheap logit <= this
+     const auto t1 = std::chrono::steady_clock::now();
+     if (he.stats) he.us_top += std::chrono::duration<double, std::micro>(t1 - t0).count();
+     // 2. exact rows. Cache slots are resolved here, single-threaded: a hit points at the cached row; a miss gets a slot
+@@ -1096,6 +1107,49 @@ static void head_rescore_row(float * L, const float * h, int64_t n_vocab, int64_
+         }
+     });
+     if (he.stats) he.us_dot += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t1).count();
++    // 3. guard: re-score outside tokens that could still reach the exact top K (uncached: rare, and not worth evicting)
++    if (he.guard_m > 0) {
++        const auto tg = std::chrono::steady_clock::now();
++        const int K = (int) std::min<int64_t>(he.guard_k, N);
++        thread_local std::vector<float> ex; ex.resize(N);
++        for (int64_t e = 0; e < N; e++) ex[e] = L[cand[e]];
++        std::nth_element(ex.begin(), ex.begin() + (K - 1), ex.end(), std::greater<float>());
++        const float kth = ex[K - 1], lo = kth - he.guard_m;
++        he.g_rows++;
++        if (cheap_nth >= lo) {
++            thread_local std::vector<uint8_t> in; in.assign(n_vocab, 0);
++            for (int64_t e = 0; e < N; e++) in[cand[e]] = 1;
++            thread_local std::vector<int32_t> extra; extra.clear();
++            for (int64_t v = 0; v < n_vocab; v++) if (!in[v] && L[v] >= lo) extra.push_back((int32_t) v);
++            if (!extra.empty()) {
++                const int64_t NE = (int64_t) extra.size();
++                job_t jg = { L, h, extra.data(), nullptr, nullptr, n_embd, NE, rs, &he, nullptr };
++                dispatch_apply_f(n_chunk, dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), &jg, [](void * ctx, size_t c) {
++                    auto & jb = *(job_t *) ctx;
++                    std::vector<float> rowv(jb.n_embd); float * row = rowv.data();
++                    const auto * tt = ggml_get_type_traits(jb.he->type);
++                    for (int64_t e = (int64_t) c; e < jb.N; e += 8) {
++                        const int32_t v = jb.ids[e];
++                        tt->to_float(jb.he->data + (size_t) v * jb.rs, row, jb.n_embd);
++                        float s0 = 0, s1 = 0, s2 = 0, s3 = 0;
++                        for (int64_t k = 0; k < jb.n_embd; k += 4) {
++                            s0 += row[k]*jb.h[k]; s1 += row[k+1]*jb.h[k+1]; s2 += row[k+2]*jb.h[k+2]; s3 += row[k+3]*jb.h[k+3];
++                        }
++                        jb.L[v] = (s0 + s1) + (s2 + s3);
++                    }
++                });
++                he.g_flag++; he.g_extra += NE;
++                int64_t c = 0; for (int32_t v : extra) c += L[v] >= kth;
++                he.g_caught += c; he.g_rows_caught += c > 0;
++            }
++        }
++        he.g_us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - tg).count();
++        if (he.g_rows % (he.stats > 0 ? he.stats : 1024) == 0) {
++            LLAMA_LOG_WARN("%s: two-stage head guard: %lld rows, flagged %.1f%%, extra rows/row %.1f, mean %.1f us/row, "
++                           "CAUGHT %lld tokens in %lld rows\n", __func__, (long long) he.g_rows, 100.0 * he.g_flag / he.g_rows,
++                           (double) he.g_extra / he.g_rows, he.g_us / he.g_rows, (long long) he.g_caught, (long long) he.g_rows_caught);
++        }
++    }
+ }
+ // -----------------------------------------------------------------------------------------------------------------
+ 
+-- 
+2.50.1 (Apple Git-155)
+

@@ -3,6 +3,8 @@
 #   base      the served trunk (Q5_K head on Metal)
 #   twostage  the hq2k trunk (Q2_K head on Metal) + LLAMA_HEAD_EXACT (Q5_K head mmapped, top-N re-scored on the CPU)
 #   cheap     the hq2k trunk alone: the speed ceiling (NOT exact -- reference only)
+#   guard     twostage + LLAMA_HEAD_GUARD=$GUARD (default 3.5): outside tokens that could reach the exact top 20 re-scored
+#             (ARMS="twostage guard guard twostage" needs no plain trunk)
 # Order base twostage cheap cheap twostage base (ABBA; ARMS="base twostage twostage base" for a shorter run), fresh server per arm, cooldowns.
 # Per arm: wired delta at load, min memory level, tg128 + pp1024 from empty, pp1024 + tg128 at 16k.
 # Run on a fresh boot, apps closed, router stopped. ~35 min.   Results -> bench/results/<date>-two-stage/
@@ -16,6 +18,7 @@ EXACT="${EXACT:-$HOME/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K
 PLE="${PLE:-$HOME/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file}"
 CORPUS="${CORPUS:-/Volumes/SanDisk/llm-models/gguf/Qwen4-35B-A3B/kld/corpus-code.txt}"
 COOL="${COOL:-120}"
+case " ${ARMS:-base} " in *" base "*) ;; *) GGUF="$CHEAP" ;; esac   # the plain trunk is only needed for base arms
 for f in "$BIN" "$GGUF" "$CHEAP" "$EXACT" "$PLE" "$CORPUS"; do [ -e "$f" ] || { echo "missing $f" >&2; exit 1; }; done
 log(){ echo "$*" | tee -a "$L"; }
 wired(){ vm_stat | awk '/wired down/{printf "%.2f", $4*16384/2^30}'; }
@@ -28,7 +31,8 @@ i=0
 ARMS="${ARMS:-base twostage cheap cheap twostage base}"; NARM=$(echo $ARMS | wc -w)
 for arm in $ARMS; do
   i=$((i+1)); UB=512; X=(); M="$GGUF"; E=()
-  case $arm in twostage) M="$CHEAP"; E=(LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_STATS=128) ;; cheap) M="$CHEAP" ;; esac
+  case $arm in twostage) M="$CHEAP"; E=(LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_STATS=128) ;; cheap) M="$CHEAP" ;;
+    guard) M="$CHEAP"; E=(LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_STATS=128 LLAMA_HEAD_GUARD="${GUARD:-3.5}") ;; esac
   w0=$(wired)
   env ${E[@]+"${E[@]}"} "$BIN" -m "$M" --ple "$PLE" -ngl 99 -c 65536 -fa on -ub $UB -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
     ${X[@]+"${X[@]}"} --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &
@@ -58,7 +62,8 @@ EOF
 )
   kill $MP; wait $MP 2>/dev/null
   log "| $i | $arm | $dw | $r | $(sort -n "$R/$i.mem" | head -1) |"
-  [ $arm = twostage ] && log "    $(grep 'two-stage head:.*rows' "$R/$i-$arm.server.log" | tail -1 | sed 's/.*two-stage head: //')"
+  case $arm in twostage|guard) log "    $(grep 'two-stage head:.*rows' "$R/$i-$arm.server.log" | tail -1 | sed 's/.*two-stage head: //')" ;; esac
+  [ $arm = guard ] && log "    $(grep 'head guard' "$R/$i-$arm.server.log" | tail -1 | sed 's/.*head guard: //')"
   kill $SP; wait $SP 2>/dev/null
   [ $i -lt $NARM ] && sleep "$COOL"
 done
