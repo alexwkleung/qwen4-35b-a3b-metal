@@ -3,7 +3,7 @@
 #   base      the served trunk (Q5_K head on Metal)
 #   twostage  the hq2k trunk (Q2_K head on Metal) + LLAMA_HEAD_EXACT (Q5_K head mmapped, top-N re-scored on the CPU)
 #   cheap     the hq2k trunk alone: the speed ceiling (NOT exact -- reference only)
-# Order base twostage cheap cheap twostage base (ABBA), fresh server per arm, cooldowns.
+# Order base twostage cheap cheap twostage base (ABBA; ARMS="base twostage twostage base" for a shorter run), fresh server per arm, cooldowns.
 # Per arm: wired delta at load, min memory level, tg128 + pp1024 from empty, pp1024 + tg128 at 16k.
 # Run on a fresh boot, apps closed, router stopped. ~35 min.   Results -> bench/results/<date>-two-stage/
 set -u
@@ -25,9 +25,10 @@ log "# two-stage $(date '+%F %T'), uptime $(uptime | sed 's/.*up //;s/,.*//'), l
 log "| # | arm | wired delta GiB | pp1024 @0 | tg128 @0 | pp1024 @16k | tg128 @16k | min level |"
 log "|---|---|---|---|---|---|---|---|"
 i=0
-for arm in base twostage cheap cheap twostage base; do
+ARMS="${ARMS:-base twostage cheap cheap twostage base}"; NARM=$(echo $ARMS | wc -w)
+for arm in $ARMS; do
   i=$((i+1)); UB=512; X=(); M="$GGUF"; E=()
-  case $arm in twostage) M="$CHEAP"; E=(LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_STATS=512) ;; cheap) M="$CHEAP" ;; esac
+  case $arm in twostage) M="$CHEAP"; E=(LLAMA_HEAD_EXACT="$EXACT" LLAMA_HEAD_STATS=128) ;; cheap) M="$CHEAP" ;; esac
   w0=$(wired)
   env ${E[@]+"${E[@]}"} "$BIN" -m "$M" --ple "$PLE" -ngl 99 -c 65536 -fa on -ub $UB -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --jinja \
     ${X[@]+"${X[@]}"} --host 127.0.0.1 --port 8080 > "$R/$i-$arm.server.log" 2>&1 &
@@ -53,7 +54,8 @@ EOF
 )
   kill $MP; wait $MP 2>/dev/null
   log "| $i | $arm | $dw | $r | $(sort -n "$R/$i.mem" | head -1) |"
+  [ $arm = twostage ] && log "    $(grep 'two-stage head:.*rows' "$R/$i-$arm.server.log" | tail -1 | sed 's/.*two-stage head: //')"
   kill $SP; wait $SP 2>/dev/null
-  [ $i -lt 6 ] && sleep "$COOL"
+  [ $i -lt $NARM ] && sleep "$COOL"
 done
 log "DONE $(date '+%T'), swap $(sysctl -n vm.swapusage | awk '{print $6}')"
