@@ -1,0 +1,26 @@
+The user wants a step-by-step explanation of B-tree insertion including node splits, plus a short Python implementation. Let me give a clear, accurate explanation.
+
+Key facts about B-trees:
+- A B-tree of order m (max children m): internal nodes have between ⌈m/2⌉−1 and m−1 keys; leaves between ⌈m/2⌉ and m keys. Root has between 1 and m−1 keys.
+- Insertion is top-down: first find the leaf where the key belongs, then insert; if the leaf is full, split it, and the median key gets promoted to the parent. Splitting may cascade upward; root split increases tree height by 1.
+- Alternative implementation: split-on-the-way-down (top-down split before descending) which avoids recursion into a potentially deep tree.
+
+Let me structure:
+
+1. B-tree invariants
+2. Insertion algorithm steps:
+   - Step 1: descend from root to leaf, tracking path
+   - Step 2: insert into leaf (if space)
+   - Step 3: if full, split
+   - Step 4: propagate split upward
+   - Step 5: root split → tree grows
+   - Complexity: O(log n) since we do at most one split per level, path length O(log n) work.
+3. Worked example with a small tree (order 3 or 4), showing the cascade.
+4. Python implementation.
+
+Let me write a concrete worked example. Use order m = 4 (max 3 keys per node, min 1 key for internal, min 2 keys for leaves). Hmm, order 4 with min children 2 means leaf min 2 keys. That's a bit awkward for tiny examples. Maybe use order 3 (max 2 keys, min 1 child for internal, min 1 key for leaves). Order 3 (2-3 tree) is nice for examples: internal nodes 1 or 2 keys, leaves 1 or 2 keys, root can have 0 or 1 key.
+
+Let me do a 2-3 tree example inserting keys and showing a split cascade.
+
+Actually maybe order 4 is more standard for teaching (max 3 keys, 4 children, min 2 children for non-root). But the leaf min of 2 keys makes the split produce uneven... no, order 4 split: 3 keys → two nodes with 1 and 2 keys? Median promotion: split 3 keys [a,b,c] into [a] and [c] with b promoted. That's fine — each half has 1 key, min is ⌈4/2⌉−1 = 1 for leaves. Good, order 4 works fine: min keys for leaf = ⌈m/
+=====

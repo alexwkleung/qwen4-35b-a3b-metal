@@ -549,3 +549,19 @@ bench/mtp1207-ab.sh, fresh boot, palindrome base/new3/old3/new2/new2/old3/new3/b
   "can hold" vs "holds" at char 107) -- same class as 12-04.
 - Memory: `kern.memorystatus_level` after each arm: base 13-14, MTP 9-10 (16k ctx). Not yet measured at 64k.
 - Untested: sampled decoding (temp > 0 lowers acceptance), long-context decode, real agentic turns.
+
+### ...but at the SERVED config it is a loss (bench/mtp-64k.sh, same day, same boot)
+
+64k ctx, ub 512, q4_0 KV, checkpoints, FA_MMA, two-stage head + guard, card sampling with thinking ON (temp 1.0 /
+top_p 0.95 / top_k 20, seed 1, 600 tokens), base / mtp / mtp / base:
+
+| arm | 8,161-token prefill | sampled decode | draft | wired after load | memory level / swap |
+|---|---|---|---|---|---|
+| base | 220.3 / 220.6 t/s | 26.69 / 26.98 t/s | | 12.51 / 12.39 GiB | 10-13 / 0 |
+| mtp (new, n_max 3) | 193.5 / 196.2 t/s | 23.56 / 23.31 t/s | 332/799 (42%), mean len 2.24 | 13.41 / 13.29 GiB | 6 / 186 MiB |
+
+- Decode -13%, prefill -11% (the draft context also processes every prompt token), +0.9 GiB wired at 64k -- level 6
+  and the first swap on a fresh boot with apps closed. Sampling at temp 1.0 on reasoning text drops acceptance from
+  65-71% (greedy) to 42%, below the ~55% break-even the 12-04 numbers imply for a verify pass here.
+- So the greedy +16% does not transfer to how this model is served. NOT adopted; the stack keeps MTP=1 as an
+  opt-in on serve-qwen4.sh (for greedy / low-temperature use) and the -mtp1207 trunk (~0.5 GiB, APFS clone).
