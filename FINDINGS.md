@@ -656,3 +656,27 @@ LIGHTNING_INDEXER indexer_score 0.33 -> 1.27 ms, GET_ROWS 0.33 -> 1.18, FLASH_AT
 
 The first profile attempt hung: GGML_METAL_PROFILE produced NaN logits and the two-stage shortlist search retried
 forever (100% CPU in synchronize). Fixed by patch 0013 (NaNs ranked as -inf on the last attempt).
+
+## 2026-12-07: long-session slowdown attribution -- it is heat (bench/session-attrib.sh, bench/heat-check.sh)
+
+Replay of a real 42-turn reika session (numbers only logged; served config, card sampler, thinking on) against the cooled
+clean curve (depth-size.sh: ~41.5 ms/token at 45k):
+
+| turns | mean depth | decode ms/token | page-ins per decoded token | per prompt token | thermal |
+|---|---|---|---|---|---|
+| 1-14 | 31k | 48.8 | 48.6 | 6.9 | nominal -> fair |
+| 15-28 | 44k | 53.6 | 12.6 | 9.6 | fair |
+| 29-42 | 45k | 54.2 | 3.2 | 9.7 | fair |
+
+Memory level 10-12 and swap flat throughout. Big fills ran at ~160 t/s (cooled ~200-215).
+- Decode is not paging-bound: page-ins per decoded token FALL to ~3 (an n-gram row cache would not help decode).
+- Two-stage head in a real session: 1.37 ms per decoded token (8 major faults/row, row-cache hit 90.9%) -- the exact head
+  is mmapped and partly evicted. Holding it in anonymous memory (~0.35 GB) should cut that to ~0.2 ms: ~+2% decode.
+- Prefill pages in ~9.5 pages (~150 KB) per prompt token -- n-gram table rows. Whether that stalls the GPU is untested.
+- The replay's shedding is cruder than reika's (8 full re-prefills = 73% of its prefill time); real Qwen4 sessions are
+  82-94% cached, so only the per-token rates transfer.
+
+Heat check, same depth (45k cached), same server: fill 45k at 172 t/s (thermal nominal -> fair), then decode
+**52.2 ms/token hot -> 40.8 after 180 s idle -> 40.8 after 360 s** (thermal back to nominal). **The whole late-session
+decode gap (~+11-12 ms, ~28%) is thermal throttling after prefill**, recovered within 3 minutes of idle. Software levers
+are only indirect (fewer bytes/joules per token); physical cooling is the direct one.
