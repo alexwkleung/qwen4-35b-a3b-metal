@@ -1,0 +1,31 @@
+From fc0cb11c3d57a6cd08f3c011cf49ec68c568f726 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 7 Dec 2026 17:29:31 -0700
+Subject: [PATCH] context: two-stage head shortlist must not spin on NaN logits
+
+The shortlist loop retries with a lower threshold until it has N candidates; its last attempt uses -inf, but a NaN
+logit fails every `>= lo`, so with NaN logits the loop never terminates (server stuck at 100% CPU in synchronize()).
+Seen under GGML_METAL_PROFILE. On the last attempt rank NaNs as -inf instead.
+---
+ src/llama-context.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 024bf21..3c9086d 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -1029,6 +1029,11 @@ static void head_rescore_row(float * L, const float * h, int64_t n_vocab, int64_
+     static const float margin[] = { 0.0f, 0.5f, 2.0f };
+     for (int attempt = 0; ; attempt++) {
+         const float lo = attempt >= 3 ? -INFINITY : thr - margin[attempt];
++        if (attempt >= 3) {
++            // a NaN logit fails every `>= lo`, so with NaNs this loop would never reach N and spin forever (seen
++            // 2026-12-07 under GGML_METAL_PROFILE): rank them last instead
++            for (int64_t v = 0; v < n_vocab; v++) if (std::isnan(L[v])) L[v] = -INFINITY;
++        }
+         cand.clear();
+         int64_t v = 0;
+         for (; v + 64 <= n_vocab; v += 64) {
+-- 
+2.50.1 (Apple Git-155)
+
