@@ -796,3 +796,17 @@ long are thermally contaminated. Lesson again: an op-level ablation finds what e
 
 The README depth table (2026-12-06 fresh-boot sweep) predates this patch; prefill there is now ~12% low past ~2k
 depth. Re-sweep after a normal reboot.
+
+## 2026-12-08: prefill matmuls against the chip's ceiling (Q4_PERF=1 Q4_PERF_BS=1024)
+
+Every prefill matmul shape at 1024 tokens per call, each quant type against F16 at the same shape (the GPU's matrix
+path with no dequant). Dense shapes: **2.0-2.5 TFLOPS for every served type, 89-117% of F16** (2-bit types often beat
+F16: fewer bytes to stage); served types qkvz Q4_K 2.27, ssm_out Q6_K 1.82, hc_gate Q4_K 2.14. Routed experts
+(MUL_MAT_ID, 256 experts top-8 -> ~32 tokens per expert): 1.6-1.8 TFLOPS, 91-97% of F16 at the same shape.
+- No outlier like the sparse attention kernel was (~0.3 TFLOPS before patch 0018): the quantized kernels cost
+  little over F16, and F16 itself reaches ~2.1-2.5 TFLOPS of the M2's ~3.6 nominal, i.e. ggml's general mul_mm limit
+  on this GPU, as measured 2026-09 on another model.
+- The one structural gap: MUL_MAT_ID's own F16 is ~20-25% below the dense F16 shapes (small per-expert batches +
+  routing gathers). Experts are ~21-27% of prefill, so closing all of it would be ~5% prefill, in generic upstream
+  code. Not pursued.
+Prefill is now close to the ceiling on every measured part.
