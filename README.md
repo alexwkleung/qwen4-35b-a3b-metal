@@ -4,7 +4,7 @@ A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 wi
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
 sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 17 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 18 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -49,7 +49,9 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 
 By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512 at the time; ub 1024 since 2026-12-08, +4.3% prefill) on a freshly rebooted
 machine, other apps closed. Each depth was run twice, depths going up and then back down, with cooldowns between
-runs. Every pair agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
+runs. Every pair agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)). **This table predates
+patch 0018 (2026-12-08): prefill past ~2k depth is now ~12% higher** (16k fill ABBA 231.7 -> 260.5 t/s); decode is
+unchanged. A fresh-boot re-sweep will replace it.
 
 | context depth | decode (tg128) | prefill (pp1024 at that depth) | cold fill to that depth |
 |---|---|---|---|
@@ -223,6 +225,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0015 | `LLAMA_CKPT_SPREAD=1`: when the context-checkpoint list is full, evict the most crowded checkpoint, not the oldest | long-session replay: full re-prefills 8 -> 1, prompt tokens processed 473k -> 305k (-36%); restores stay exact |
 | 0016 | spread checkpoint eviction ON by default (`LLAMA_CKPT_SPREAD=0` = stock oldest-first) | agentic use is the target; see 0015 |
 | 0017 | upstream backport a420321 (#34108): Metal rejects NORM fusion when an intermediate is reused | correctness guard; our graphs never hit it (greedy tokens and top-5 logprobs bit-identical) |
+| 0018 | sparse FA (patch 0009's kernel) stages K/V in 8 column passes: threadgroup memory 25.7 -> 7.5 KB, so several threadgroups share a core and gathers overlap matmuls | **+12.4% prefill** at 16k (ABBA x3); attention op 115 -> 50 ms; output bit-identical; `GGML_METAL_FA_SPARSE_VS=1` reverts |
 
 Each effect is measured against the build before that patch.
 

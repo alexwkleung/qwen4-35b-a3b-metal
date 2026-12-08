@@ -762,3 +762,37 @@ command buffer: 190.4 t/s, so read SHARES, not times). GPU time by op class, fir
 - **The bulk is prefill-shape matmuls already near ggml's mul_mm ceiling** (65% of peak quantized, measured 2026-09 on this
   machine). Remaining levers are small: sparse-MMA tuning (C=64, more simdgroups; FA is ~24% at depth, so a 10-20% kernel gain is
   ~2-5% prefill at depth) and fusing the elementwise tail (a few %, overstated here by per-op dispatch).
+
+## 2026-12-08: sparse FA K/V staging in column passes (patch 0018, GGML_METAL_FA_SPARSE_VS)
+
+Op benchmark: `QSA_PERF=1 test-backend-ops perf -b MTL0 -o FLASH_ATTN_EXT` (served shape: 1024 tokens, dk/dv 256,
+2 kv heads x gqa 8, top-k 2048, q4_0 KV). The patch 0009 kernel took **~115 ms per call at kv 16384**, ~0.3 TFLOPS of
+useful work. Ablation (gathers zeroed / matmuls skipped): skeleton 25 ms, + gathers 57 ms, + matmuls 34 ms = 115 --
+**perfectly additive, no overlap**: ~25.7 KB of threadgroup memory allowed one threadgroup per core, so nothing hid
+one threadgroup's K/V gathers behind another's matmuls.
+
+Fix: stage K and V as [C][D/VS] in VS column passes. S = QK^T accumulates over the same kk order, each output tile
+gets the same diag-rescale + P*V sequence, so the output is **bit-identical**. The final [8][D] output goes through
+the Q region in two column halves.
+
+| VS | threadgroup memory | op time (kv 16384) |
+|---|---|---|
+| 1 (patch 0009) | 25.7 KB | 113.7-115.9 ms |
+| 2 | 13.5 KB | 64.3-64.9 |
+| 4 | 9.5 KB | 52.9-53.1 |
+| **8 (default)** | **7.5 KB** | **49.7-49.9** |
+
+Correctness: all QSA test cases (f16 / q4_0 / q8_0 x kv 4096 / 16384) pass against CPU for every VS and both the half
+and the fp32 Q*K^T variants; the full FLASH_ATTN_EXT suite passes 5360 cases with 0 failures and then aborts on a
+`kv_rows` assert -- identically with the original kernel (pre-existing; kv_rows needs a unified KV cache, which the
+served single slot does not use; upstream a4e5552 fixes it). Model: a 12k-token prompt then 32 greedy tokens, old vs
+new: same text, same top-5 candidates, **max logprob difference 0.0**.
+
+End to end (`bench/fa-split-ab.sh`, served config, one server per arm, 16k-token prefill, 150 s idle before each):
+new 260.8 / 260.3 / 260.3, old 231.1 / 232.2 / 231.9 t/s -> **+12.4%**, ranges far apart; decode 24.8-25.7 both.
+A first pass at 32k-token fills (~2.5 min arms, 90 s idle, 3.4 GB swap with apps open) gave new 250.0 / 218.1, old
+229.0 / 227.1 -- the last arm's DECODE fell 15% too, which this kernel cannot touch, i.e. machine state; arms that
+long are thermally contaminated. Lesson again: an op-level ablation finds what end-to-end profiles call "capped".
+
+The README depth table (2026-12-06 fresh-boot sweep) predates this patch; prefill there is now ~12% low past ~2k
+depth. Re-sweep after a normal reboot.

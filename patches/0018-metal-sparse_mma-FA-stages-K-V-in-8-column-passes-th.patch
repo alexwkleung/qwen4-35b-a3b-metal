@@ -1,0 +1,280 @@
+From 68eef766018624b0309edd9297c41dffaf48d3be Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Tue, 8 Dec 2026 15:24:47 -0700
+Subject: [PATCH] metal : sparse_mma FA stages K/V in 8 column passes
+ (threadgroup memory 25.7 -> 7.5 KB)
+
+One threadgroup per core could not overlap its K/V gathers with its matmuls (ablation: gather 57 ms +
+mma 34 ms + 25 ms skeleton = 115 ms, additive). Staging [C][D/VS] per pass lets several threadgroups
+share a core. Accumulation order unchanged: output bit-identical. Op (QSA shape, 1024 tokens, kv 16384,
+q4_0): 115 -> 50 ms. Model prefill 16k ABBA x3: 231.7 -> 260.5 t/s (+12.4%).
+GGML_METAL_FA_SPARSE_VS=1|2|4 selects fewer passes (1 = the original layout). Adds QSA_PERF=1 to
+test-backend-ops perf. The output store goes through the Q region in two column halves.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp |   4 +-
+ ggml/src/ggml-metal/ggml-metal-ops.cpp    |   8 +-
+ ggml/src/ggml-metal/kernels/fa_aux.metal  | 136 +++++++++++++---------
+ tests/test-backend-ops.cpp                |   9 ++
+ 4 files changed, 97 insertions(+), 60 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index b952179..b47fdeb 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -2086,7 +2086,9 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_flash_attn_ext_s
+     char name[256];
+     // GGML_METAL_FA_SPARSE_MMA=2 selects the fp32 Q*K^T variant
+     static const bool qkf32 = getenv("GGML_METAL_FA_SPARSE_MMA") && atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) == 2;
+-    snprintf(name, 256, "kernel_flash_attn_ext_sparse_mma_%s_dk%d%s", ggml_type_name(op->src[1]->type), (int) op->src[1]->ne[0], qkf32 ? "_qkf32" : "");
++    // K/V staged in VS column passes, default 8 (2026-12-08); GGML_METAL_FA_SPARSE_VS=1 is the original single-pass layout
++    static const int vs = getenv("GGML_METAL_FA_SPARSE_VS") ? atoi(getenv("GGML_METAL_FA_SPARSE_VS")) : 8;
++    snprintf(name, 256, "kernel_flash_attn_ext_sparse_mma_%s_dk%d%s", ggml_type_name(op->src[1]->type), (int) op->src[1]->ne[0], qkf32 ? "_qkf32" : (vs == 1 ? "_vs1" : vs == 2 ? "_vs2" : vs == 4 ? "_vs4" : ""));
+ 
+     ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
+     if (!res.pipeline) {
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 377d147..41b698e 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -4436,8 +4436,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+             if (sparse_mma) {
+                 auto pipeline_mma = ggml_metal_library_get_pipeline_flash_attn_ext_sparse_mma(lib, op);
+ 
+-                // halfs: Q 8*D + KV C*D, then floats: S 8*C + diag 64 + M 8 + S 8, then ints: C
+-                const size_t smem_mma = GGML_PAD((size_t) (16*256 + 32*256)*sizeof(ggml_fp16_t) + (size_t) (8*32 + 64 + 16)*sizeof(float) + 32*sizeof(int32_t), 16);
++                // halfs: Q 8*D (16*D for the fp32 Q*K^T variant) + KV C*D/VS (VS column passes for the half variant, default 8:
++                // ~7.5 KB total so several threadgroups share a core and one's gathers overlap another's matmuls), then floats: S 8*C + diag 64 + M 8 + S 8, ints: C
++                static const bool qkf32 = getenv("GGML_METAL_FA_SPARSE_MMA") && atoi(getenv("GGML_METAL_FA_SPARSE_MMA")) == 2;
++                static const int  vs    = getenv("GGML_METAL_FA_SPARSE_VS") ? atoi(getenv("GGML_METAL_FA_SPARSE_VS")) : 8;
++                const int  vsk = vs == 1 || vs == 2 || vs == 4 ? vs : 8;
++                const size_t smem_mma = GGML_PAD((size_t) (qkf32 || vsk == 1 ? 16*256 + 32*256 : 8*256 + 32*(256/vsk))*sizeof(ggml_fp16_t) + (size_t) (8*32 + 64 + 16)*sizeof(float) + 32*sizeof(int32_t), 16);
+                 GGML_ASSERT(smem_mma <= props_dev->max_theadgroup_memory_size);
+ 
+                 ggml_metal_encoder_set_pipeline(enc, pipeline_mma);
+diff --git a/ggml/src/ggml-metal/kernels/fa_aux.metal b/ggml/src/ggml-metal/kernels/fa_aux.metal
+index b118b9e..284212c 100644
+--- a/ggml/src/ggml-metal/kernels/fa_aux.metal
++++ b/ggml/src/ggml-metal/kernels/fa_aux.metal
+@@ -564,7 +564,7 @@ template [[host_name("kernel_lightning_indexer_q8_0")]] kernel kernel_lightning_
+ // query head) and Q*K^T / P*V run on simdgroup_multiply_accumulate. The token's cells come from the index list
+ // built by kernel_flash_attn_ext_vec_idx (finite mask entries in order, -1 padded) and are walked C at a time.
+ // Requires: no sinks / ALiBi / softcap, mask broadcast over heads (ne32 == 1), DK == DV == D.
+-template<typename kd4_t, short nl, void (*deq_t4)(device const kd4_t *, short, thread half4 &), short D, bool QKF32>
++template<typename kd4_t, short nl, void (*deq_t4)(device const kd4_t *, short, thread half4 &), short D, bool QKF32, short VS_ = 8>
+ kernel void kernel_flash_attn_ext_sparse_mma(
+         constant ggml_metal_kargs_flash_attn_ext_vec & args,
+         device const char * q,
+@@ -584,6 +584,11 @@ kernel void kernel_flash_attn_ext_sparse_mma(
+     constexpr short D4  = D/4;
+     constexpr short DS  = D/NSG;    // output columns owned by one simdgroup
+     constexpr short NO  = DS/8;     // 8x8 output tiles per simdgroup
++    // K and V are staged in VS column passes of D/VS: the half path stages [C][D/2] (smem ~13.5 KB -> two
++    // threadgroups per core, so one's gathers overlap another's matmuls); QKF32 keeps its [C][D/2] float layout.
++    constexpr short VS  = QKF32 ? 1 : VS_;  // default 8; GGML_METAL_FA_SPARSE_VS=1|2|4 selects fewer passes (1 = the original layout)
++    constexpr short DV  = D/VS;     // staged columns per pass
++    constexpr short NOV = NO/VS;    // output tiles per simdgroup per pass
+ 
+     const int t  = tgpig[0];        // query token
+     const int h  = tgpig[1];        // kv head
+@@ -595,7 +600,7 @@ kernel void kernel_flash_attn_ext_sparse_mma(
+     threadgroup float * sqf = (threadgroup float *) shmem;
+     threadgroup half  * skv = sq + (QKF32 ? 16 : 8)*D;            // [C][D]  K, then V of the current cells
+     threadgroup float * skf = (threadgroup float *) skv;          // [C][D/2] K half-tile as float (QKF32)
+-    threadgroup float * ss  = (threadgroup float *) (skv + C*D);  // [8][C]  scores, then P
++    threadgroup float * ss  = (threadgroup float *) (skv + C*DV); // [8][C]  scores, then P
+     threadgroup float * sd  = ss + 8*C;                           // [8][8]  diag(rescale)
+     threadgroup float * sM  = sd + 64;                            // [8]     running max
+     threadgroup float * sS  = sM + 8;                             // [8]     running sum
+@@ -676,31 +681,32 @@ kernel void kernel_flash_attn_ext_sparse_mma(
+             simdgroup_store(ms, ss + 8*sgitg, C);
+             threadgroup_barrier(mem_flags::mem_threadgroup);
+         } else {
+-        // gather + dequantize K
+-            for (int j = tiitg; j < C*D4; j += NT) {
+-                const int c = j/D4, i = j%D4;
+-                const int ic = si[c];
+-                half4 val = 0.0h;
+-                if (ic >= 0) {
+-                    deq_t4((device const kd4_t *) (k + (int64_t) ic*args.nb11) + i/nl, i%nl, val);
++            // S = Q K^T: simdgroup s computes cells 8s .. 8s+7; K gathered + dequantized in VS column passes,
++            // the accumulation runs over kk in the same order as a single pass
++            simdgroup_float8x8 ms = make_filled_simdgroup_matrix<float, 8>(0.0f);
++            for (short dh = 0; dh < VS; ++dh) {
++                for (int j = tiitg; j < C*(D4/VS); j += NT) {
++                    const int c = j/(D4/VS), i = j%(D4/VS) + dh*(D4/VS);
++                    const int ic = si[c];
++                    half4 val = 0.0h;
++                    if (ic >= 0) {
++                        deq_t4((device const kd4_t *) (k + (int64_t) ic*args.nb11) + i/nl, i%nl, val);
++                    }
++                    ((threadgroup half4 *) skv)[j] = val;
+                 }
+-                ((threadgroup half4 *) skv)[j] = val;
+-            }
+-            threadgroup_barrier(mem_flags::mem_threadgroup);
+-    
+-            // S = Q K^T: simdgroup s computes cells 8s .. 8s+7
+-            {
+-                simdgroup_float8x8 ms = make_filled_simdgroup_matrix<float, 8>(0.0f);
+-                for (short kk = 0; kk < D/8; ++kk) {
++                threadgroup_barrier(mem_flags::mem_threadgroup);
++                for (short kk = 0; kk < DV/8; ++kk) {
+                     simdgroup_half8x8 mq;
+                     simdgroup_half8x8 mk;
+-                    simdgroup_load(mq, sq + 8*kk, D);
+-                    simdgroup_load(mk, skv + 8*sgitg*D + 8*kk, D, 0, true);
++                    simdgroup_load(mq, sq + dh*DV + 8*kk, D);
++                    simdgroup_load(mk, skv + 8*sgitg*DV + 8*kk, DV, 0, true);
+                     simdgroup_multiply_accumulate(ms, mq, mk, ms);
+                 }
+-                simdgroup_store(ms, ss + 8*sgitg, C);
++                if (dh == VS - 1) {
++                    simdgroup_store(ms, ss + 8*sgitg, C);
++                }
++                threadgroup_barrier(mem_flags::mem_threadgroup);
+             }
+-            threadgroup_barrier(mem_flags::mem_threadgroup);
+         }
+ 
+         // online softmax: simdgroup s owns rows 2s, 2s+1; lane = cell
+@@ -722,19 +728,8 @@ kernel void kernel_flash_attn_ext_sparse_mma(
+         }
+         threadgroup_barrier(mem_flags::mem_threadgroup);
+ 
+-        // gather + dequantize V into the same buffer (K is no longer read)
+-        for (int j = tiitg; j < C*D4; j += NT) {
+-            const int c = j/D4, i = j%D4;
+-            const int ic = si[c];
+-            half4 val = 0.0h;
+-            if (ic >= 0) {
+-                deq_t4((device const kd4_t *) (v + (int64_t) ic*args.nb21) + i/nl, i%nl, val);
+-            }
+-            ((threadgroup half4 *) skv)[j] = val;
+-        }
+-        threadgroup_barrier(mem_flags::mem_threadgroup);
+-
+-        // O = diag(f) O + P V over this simdgroup's columns
++        // O = diag(f) O + P V: V gathered + dequantized into the same buffer (K is no longer read) in VS column
++        // passes; in pass dh simdgroup s owns output columns dh*DV + s*(DV/NSG) .. +DV/NSG
+         {
+             simdgroup_float8x8 mdg;
+             simdgroup_load(mdg, sd, 8);
+@@ -742,36 +737,54 @@ kernel void kernel_flash_attn_ext_sparse_mma(
+             for (short cc = 0; cc < C/8; ++cc) {
+                 simdgroup_load(mp[cc], ss + 8*cc, C);
+             }
+-            for (short j = 0; j < NO; ++j) {
+-                simdgroup_float8x8 acc;
+-                simdgroup_multiply(acc, mdg, lo[j]);
+-                for (short cc = 0; cc < C/8; ++cc) {
+-                    simdgroup_half8x8 mv;
+-                    simdgroup_load(mv, skv + 8*cc*D + sgitg*DS + 8*j, D);
+-                    simdgroup_multiply_accumulate(acc, mp[cc], mv, acc);
++            for (short dh = 0; dh < VS; ++dh) {
++                for (int j = tiitg; j < C*(D4/VS); j += NT) {
++                    const int c = j/(D4/VS), i = j%(D4/VS) + dh*(D4/VS);
++                    const int ic = si[c];
++                    half4 val = 0.0h;
++                    if (ic >= 0) {
++                        deq_t4((device const kd4_t *) (v + (int64_t) ic*args.nb21) + i/nl, i%nl, val);
++                    }
++                    ((threadgroup half4 *) skv)[j] = val;
+                 }
+-                lo[j] = acc;
++                threadgroup_barrier(mem_flags::mem_threadgroup);
++                for (short jj = 0; jj < NOV; ++jj) {
++                    simdgroup_float8x8 acc;
++                    simdgroup_multiply(acc, mdg, lo[dh*NOV + jj]);
++                    for (short cc = 0; cc < C/8; ++cc) {
++                        simdgroup_half8x8 mv;
++                        simdgroup_load(mv, skv + 8*cc*DV + sgitg*(DV/NSG) + 8*jj, DV);
++                        simdgroup_multiply_accumulate(acc, mp[cc], mv, acc);
++                    }
++                    lo[dh*NOV + jj] = acc;
++                }
++                threadgroup_barrier(mem_flags::mem_threadgroup);
+             }
+         }
+-        threadgroup_barrier(mem_flags::mem_threadgroup);
+-    }
+-
+-    // O / S -> dst rows (token t, heads h*G + r)
+-    threadgroup float * so = (threadgroup float *) skv;           // [8][D] floats fit in the C*D halfs
+-    for (short j = 0; j < NO; ++j) {
+-        simdgroup_store(lo[j], so + sgitg*DS + 8*j, D);
+     }
+-    threadgroup_barrier(mem_flags::mem_threadgroup);
+ 
++    // O / S -> dst rows (token t, heads h*G + r), in two column halves staged as [8][D/2] floats over the Q region
++    // (+ the KV region when it is smaller than D/2 floats per row: VS = 8); Q is no longer read
++    threadgroup float * so = (threadgroup float *) sq;
+     device float4 * dst4 = (device float4 *) dst;
+-    for (int j = tiitg; j < 8*D4; j += NT) {
+-        const int r = j/D4, i = j%D4;
+-        if (r < G) {
+-            const float  S   = sS[r];
+-            const float  inv = S == 0.0f ? 0.0f : 1.0f/S;
+-            const int64_t rid = (int64_t) i3*args.ne2*args.ne1 + (int64_t) t*args.ne1 + (h*G + r);
+-            dst4[rid*D4 + i] = ((threadgroup float4 *) so)[j]*inv;
++    for (short oh = 0; oh < 2; ++oh) {
++        for (short j = 0; j < NO; ++j) {
++            const short col = (j/NOV)*DV + sgitg*(DV/NSG) + 8*(j%NOV);
++            if (col/(D/2) == oh) {
++                simdgroup_store(lo[j], so + col - oh*(D/2), D/2);
++            }
+         }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
++        for (int j = tiitg; j < 8*(D4/2); j += NT) {
++            const int r = j/(D4/2), i = j%(D4/2);
++            if (r < G) {
++                const float  S   = sS[r];
++                const float  inv = S == 0.0f ? 0.0f : 1.0f/S;
++                const int64_t rid = (int64_t) i3*args.ne2*args.ne1 + (int64_t) t*args.ne1 + (h*G + r);
++                dst4[rid*D4 + oh*(D4/2) + i] = ((threadgroup float4 *) so)[j]*inv;
++            }
++        }
++        threadgroup_barrier(mem_flags::mem_threadgroup);
+     }
+ }
+ 
+@@ -780,6 +793,15 @@ typedef decltype(kernel_flash_attn_ext_sparse_mma<half4, 1, dequantize_f16_t4, 2
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256")]]        kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, false>;
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256")]]       kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, false>;
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256")]]       kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, false>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256_vs1")]]     kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, false, 1>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256_vs1")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, false, 1>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256_vs4")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, false, 4>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256_vs4")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, false, 4>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256_vs4")]]     kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, false, 4>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256_vs2")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, false, 2>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256_vs2")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, false, 2>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256_vs2")]]     kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, false, 2>;
++template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256_vs1")]]    kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, false, 1>;
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_f16_dk256_qkf32")]]  kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<half4,      1, dequantize_f16_t4,  256, true>;
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_q4_0_dk256_qkf32")]] kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q4_0, 8, dequantize_q4_0_t4, 256, true>;
+ template [[host_name("kernel_flash_attn_ext_sparse_mma_q8_0_dk256_qkf32")]] kernel flash_attn_ext_sparse_mma_t kernel_flash_attn_ext_sparse_mma<block_q8_0, 8, dequantize_q8_0_t4, 256, true>;
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 2599299..5b96be4 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -15971,6 +15971,15 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+ 
++    // LOCAL (qwen4): QSA_PERF=1 -> only the served sparse prefill attention (one ubatch of 1024 tokens at 16k depth,
++    // dk/dv 256, 2 kv heads x gqa 8, top-k 2048, q4_0 KV): the sparse_mma kernel
++    if (getenv("QSA_PERF")) {
++        for (int64_t kv : {4096, 16384}) {
++            test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, 1024, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, {0, 1, 2, 3}, true, false, 2048));
++        }
++        return test_cases;
++    }
++
+     // LOCAL (qwen4): Q4_PERF=1 -> only Qwen4-35B-A3B's decode matmul shapes (hidden 2048, 256 experts top-8 of
+     // width 512, hyper-connections 4 x 2048 with rank 256, vocab 248320). Q4_PERF_TYPES filters by type name,
+     // Q4_PERF_BS sets n (1 = decode).
+-- 
+2.50.1 (Apple Git-155)
+
