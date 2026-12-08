@@ -827,3 +827,30 @@ Prefill +6% empty (ub 1024: pp1024 is one ubatch), +16-19% at depth (ub 1024 + p
 32k: QSA caps attention at 2048 keys per token. The 60k fill averages ~225 t/s vs ~260 for 16-32k fills: a 4.5-minute
 arm heats up (fill rate is measured over the whole fill). Decode +3-4% on a build whose decode path did not change:
 between-boot spread, not a gain to claim.
+
+## 2026-12-08: small-batch pass cost at 16k depth (bench/batch-cost.sh) -- the verify side of speculation
+
+Served config, 16k filled, then pure appends of n tokens (n_predict 0, checkpoints off, cache exact), 3 rounds
+interleaved; medians (the first n=1 and n=16 of round 1 are warm-up outliers):
+
+| n | ms per pass | marginal ms per extra token |
+|---|---|---|
+| 1 | 67.0 | - |
+| 2 | 67.9 | 0.9 |
+| 4 | 84.6 | 8.4 |
+| 8 | 123.1 | 9.6 |
+| 16 | 210.7 | 11.0 |
+| 32 | 323.0 | 7.0 |
+
+The n=1 pass is 67 ms against a ~40 ms decode step (tg128 at 16k = 25.1 t/s): ~27 ms is per-request server work
+(a 16k-token prompt sent and prefix-matched per request), so read MARGINALS. **Each extra token costs ~8-11 ms, about
+the routed experts' share of a step (~8 ms): the small-batch kernels are NOT inefficient** -- the always-on weights are
+effectively read once per pass, and 2 tokens cost the same as 1. There is no kernel fix to make here.
+Correction: an earlier estimate (~65 ms to verify 2 tokens vs ~77 for two steps) was wrong; the 2-token pass is ~1 step.
+MTP's served-config loss therefore came from acceptance at temp 1.0 (42%), the ~10 ms draft step and its draft context
+(-11% prefill, +0.9 GiB), not from verify cost.
+
+Speculation economics on this model: a k-token verify ~ 40 + ~9.5 (k-1) ms plus the head per row (CPU re-score ~1-2.7 ms)
+plus the drafter. For a block drafter (DFlash, k = 8): ~120-130 ms per pass = ~3.1 steps, so it breaks even at ~3.1
+accepted tokens per pass (bonus token included) and reaches 1.25x at ~4. Whether a drafter reaches that at temp 1.0 with
+thinking on is the open question; the engine side is not the obstacle.
