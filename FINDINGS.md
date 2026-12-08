@@ -810,3 +810,20 @@ F16: fewer bytes to stage); served types qkvz Q4_K 2.27, ssm_out Q6_K 1.82, hc_g
   routing gathers). Experts are ~21-27% of prefill, so closing all of it would be ~5% prefill, in generic upstream
   code. Not pursued.
 Prefill is now close to the ceiling on every measured part.
+
+## 2026-12-08: fresh-boot re-sweep (bench/sweep-final.sh, results/2026-12-08-sweep/)
+
+Same method as 2026-12-06 (fresh server per arm, depths up then down, cooldowns), now ub 1024 + patches through 0018.
+Fresh boot, apps closed, swap 0.00M throughout, memory level min 8-10, wired max 12.55-12.75 GiB.
+
+| depth | pp1024 t/s | tg128 t/s | cold fill | 2026-12-06 (pp / tg / fill) |
+|---|---|---|---|---|
+| 0 | 252.7 / 253.1 | 26.50 / 26.44 | - | 235-239 / 25.4 / - |
+| 16k | 241.0 / 242.3 | 25.10 / 25.09 | 62 / 63 s | 206-207 / 24.0-24.3 / 73 s |
+| 32k | 241.4 / 238.6 | 24.53 / 24.35 | 126 / 130 s | 202-204 / 23.6-23.9 / 150 s |
+| 60k | 222.9 / 226.1 | 23.65 / 23.65 | 273 / 278 s | 192-194 / 22.8-22.9 / 304-316 s |
+
+Prefill +6% empty (ub 1024: pp1024 is one ubatch), +16-19% at depth (ub 1024 + patch 0018). Prefill is flat 16k ->
+32k: QSA caps attention at 2048 keys per token. The 60k fill averages ~225 t/s vs ~260 for 16-32k fills: a 4.5-minute
+arm heats up (fill rate is measured over the whole fill). Decode +3-4% on a build whose decode path did not change:
+between-boot spread, not a gain to claim.

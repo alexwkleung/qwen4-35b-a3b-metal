@@ -47,18 +47,20 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
 | patch 0010: two-stage output head (`HEAD=2`, the default) | **+6–7% decode** empty, **+2–4%** at 16k; prefill unchanged; ~0.17 GiB less wired; same top-20 logits |
 
-By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512 at the time; ub 1024 since 2026-12-08, +4.3% prefill) on a freshly rebooted
-machine, other apps closed. Each depth was run twice, depths going up and then back down, with cooldowns between
-runs. Every pair agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)). **This table predates
-patch 0018 (2026-12-08): prefill past ~2k depth is now ~12% higher** (16k fill ABBA 231.7 -> 260.5 t/s); decode is
-unchanged. A fresh-boot re-sweep will replace it.
+By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 1024, patches through 0018) on a
+freshly rebooted machine, other apps closed. Each depth was run twice, depths going up and then back down, with
+cooldowns between runs. Every pair agrees within ~2% ([`bench/results/2026-12-08-sweep/`](bench/results/2026-12-08-sweep/);
+the 2026-12-06 sweep at ub 512 before patch 0018 is in [`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
 
 | context depth | decode (tg128) | prefill (pp1024 at that depth) | cold fill to that depth |
 |---|---|---|---|
-| 0 | **25.4 t/s** | **235–239 t/s** | — |
-| 16k | 24.0–24.3 t/s | 206–207 t/s | 73 s |
-| 32k | 23.6–23.9 t/s | 202–204 t/s | 150 s |
-| 60k | 22.8–22.9 t/s | 192–194 t/s | 304–316 s |
+| 0 | **26.4–26.5 t/s** | **253 t/s** | — |
+| 16k | 25.1 t/s | 241–242 t/s | 62–63 s |
+| 32k | 24.4–24.5 t/s | 239–241 t/s | 126–130 s |
+| 60k | 23.7 t/s | 223–226 t/s | 273–278 s |
+
+Against the 2026-12-06 sweep: prefill +6% empty (ub 1024), **+16–19% at 16k-60k** (ub 1024 + patch 0018), a cold 60k
+prompt 304–316 s -> 273–278 s; decode +3-4% (same build otherwise; within the spread of a fresh-boot run).
 
 Decode loses only ~10% between an empty context and 60k: the sparse attention reads a bounded set of past
 positions, and only 10 of the 40 layers have a KV cache at all.
@@ -101,9 +103,9 @@ These come from different conditions. Keep them separate.
 
 | regime | decode | prefill | how measured |
 |---|---|---|---|
-| cool machine, short context | **~25.4 t/s** | **~235–239 t/s** | fresh boot, llama-server, cooldowns between runs |
-| cool machine, 60k context | ~22.8 t/s | ~192 t/s (a cold 60k prompt: ~5 min) | same sweep |
-| **long agent session, sustained** | **~20 t/s, worst 16** | **≥ 160 t/s** | one ~1 h 20 min session of real use, not benchmarked |
+| cool machine, short context | **~26.5 t/s** | **~253 t/s** | fresh boot, llama-server, cooldowns between runs (2026-12-08) |
+| cool machine, 60k context | ~23.7 t/s | ~225 t/s (a cold 60k prompt: ~4.6 min) | same sweep |
+| **long agent session, sustained** | **~20 t/s, worst 16** | **≥ 160 t/s** | one ~1 h 20 min session of real use, not benchmarked (2026-12-04, before ub 1024 and patch 0018) |
 | long session with the machine swapping (other apps open) | ~12–13 t/s at worst | ~120–130 t/s at worst | observed in real use, not benchmarked |
 
 The gap between the first rows and the long-session row is mostly heat. The machine is fanless: a matmul held
