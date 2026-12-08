@@ -1,0 +1,46 @@
+From 36edc1b0a24d41fb2fd87a99487cb8277bdca304 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 7 Dec 2026 20:35:13 -0700
+Subject: [PATCH 14/15] context: LLAMA_HEAD_RESIDENT=1 reads the two-stage
+ exact head into anonymous memory
+
+The exact head was mmapped; over a long session its pages were evicted and every re-scored row paid ~60 major faults
+(2.7 ms/row in a 42-turn replay). Resident, the same replay measured 0 major faults and 0.89 ms/row. The row cache is
+redundant then and turned off.
+---
+ src/llama-context.cpp | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 3c9086d..58ea095 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -997,6 +997,25 @@ static head_exact_t & head_exact() {
+     gguf_free(g);
+     const int fd = open(p, O_RDONLY); struct stat sb;
+     if (fd < 0 || fstat(fd, &sb) != 0) { LLAMA_LOG_ERROR("%s: cannot open %s\n", __func__, p); return he; }
++    // LLAMA_HEAD_RESIDENT=1: read the head into anonymous memory instead of mmapping it. A long session measured
++    // 1.37 ms/token of re-score, mostly major faults on evicted head pages (2026-12-07); anonymous memory is
++    // compressed under pressure rather than dropped. The row cache is then redundant and turned off.
++    if (getenv("LLAMA_HEAD_RESIDENT") && atoi(getenv("LLAMA_HEAD_RESIDENT")) > 0) {
++        uint8_t * buf = (uint8_t *) malloc(he.size);
++        size_t got = 0;
++        while (buf && got < he.size) {
++            const ssize_t r = pread(fd, buf + got, he.size - got, (off_t) (off + got));
++            if (r <= 0) break;
++            got += (size_t) r;
++        }
++        close(fd);
++        if (!buf || got != he.size) { free(buf); LLAMA_LOG_ERROR("%s: cannot read the head from %s\n", __func__, p); return he; }
++        he.data = buf; he.cache_n = 0; he.ok = true;
++        LLAMA_LOG_WARN("%s: two-stage head: exact %s head from %s (%.1f MiB, resident), shortlist N = %d, guard %s (M %.2f, K %d)\n",
++                       __func__, ggml_type_name(he.type), p, he.size / 1048576.0, he.N,
++                       he.guard_m > 0 ? "on" : "off", he.guard_m, he.guard_k);
++        return he;
++    }
+     void * m = mmap(nullptr, (size_t) sb.st_size, PROT_READ, MAP_SHARED, fd, 0);
+     close(fd);
+     if (m == MAP_FAILED) { LLAMA_LOG_ERROR("%s: mmap failed for %s\n", __func__, p); return he; }
+-- 
+2.50.1 (Apple Git-155)
+

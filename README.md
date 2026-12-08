@@ -4,7 +4,7 @@ A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 wi
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
 sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 13 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 15 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -219,6 +219,8 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0011 | two-stage head guard: `LLAMA_HEAD_GUARD=<margin>` re-scores outside tokens that could still reach the exact top `LLAMA_HEAD_GUARD_K` (20); logs catches | exact top 20 by construction; ~0.1 ms/token, unmeasurable end to end |
 | 0012 | speculative: size `n_rs_seq` for the ngram types (they ran with 0 on a recurrent arch, so every rejection discarded the verify pass) | only matters with `--spec-type ngram-*`; greedy output byte-identical to base, no wired-memory change at n_max 4 |
 | 0013 | two-stage head: the shortlist search ranks NaN logits as -inf instead of retrying forever (a NaN fails every threshold; seen under `GGML_METAL_PROFILE`) | robustness only; no effect on finite logits |
+| 0014 | `LLAMA_HEAD_RESIDENT=1`: the two-stage exact head is read into anonymous memory instead of mmapped (row cache off) | long-session replay: re-score 2.7 -> 0.89 ms/row, 0 major faults; ~0.35 GiB more resident |
+| 0015 | `LLAMA_CKPT_SPREAD=1`: when the context-checkpoint list is full, evict the most crowded checkpoint, not the oldest | long-session replay: full re-prefills 8 -> 1, prompt tokens processed 473k -> 305k (-36%); restores stay exact |
 
 Each effect is measured against the build before that patch.
 

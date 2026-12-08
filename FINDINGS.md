@@ -688,3 +688,21 @@ before every request, thermal nominal throughout: **222.6-224.9 t/s in all 8 run
 stayed ~5.3-6.9 per prompt token even on the warm repeat, so they are not first touches of n-gram rows (those would be
 cached the second time); they are page churn the GPU never waits on. **No prefill prefetch project.** The long-session
 prefill drop (~215 -> ~160 t/s) is thermal, like decode.
+
+## 2026-12-07: spread checkpoints + resident exact head (patches 0014, 0015; bench/ckpt-ab.sh)
+
+Same 42-turn session replayed twice, 8-token answers so the prompts (the recorded history) are identical across arms:
+
+| | prompt tokens processed | prefill time | full re-prefills | head re-score | head major faults/row | memory level (mean) |
+|---|---|---|---|---|---|---|
+| control (oldest-first eviction, mmapped head) | 473,092 | 48.0 min | 8 | 2.73 ms/row | 59.6 | 11.5 |
+| LLAMA_CKPT_SPREAD=1 + LLAMA_HEAD_RESIDENT=1 | **304,655 (-36%)** | **31.3 min** | 1 | **0.89 ms/row** | **0.0** | 9.3 |
+
+- Spread checkpoints: 7 of the 8 shed turns now restore to a checkpoint before the change (9.3k / 22.2k / 35.1k) instead
+  of re-processing from 0 -- e.g. turn 30 40.9k -> 5.8k tokens, turn 38 46.3k -> 11.2k. The miss (turn 15) changed history
+  at ~5.3k, before any kept checkpoint. Restores are exact (patch 0017-era check), so output cannot change.
+  **Caveat:** the replay sheds far more crudely than reika (real Qwen4 sessions are 82-94% cached), so the real gain is
+  smaller than -36%; the mechanism is what this shows.
+- Resident head: major faults gone; ~144 minor faults/row remain (compressed pages), so 0.89 not ~0.2 ms. Costs ~0.35 GiB
+  resident: mean memory level 11.5 -> 9.3. The short-answer replay inflates per-row cost in both arms (most rows follow a
+  long prefill); the full-answer replay measured 1.37 ms/row mmapped.

@@ -6,7 +6,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 R=${R:-$HERE/bench/results/2026-12-07-session-attrib}; mkdir -p "$R"
 [ -x "$HERE/tools/thermal-state" ] || swiftc -O "$HERE/tools/thermal-state.swift" -o "$HERE/tools/thermal-state"
 D=~/llm-models/gguf/Qwen4-35B-A3B/head
-export LLAMA_HEAD_EXACT=$D/Qwen4-35B-A3B-head-Q5_K.gguf LLAMA_HEAD_N=256 LLAMA_HEAD_CACHE=16384 LLAMA_HEAD_GUARD=3.5 LLAMA_HEAD_STATS=512
+export LLAMA_HEAD_EXACT=$D/Qwen4-35B-A3B-head-Q5_K.gguf LLAMA_HEAD_N=256 LLAMA_HEAD_CACHE=16384 LLAMA_HEAD_GUARD=3.5 LLAMA_HEAD_STATS=${HEAD_STATS:-512}
 export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS=4 GGML_METAL_FA_SPARSE_MMA=1
 "$HERE/llama.cpp/build/bin/llama-server" -m $D/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf \
     --ple ~/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file -ngl 99 -c 65536 -fa on -ub 512 \

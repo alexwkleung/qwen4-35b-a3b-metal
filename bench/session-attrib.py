@@ -48,7 +48,7 @@ for m in L:
             if k == 0: break
         msgs = [{"role": h["role"], "content": h["content"], **({"reasoning_content": h["rc"]} if h.get("rc") else {})} for h in hist]
         r0 = rusage().pageins
-        res = post("/v1/chat/completions", {"messages": msgs or [{"role": "user", "content": "hi"}], "max_tokens": 600})
+        res = post("/v1/chat/completions", {"messages": msgs or [{"role": "user", "content": "hi"}], "max_tokens": int(os.environ.get("MAXTOK", "600"))})
         t = res["timings"]; dp = rusage().pageins - r0
         depth = t["prompt_n"] + t.get("cache_n", 0)
         row = [turn, round(time.time() - t_start), t["prompt_n"], t.get("cache_n", 0), depth, round(t["prompt_per_second"], 1),
