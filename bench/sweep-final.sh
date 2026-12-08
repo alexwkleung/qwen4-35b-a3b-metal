@@ -5,10 +5,10 @@
 # fill D tokens of the code corpus (timed = the real cold-fill cost), cool, then append 1024 tokens + decode 128
 # (= pp1024 @ D and tg128 @ D). Depths 0 16k 32k 60k, then reversed (ABBA over depth), cooldown between arms.
 # Memory level / wired / swap sampled every 2 s per arm. Run on a fresh boot, browser and other heavy apps closed, router stopped.
-#   bench/sweep-final.sh            results -> bench/results/2026-12-06-sweep/
+#   bench/sweep-final.sh            results -> bench/results/<today>-sweep/ (2026-12-06's ran ub 512; UB= overrides, default 1024)
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-R="${OUT:-$HERE/bench/results/2026-12-06-sweep}"; L=$R/sweep.md; mkdir -p "$R"
+R="${OUT:-$HERE/bench/results/$(date +%F)-sweep}"; L=$R/sweep.md; mkdir -p "$R"
 SERVE=/Volumes/SanDisk/llm-models/serve-qwen4.sh
 CORPUS=/Volumes/SanDisk/llm-models/gguf/Qwen4-35B-A3B/kld/corpus-code.txt
 COOL="${COOL:-120}" FILLCOOL="${FILLCOOL:-90}"
@@ -24,7 +24,7 @@ i=0
 for D in 0 16384 32768 61440 61440 32768 16384 0; do
   i=$((i+1))
   env LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS=4 KVQ=q4_0 FA_MMA=1 \
-    "$SERVE" 65536 512 > "$R/arm-$i-$D.server.log" 2>&1 &
+    "$SERVE" 65536 "${UB:-1024}" > "$R/arm-$i-$D.server.log" 2>&1 &
   SP=$!
   ok=0; for _ in $(seq 300); do curl -sf localhost:8080/health >/dev/null && { ok=1; break; }; kill -0 $SP 2>/dev/null || break; sleep 1; done
   [ $ok = 1 ] || { log "| $i | $D | SERVER FAILED |"; tail -5 "$R/arm-$i-$D.server.log" | tee -a "$L"; kill $SP 2>/dev/null; continue; }
