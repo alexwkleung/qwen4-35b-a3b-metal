@@ -706,3 +706,8 @@ Same 42-turn session replayed twice, 8-token answers so the prompts (the recorde
 - Resident head: major faults gone; ~144 minor faults/row remain (compressed pages), so 0.89 not ~0.2 ms. Costs ~0.35 GiB
   resident: mean memory level 11.5 -> 9.3. The short-answer replay inflates per-row cost in both arms (most rows follow a
   long prefill); the full-answer replay measured 1.37 ms/row mmapped.
+
+Spread eviction is ON by default in the recipe build since patch 0016 (`LLAMA_CKPT_SPREAD=0` restores oldest-first).
+Unmeasured trade-off: a chat client that regenerates or edits only the LAST turn rewinds just behind the tail, where
+oldest-first keeps the most checkpoints; spread may have evicted a recent one there, so that case could re-prefill more.
+Small at upstream's default of 32 checkpoints; the stack runs 4. Agentic use, the target, is what was measured.

@@ -1,0 +1,42 @@
+From aae58f01549d66f662827677af141d81638306e7 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 7 Dec 2026 20:41:32 -0700
+Subject: [PATCH] server: spread checkpoint eviction on by default
+ (LLAMA_CKPT_SPREAD=0 restores oldest-first)
+
+This build targets agentic use, where a harness rewrites early history; see the previous commit for the measurement.
+---
+ tools/server/server-context.cpp | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index e578212..a4f1544 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -31,10 +31,11 @@ static bool ckpt_all_msgs() {
+     static const bool v = [] { const char * e = std::getenv("LLAMA_CKPT_ALL_MSGS"); return e && std::atoi(e) != 0; }();
+     return v;
+ }
+-// LLAMA_CKPT_SPREAD=1: when the checkpoint list is full, evict the most crowded checkpoint instead of the oldest
+-// (see create_checkpoint). Local patch.
++// LLAMA_CKPT_SPREAD (default 1, 0 = stock oldest-first): when the checkpoint list is full, evict the most crowded
++// checkpoint instead of the oldest (see create_checkpoint). Local patch; ON by default because this build targets agentic
++// use, where a harness rewrites early history.
+ static bool ckpt_spread() {
+-    static const bool v = [] { const char * e = std::getenv("LLAMA_CKPT_SPREAD"); return e && std::atoi(e) != 0; }();
++    static const bool v = [] { const char * e = std::getenv("LLAMA_CKPT_SPREAD"); return !e || std::atoi(e) != 0; }();
+     return v;
+ }
+ #include "base64.hpp"
+@@ -2751,7 +2752,7 @@ private:
+ 
+         while (slot.prompt.checkpoints.size() >= (size_t) params_base.n_ctx_checkpoints) {
+             // make room for the new checkpoint, if needed
+-            // LLAMA_CKPT_SPREAD=1: erase the checkpoint whose removal leaves the smallest gap between its neighbours
++            // LLAMA_CKPT_SPREAD (default on): erase the checkpoint whose removal leaves the smallest gap between its neighbours
+             // (position 0 and the checkpoint about to be created are the fixed ends) instead of the oldest. The kept
+             // checkpoints then stay spread over the whole context rather than bunching at the tail, so a history rewrite
+             // early in the prompt (a harness shedding its oldest tool results) still finds a checkpoint before it.
+-- 
+2.50.1 (Apple Git-155)
+
