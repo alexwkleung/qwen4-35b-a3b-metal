@@ -3,3 +3,4 @@
 - 2 mtp: prefill 8161 tok 195.7 t/s | sampled decode 23.47 t/s (600 tok, draft 299/599) [wired load 13.33 / after 13.29 GiB, level 7, swap 161.56M]
 - 3 mtp: prefill 8161 tok 196.4 t/s | sampled decode 24.34 t/s (600 tok, draft 299/599) [wired load 13.28 / after 13.27 GiB, level 7, swap 161.56M]
 - 4 base: prefill 8161 tok 220.4 t/s | sampled decode 27.04 t/s (600 tok) [wired load 12.30 / after 12.35 GiB, level 13, swap 161.56M]
+DONE 16:32:22

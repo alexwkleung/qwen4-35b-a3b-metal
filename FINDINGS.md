@@ -640,3 +640,19 @@ tokens/pass with ~10 ms draft steps. Prefill -11% and +0.9 GiB wired unchanged. 
 HEAD_CACHE 16384 / 65536 / 131072 rows, palindrome, served config, LLAMA_HEAD_STATS=256: decode 26.79 / 26.06,
 26.75 / 26.21, 26.08 / 26.80 t/s; hit rate 85.5-86.0% and ~20 major faults/row in every arm. The misses are first-touch
 rows on a fresh server (stats cover its first 512 tokens), not capacity: a bigger cache cannot fix them. 16384 stays.
+
+## 2026-12-07: decode at depth -- sized; little headroom (bench/depth-size.sh)
+
+Served config, cooled (90 s after each fill), greedy 128 tokens on the cached prompt: decode **37.4 / 40.0 / 40.1 / 43.4
+ms/token at depth 0 / 16k / 32k / 61k** (26.5 / 24.8 / 24.7 / 22.9 t/s). Fill rates ~224 / ~215 / ~200 t/s per segment.
+
+Per-op GPU profile (GGML_METAL_PROFILE=2, two-stage head off -- see patch 0013), last decode graph, 16k -> 61k growth:
+LIGHTNING_INDEXER indexer_score 0.33 -> 1.27 ms, GET_ROWS 0.33 -> 1.18, FLASH_ATTN_EXT 2.61 -> 3.15, TOP_K indexer_top_k
+0.25 -> 0.63: **+2.7 ms, i.e. the QSA indexer pipeline (score every block, top-k, gather), linear in context.** At 61k it is
+~3.1 ms of ~43 (7%); halving it would buy ~+3.5% at 60k and nothing at 16k. The rest of the 16k -> 61k speed-pass gap
+(+3.4 ms measured vs +2.7 GPU) is plausibly the two-stage head's re-score faults (on in the speed pass, ~1 ms at 64k).
+**So decode-at-depth kernel work is not worth a project; the long-session 20 -> 16 t/s is mostly NOT attention.**
+(The 16k -> 32k step is flat because QSA reads a fixed block budget; the indexer scoring is what grows.)
+
+The first profile attempt hung: GGML_METAL_PROFILE produced NaN logits and the two-stage shortlist search retried
+forever (100% CPU in synchronize). Fixed by patch 0013 (NaNs ranked as -inf on the last attempt).
