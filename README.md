@@ -35,7 +35,8 @@ and server flags), interleaved stock / recipe / recipe / stock on a freshly rebo
 | **this recipe** | **25.0–25.1 t/s (+7%)** | **246 t/s (+7%)** | **24.0–24.2 t/s (+6%)** | **208 t/s (+10%)** | **74 s** |
 
 Upstream llama.cpp already runs this model well, so the gains are modest. They come from the changes in the next
-table. This comparison and the depth sweep below predate the two-stage head (patch 0010), whose gain comes on top.
+table. This comparison (2026-12-06, both arms at ub 512) predates the two-stage head (patch 0010), ub 1024 and patch 0018,
+whose gains come on top; the depth sweep below is current (2026-12-08). It was not re-run against stock.
 
 Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 
@@ -44,6 +45,8 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | patch 0005: Q4_K mat-vec split for single-block rows | **+6% decode** |
 | routers stored BF16 (same values) | **+1.9% decode** |
 | patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
+| patch 0018: sparse attention stages K/V in 8 column passes | **+12.4% prefill at 16k** (ABBA); attention op 115 → 50 ms; bit-identical |
+| ub 1024 instead of 512 | **+4.3% prefill** (ABBA), ~0.1–0.2 GiB |
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
 | patch 0010: two-stage output head (`HEAD=2`, the default) | **+6–7% decode** empty, **+2–4%** at 16k; prefill unchanged; ~0.17 GiB less wired; same top-20 logits |
 
