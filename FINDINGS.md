@@ -740,3 +740,25 @@ nothing in it targets bandwidth on a 16 GB M2. Its ideas we already have or meas
 exact MTP sampling (a loss here at the served sampler), rounding-sensitive expert choice (our QSA KL floor). Its MTP
 drafts against a truncated 98k-row vocab to save head reads; on our Q2_K shortlist head that saves ~1 ms of a ~10 ms
 draft step -- not enough to turn the -13% MTP result around.
+
+## 2026-12-08: prefill per-op profile (bench/prefill-profile.sh)
+
+Served config at ub 1024, one 16k-token prefill. Unprofiled: **231.7 t/s**. Profiled (GGML_METAL_PROFILE=2, every op its own
+command buffer: 190.4 t/s, so read SHARES, not times). GPU time by op class, first ubatch (depth 0) / last (depth ~15k):
+
+| op class | depth 0 | depth 15k |
+|---|---|---|
+| dense matmuls (linear_attn_qkvz Q4_K alone 17.7 / 14.3%) | 43.5% | 35.2% |
+| routed experts (MUL_MAT_ID) | 26.8% | 20.8% |
+| sparse attention (FA 7.2 / 24.0%, indexer 0.2 / 1.7%) | 7.6% | 26.2% |
+| elementwise / norms / hc pre-post / concat | 14.2% | 11.5% |
+| Gated DeltaNet scan + conv | 7.8% | 6.3% |
+| n-gram row gathers | 0.1% | 0.0% |
+
+- **The DeltaNet scan is not a target** (6-8%): the sequential part of the arch is cheap at prefill.
+- **FA grows with depth only until the QSA budget fills:** each query attends at most top_k = 2048 keys, so past ~2k depth the
+  FA cost per ubatch is flat and only the indexer (1.7% at 15k) keeps growing linearly. Prefill does not keep slowing with depth
+  beyond that, apart from heat.
+- **The bulk is prefill-shape matmuls already near ggml's mul_mm ceiling** (65% of peak quantized, measured 2026-09 on this
+  machine). Remaining levers are small: sparse-MMA tuning (C=64, more simdgroups; FA is ~24% at depth, so a 10-20% kernel gain is
+  ~2-5% prefill at depth) and fusing the elementwise tail (a few %, overstated here by per-op dispatch).
