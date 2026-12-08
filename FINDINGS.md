@@ -680,3 +680,11 @@ Heat check, same depth (45k cached), same server: fill 45k at 172 t/s (thermal n
 **52.2 ms/token hot -> 40.8 after 180 s idle -> 40.8 after 360 s** (thermal back to nominal). **The whole late-session
 decode gap (~+11-12 ms, ~28%) is thermal throttling after prefill**, recovered within 3 minutes of idle. Software levers
 are only indirect (fewer bytes/joules per token); physical cooling is the direct one.
+
+## 2026-12-07: prefill page-ins do not cost speed (bench/ple-warm.sh)
+
+Served config, cache_prompt off, 4 disjoint 8k-token texts, each prefilled cold then again warm (same rows), 90 s idle
+before every request, thermal nominal throughout: **222.6-224.9 t/s in all 8 runs, cold and warm within 0.3%**. Page-ins
+stayed ~5.3-6.9 per prompt token even on the warm repeat, so they are not first touches of n-gram rows (those would be
+cached the second time); they are page churn the GPU never waits on. **No prefill prefetch project.** The long-session
+prefill drop (~215 -> ~160 t/s) is thermal, like decode.
