@@ -47,7 +47,7 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
 | patch 0010: two-stage output head (`HEAD=2`, the default) | **+6–7% decode** empty, **+2–4%** at 16k; prefill unchanged; ~0.17 GiB less wired; same top-20 logits |
 
-By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512) on a freshly rebooted
+By context depth, the served configuration (`./serve.sh`: 64k context, q4_0 KV, ub 512 at the time; ub 1024 since 2026-12-08, +4.3% prefill) on a freshly rebooted
 machine, other apps closed. Each depth was run twice, depths going up and then back down, with cooldowns between
 runs. Every pair agrees within ~4% ([`bench/results/2026-12-06-sweep/`](bench/results/2026-12-06-sweep/)):
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # llama-server for Qwen4-35B-A3B on the patched build. OpenAI API on 127.0.0.1:$PORT.
-# Usage: ./serve.sh [ctx] [ubatch]          defaults 65536 512
+# Usage: ./serve.sh [ctx] [ubatch]          defaults 65536 1024
 # env:
 #   HEAD       2 (default): two-stage output head (patch 0010) -- the hq2k trunk's Q2_K head shortlists 256 tokens,
 #              the exact Q5_K head (EXACT, mmapped, not wired) re-scores them on the CPU. Same top-20 logits as HEAD=1
@@ -39,7 +39,7 @@ else
 fi
 PLE="${PLE:-$HERE/gguf/Qwen4-35B-A3B-engram-Q5_1.gguf_file}"
 LLAMA_BIN="${LLAMA_BIN:-$HERE/llama.cpp/build/bin/llama-server}"
-CTX="${1:-65536}"; UB="${2:-512}"
+CTX="${1:-65536}"; UB="${2:-1024}"
 [ -s "$GGUF" ] || { echo "missing $GGUF (./make-gguf.sh$([ "$HEAD" = 1 ] && echo ' with HEAD=1'))" >&2; exit 1; }
 [ -s "$PLE" ] || { echo "missing n-gram table $PLE (./make-gguf.sh)" >&2; exit 1; }
 [ -x "$LLAMA_BIN" ] || { echo "missing $LLAMA_BIN (./build.sh)" >&2; exit 1; }
