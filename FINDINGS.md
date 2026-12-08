@@ -711,3 +711,32 @@ Spread eviction is ON by default in the recipe build since patch 0016 (`LLAMA_CK
 Unmeasured trade-off: a chat client that regenerates or edits only the LAST turn rewinds just behind the tail, where
 oldest-first keeps the most checkpoints; spread may have evicted a recent one there, so that case could re-prefill more.
 Small at upstream's default of 32 checkpoints; the stack runs 4. Agentic use, the target, is what was measured.
+
+## 2026-12-08: 128k context, ub 1024, upstream since base, ds4 (bench/ctx-ub.sh)
+
+Served config, fresh boot, nothing else open.
+
+| | wired after load | wired peak | memory level min |
+|---|---|---|---|
+| -c 65536 (2k prefill) | 12.45 GiB | 12.47 | 7 |
+| -c 131072 (2k prefill) | 13.01 GiB | 13.21 | **5** |
+
+**128k costs ~0.6-0.75 GiB** (KV is only in the 10 QSA layers) but already reaches level 5 on an idle machine: not a
+daily setting on 16 GB.
+
+ub 512 vs 1024, ABBA at -c 65536, one 16k-token prefill per server, 90 s idle before each, thermal nominal:
+**ub 512 222.2 / 221.8 t/s, ub 1024 231.9 / 231.0 t/s: +4.3%, ranges far apart.** Wired peak minus after-load was
++0.23-0.26 GiB for both; after-load wired drifted 12.23 -> 12.49 over the run, so ub 1024's extra compute buffer is
+within ~0.1-0.2 GiB; level minimum 7 / 7 / 7 / 6, no visible difference.
+
+Upstream since our base (59b7165, 139 commits): nearly all Metal work since is F8_E4M3, the M5 tensor API, or already
+in our tree. The FA `kv_rows` fixes (a4e5552, c8abb2d) do not apply: kv_rows is used only with a unified KV cache, and
+the served single slot runs kv_unified = false. Backported a420321 (NORM fusion guard) as patch 0017 -- correctness only,
+our outputs are bit-identical with it. 882eca0 (thin checkpoints by min-step spacing) overlaps patch 0015; not taken.
+218c576 (qwen4exp build_qkv) matters only for fused-QKV files; ours has separate q/k/v.
+
+ds4 (antirez/ds4) runs Qwen4 too, but at Q4_K routed experts + BF16 everything else (60.9 GiB) on M5-class machines;
+nothing in it targets bandwidth on a 16 GB M2. Its ideas we already have or measured: lazy n-gram rows from the GGUF,
+exact MTP sampling (a loss here at the served sampler), rounding-sensitive expert choice (our QSA KL floor). Its MTP
+drafts against a truncated 98k-row vocab to save head reads; on our Q2_K shortlist head that saves ~1 ms of a ~10 ms
+draft step -- not enough to turn the -13% MTP result around.

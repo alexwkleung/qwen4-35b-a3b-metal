@@ -1,0 +1,52 @@
+From 8151676b47e13ed23c8eeb54457e56921550ecaa Mon Sep 17 00:00:00 2001
+From: Georgi Gerganov <ggerganov@gmail.com>
+Date: Tue, 8 Dec 2026 16:49:00 +0200
+Subject: [PATCH] metal : reject NORM fusion when an intermediate is reused
+ (#34108)
+
+The fused NORM/MUL/ADD kernel stores only the last node and elides the intermediates. The check validated the weight/bias width, contiguity and type, but not that they are independent of the fused chain, so mul(a, a) - where the weight is the RMS_NORM output - passed and the kernel read the weight from a buffer that is never written. Require each elided intermediate to have exactly one use, mirroring the Vulkan guard.
+
+Assisted-by: dsh:llama.cpp/ggml-org/Qwen4-35B-A3B-GGUF (RTX 5090 32GB, DDR5 128GB)
+(cherry picked from commit a420321aa41a6261d0efd48212b329343efac897)
+---
+ ggml/src/ggml-metal/ggml-metal-fusion.cpp | 14 ++++++++++----
+ 1 file changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-fusion.cpp b/ggml/src/ggml-metal/ggml-metal-fusion.cpp
+index f5e18f2..f2840d1 100644
+--- a/ggml/src/ggml-metal/ggml-metal-fusion.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-fusion.cpp
+@@ -125,12 +125,18 @@ static bool ggml_metal_fusion_check_norm(
+               int                       idx,
+               ggml_metal_fusion_mode    mode) {
+     GGML_UNUSED(mode);
+-    GGML_UNUSED(gf);
+-    GGML_UNUSED(node_idxs);
+-    GGML_UNUSED(idx);
+ 
+     GGML_ASSERT(fusion->ops.size() >= 2);
+ 
++    // the fused kernel stores only the last node; each elided intermediate must be consumed
++    // exactly once, else a second use (e.g. mul(a, a)) reads a buffer that is never written
++    const int n_ops = (int) fusion->ops.size();
++    for (int j = 0; j < n_ops - 1; j++) {
++        if (ggml_node_get_use_count(gf, node_idxs[idx + j]) != 1) {
++            return false;
++        }
++    }
++
+     if (fusion->id == GGML_METAL_FUSION_NORM_SCALE) {
+         GGML_ASSERT(fusion->ops.size() == 2);
+ 
+@@ -143,7 +149,7 @@ static bool ggml_metal_fusion_check_norm(
+         return true;
+     }
+ 
+-    for (int j = 1; j < (int) fusion->ops.size(); j++) {
++    for (int j = 1; j < n_ops; j++) {
+         // MUL/ADD are commutative, the previous node can be either operand
+         const ggml_tensor * src = nodes[j]->src[0] == nodes[j - 1] ? nodes[j]->src[1] : nodes[j]->src[0];
+ 
+-- 
+2.50.1 (Apple Git-155)
+
