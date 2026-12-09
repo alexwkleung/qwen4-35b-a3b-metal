@@ -1,4 +1,5 @@
 #!/bin/bash
+# INVALID RESULTS: both arms ran the new kernel (FINDINGS 2026-12-09, patch 0021). Use fresh-ab.sh.
 # Kapitsa-style IQ2_XXS decode, end to end (2026-12-09): llama-server decode ms/token, build-base (old kernel) vs build
 # (new), served config at depth 0, 128 greedy tokens, ABBA x N_PAIRS, 60 s cooldown. Same as fusion-ceiling.sh's method.
 set -u

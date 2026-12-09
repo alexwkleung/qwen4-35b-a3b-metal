@@ -956,7 +956,12 @@ cache line) beats a separate scale section. Fusing gate+up claws back ~3%, not e
 worst variant (divergent indices serialize), matching 2026-12-04's threadgroup-table result. Kapitsa's speed is not its
 layout; it is more likely its requantized always-on path and engine structure. **Expert kernels: closed** (fourth try).
 
-## 2026-12-09: Kapitsa's IQ2_XXS sign/subnormal decode -- 28% faster kernel, no end-to-end change (closed)
+## 2026-12-09: Kapitsa's IQ2_XXS sign/subnormal decode -- 28% faster kernel (end-to-end and KL results below are INVALID)
+
+**CORRECTED the same day, see "patch 0021" below.** `build-base` was rebuilt for llama-perplexity and llama-server after the
+new kernel had been restored to the source tree, so both arms of kd-kl.sh and kd-ab.sh ran the NEW kernel (both arms' text
+hash is the new IQ2_XXS kernel's, not the old one's). The harness and op-level numbers are right; "decode unchanged", "KL
+identical" and the bandwidth-bound explanation are withdrawn.
 
 Kapitsa's decode (src/kernels/iq.h `nh_x2_*`): a grid byte (8/25/43) read as fp16 bits is the subnormal m * 2^-24,
 exactly; the 8 signs (7 stored + parity) are spread into the halves' sign bits with one multiply per 4 values; the
@@ -975,8 +980,8 @@ the byte + sign-table decode, fewer ALU ops per weight. On STOCK's layout (only 
 
 The op-level saving (~0.8 ms/token predicted for 48 calls) does not reach the token. In the graph the routed-expert
 mat-vecs run concurrently with the shared expert's and the group is bandwidth-bound, so cheaper decode arithmetic does
-not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** Lesson
-for this stack: an isolated-kernel win has to be confirmed in the graph before porting it to more types.
+not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** (WITHDRAWN,
+see the correction at the top of this section.)
 
 ## 2026-12-09: CPU-side gaps per decode token -- ~3 ms exists, made of sub-ms pieces (closed)
 
@@ -1051,3 +1056,49 @@ no speculation (26.05, n=1, earlier the same day). Extending it to Q6_K and Q2_K
 i.e. ~+4% over base in total (estimate). Against that MTP costs -15% prefill (~0.7 ms per prompt token) and +1 GiB wired, so a turn
 would need roughly one generated token per two prompt tokens processed just to break even. **MTP closed at the served config**;
 the kernel is kept as a diff, not a patch: without speculation nothing runs 2-row batches.
+
+## 2026-12-09: patch 0021 -- cheaper IQ2_XXS / IQ2_XS decode arithmetic: +3.2% decode cool, +2.4% hot (ADOPTED)
+
+The decode above plus its IQ2_XS port, now built. Same weight values; the order of the float operations differs, so output is
+equal up to rounding, not bit-identical. `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1` restores the old kernels at run time.
+
+- **Op level** (`Q4_PERF=1`, 8 of 256 experts, us, two rounds): IQ2_XXS 2048 -> 512 56-57 -> 41-42, 512 -> 2048 71-72 -> 57;
+  IQ2_XS 65 -> 47 and 77 -> 63. test-backend-ops MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209.
+- **Cool** (`bench/fresh-ab.sh`, 60 s idle before each run, 256 greedy tokens, 6 interleaved runs per arm), median (range) ms/token:
+  old 35.92 (35.85-36.80), IQ2_XXS only 35.48 (35.28-35.58), **both 34.80 (34.75-35.37)**. No overlap between old and both.
+- **Hot** (`bench/hot-ab.sh`, 8 min of continuous decode, then arms alternated without cooling, 768 tokens, 6 per arm): old
+  45.90, **both 44.82**; faster in 6 of 6 neighbouring pairs.
+- **Rounding check.** Control = the old kernels with each grid entry's 8 products summed in reverse. Fixed text through the decode
+  path (`bench/kd-kl2.sh`, -ub 1, q4_0 KV, 6 x 1024-token chunks, KL vs the old kernels):
+
+| | wiki KL | wiki same top | wiki PPL | code KL | code same top | code PPL |
+|---|---|---|---|---|---|---|
+| control | 0.00319 +- 0.00019 | 97.62% | +0.23 +- 0.16% | 0.00106 +- 0.00006 | 99.54% | +0.06 +- 0.09% |
+| **patch 0021** | 0.00313 +- 0.00017 | 97.75% | +0.28 +- 0.16% | 0.00100 +- 0.00007 | 99.48% | +0.13 +- 0.09% |
+
+  At the rounding floor. Not tested at long context. Greedy text (`bench/kd-diverge.sh`, 3 prompts x 768): the old kernel reproduces
+  itself bit for bit; the control splits from it on 3 of 3 prompts, patch 0021 on 2 of 3, at close calls between the top two words.
+- Rebuilt engine at the served config through the launcher: text matches the tested arm, the switch gives the old text, 3 of 3
+  tool-call round trips clean.
+
+**Method lessons.** (1) Hash the binaries of an A/B and check each arm contains the code it should; KL at the .kld resolution
+(max 5e-5) with 100% same top means the arms are the same program, because on this model any rounding change shows ~1e-3.
+(2) `make` compares timestamps: three source swaps within a second built one binary three times (first kd-kl2 run, discarded).
+
+**Soak curve** (same run, old kernels, depth 0): 36.2 ms/token (27.6 t/s) for ~150 s of continuous decode, then falling to a plateau of
+~44-45 ms (22.3 t/s) from ~265 s, -19%. Server CPU is bimodal (~4.7 or ~11 ms/token) in both arms, cause unknown, no clear speed link.
+
+## 2026-12-09: ub 2048, concurrency reordering, cold reads (nothing adopted)
+
+- **ub 2048 vs 1024** (`bench/ub2048.sh`, fresh boot, ABBA, 16k prefill): 261.5 / 261.7 -> 265.1 / 264.8 t/s (+1.3%) for ~0.25 GiB more
+  wired; output identical. Stays 1024.
+- **Reordering** (`bench/overlap.diff`, `overlap.sh`, `overlap.py`): a decode token is 2,219 kernels in 1,415 barrier groups; true
+  dependencies need at least 1,291. Lifting ggml's reorder limits gives ~1,340 groups and 36.91 -> 36.79 ms/token (8 runs per arm): nothing.
+  A first 4-run round had suggested 3%; it was noise. Concurrency off: 37.5 ms in both runs, inside that round's spread.
+- **Dependent cold reads** (`bench/coldread`, no arithmetic): 128 KB 40 GB/s, 576 KB 75, 1.1 MB 81, 2.2 MB 87-91, 14 MB 96. Repeating one
+  block reads up to 367 GB/s from cache, so the op table flatters small tensors.
+- **Private async-copy instructions** (`air.simdgroup_async_copy`): the macOS 26 runtime compiler rejects them.
+
+**Open leads, unmeasured** (estimates): the QSA indexer reading pooled keys straight from the q4_0 cache instead of through GET_ROWS
+(~0.3 ms/token at 16k, ~1 ms at 60k, bit-identical expected); CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
+in mtp-profile's log); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
