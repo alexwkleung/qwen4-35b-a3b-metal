@@ -1,0 +1,26 @@
+check stock (gate, up, swiglu) max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr8 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  sep nsg4      max|err| 0.000157 (max|h| 640) ok
+check rp nr4 cst sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  fused         max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  fused         max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  fused nsg4    max|err| 0.000157 (max|h| 640) ok
+check rp nr4 cst fused         max|err| 0.000157 (max|h| 640) ok
+check rp nr4 stock-decode sep  max|err| 0.000157 (max|h| 640) ok
+check rp nr4 stock-decode fused max|err| 0.000157 (max|h| 640) ok
+
+240 layers/cb, 9 reps, gate+up 4.33 MB/layer
+stock (gate, up, swiglu)   median   100.8 us/layer (min  100.5 max  101.3)   42.9 GB/s    +0.0% vs stock
+rp nr4 tg  sep             median   117.8 us/layer (min  117.6 max  118.2)   36.7 GB/s   -14.5% vs stock
+rp nr2 tg  sep             median   125.5 us/layer (min  124.6 max  126.1)   34.5 GB/s   -19.7% vs stock
+rp nr8 tg  sep             median   120.6 us/layer (min  120.2 max  121.3)   35.9 GB/s   -16.4% vs stock
+rp nr4 tg  sep nsg4        median   117.4 us/layer (min  117.1 max  117.7)   36.8 GB/s   -14.2% vs stock
+rp nr4 cst sep             median   128.1 us/layer (min  127.7 max  128.3)   33.8 GB/s   -21.3% vs stock
+rp nr4 tg  fused           median   114.7 us/layer (min  113.4 max  114.8)   37.7 GB/s   -12.1% vs stock
+rp nr2 tg  fused           median   118.8 us/layer (min  117.7 max  119.1)   36.4 GB/s   -15.2% vs stock
+rp nr2 tg  fused nsg4      median   123.8 us/layer (min  123.6 max  124.2)   34.9 GB/s   -18.6% vs stock
+rp nr4 cst fused           median   121.2 us/layer (min  120.6 max  121.5)   35.7 GB/s   -16.8% vs stock
+rp nr4 stock-decode sep    median   109.4 us/layer (min  108.8 max  110.1)   39.5 GB/s    -7.9% vs stock
+rp nr4 stock-decode fused  median   106.5 us/layer (min  105.8 max  106.7)   40.6 GB/s    -5.3% vs stock

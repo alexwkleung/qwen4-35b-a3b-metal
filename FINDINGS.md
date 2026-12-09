@@ -914,3 +914,44 @@ MUL_MAT 64-72%, a per-layer CPY of the DeltaNet state into the cache 7-10%, GATE
 3.3 ms, RMS_NORM ~2%, every other op ~1% or less; ~2,420 kernels/token. **The state CPY is a profiler artifact**: a
 trace in `ggml_metal_fusion_check_gdn_cache` shows GATED_DELTA_NET + CPY fused on all 30 layers in a normal run (the
 kernel writes the state straight into the cache); the profiler's one-op-per-command-buffer mode does not fuse.
+
+## 2026-12-09: small-op fusion ceiling -- nothing to win (bench/fusion-ceiling.sh)
+
+Timing-only probe build (a temporary graph edit, not kept): `QWEN4_PROBE` deleted, from all 30 DeltaNet layers, the
+gate prep (beta sigmoid, alpha + dt, softplus, * A), the q/k L2 norms, and the gated output norm (RMS norm * sigmoid(z)).
+Output is wrong; the time is the most fusing those chains could ever save. Served config, depth 0, 64 greedy tokens,
+arms interleaved (0 7 1 2 4 0 7 4 2 1 0), 60 s cooldown:
+
+| removed | ms/token |
+|---|---|
+| nothing | 39.88, 37.52, 36.23 |
+| all three | 39.34, 38.93 |
+| gate prep | 35.83, 36.05 |
+| q/k norms | 37.64, 35.99 |
+| gated output norm | 38.42, 36.93 |
+
+Every arm sits inside the unmodified build's own 36.2-39.9 spread (the runs drift faster over time); deleting all
+three is no faster. The ceiling is under ~1 ms, consistent with 2026-12-04's ~0.7 us per dependent small kernel.
+**Small-op fusion is closed, and with it the case for a persistent-megakernel rewrite on this machine.**
+
+## 2026-12-09: repacked IQ2_XXS expert layout (Kapitsa-style) -- slower than stock (bench/iqmv/)
+
+Kapitsa (nace-ai/kapitsa) decodes the same Qwen3.6 UD-IQ2_XXS file 1.38x faster than llama.cpp on a 16 GB M1 Pro and
+keeps the IQ experts in its own layout: a uint2 of grid indices + signs/scale per 32-value sub-block, rows contiguous,
+the fp16 block scales in a separate section. 2026-12-04 found stock's access pattern alone capped at ~62 GB/s, so this
+was the untested axis. Standalone Metal harness (`bench/iqmv/run.sh`): Qwen4's IQ2_XXS gate/up shape (2048 -> 512,
+8 of a 64-expert pool, 35 MB so DRAM-resident), 240 layers per command buffer, 9 reps ABBA, two runs; every kernel
+matches a CPU dequant reference.
+
+| kernel (gate + up + SwiGLU per layer) | us/layer | GB/s | vs stock |
+|---|---|---|---|
+| stock llama.cpp (2 mat-vecs + swiglu) | 100.8 | 42.9 | -- |
+| repacked, stock's decode, separate | 109.4 | 39.5 | -7.9% |
+| repacked, stock's decode, gate+up+SwiGLU fused | 106.5 | 40.6 | -5.3% |
+| repacked, 64-bit-shift decode, best of 8 shapes (nr 2/4/8, nsg 2/4, fused) | 114.7 | 37.7 | -12.1% |
+| repacked, tables in constant memory | 121.2-128.1 | 34-36 | -17..-21% |
+
+With the arithmetic identical, the layout alone costs ~8%: keeping the fp16 scale in the same block as its indices (one
+cache line) beats a separate scale section. Fusing gate+up claws back ~3%, not enough. Constant-memory tables are the
+worst variant (divergent indices serialize), matching 2026-12-04's threadgroup-table result. Kapitsa's speed is not its
+layout; it is more likely its requantized always-on path and engine structure. **Expert kernels: closed** (fourth try).

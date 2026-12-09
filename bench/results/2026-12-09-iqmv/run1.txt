@@ -1,0 +1,22 @@
+check stock (gate, up, swiglu) max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr8 tg  sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  sep nsg4      max|err| 0.000157 (max|h| 640) ok
+check rp nr4 cst sep           max|err| 0.000157 (max|h| 640) ok
+check rp nr4 tg  fused         max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  fused         max|err| 0.000157 (max|h| 640) ok
+check rp nr2 tg  fused nsg4    max|err| 0.000157 (max|h| 640) ok
+check rp nr4 cst fused         max|err| 0.000157 (max|h| 640) ok
+
+240 layers/cb, 9 reps, gate+up 4.33 MB/layer
+stock (gate, up, swiglu)   median   100.9 us/layer (min  100.8 max  101.0)   42.8 GB/s    +0.0% vs stock
+rp nr4 tg  sep             median   117.9 us/layer (min  117.6 max  118.3)   36.7 GB/s   -14.4% vs stock
+rp nr2 tg  sep             median   125.6 us/layer (min  125.5 max  125.8)   34.4 GB/s   -19.6% vs stock
+rp nr8 tg  sep             median   121.0 us/layer (min  120.8 max  121.1)   35.7 GB/s   -16.6% vs stock
+rp nr4 tg  sep nsg4        median   117.5 us/layer (min  117.3 max  117.7)   36.8 GB/s   -14.1% vs stock
+rp nr4 cst sep             median   128.2 us/layer (min  128.1 max  128.3)   33.7 GB/s   -21.3% vs stock
+rp nr4 tg  fused           median   115.0 us/layer (min  114.8 max  115.1)   37.6 GB/s   -12.2% vs stock
+rp nr2 tg  fused           median   119.4 us/layer (min  119.2 max  120.0)   36.2 GB/s   -15.4% vs stock
+rp nr2 tg  fused nsg4      median   124.0 us/layer (min  123.8 max  124.1)   34.9 GB/s   -18.6% vs stock
+rp nr4 cst fused           median   121.5 us/layer (min  121.2 max  121.9)   35.6 GB/s   -16.9% vs stock
