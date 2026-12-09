@@ -1,0 +1,182 @@
+0.00.181.015 I srv  llama_server: initializing ...
+0.00.181.022 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.182.269 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.184.169 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf'
+0.00.491.938 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.491.946 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.491.960 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.491.992 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.491.994 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.492.006 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.492.050 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.492.066 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.492.079 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.492.096 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.492.110 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.492.112 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.492.115 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.492.129 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.492.140 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.492.142 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.492.145 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.00.492.155 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.492.176 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.492.190 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.492.205 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.492.217 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.492.228 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.492.241 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.492.255 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.492.269 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.492.273 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.492.276 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.492.279 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.492.294 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.03.948.374 I cmn          init: llama threadpool init, n_threads = 4
+0.04.318.219 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+GAPTRACE n=9 busy=67.709 span=322.642 idle_before=-1.000
+GAPTRACE n=9 busy=69.730 span=69.990 idle_before=9.205
+0.04.398.519 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 8192, kv_unified = 'false'
+0.04.398.563 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.04.408.280 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.04.408.298 I srv  server_run_i: model loaded
+0.04.408.747 I srv  server_on_li: listening on http://127.0.0.1:8080
+0.25.127.218 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.25.127.277 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+GAPTRACE n=7 busy=94.231 span=94.432 idle_before=20802.837
+GAPTRACE n=9 busy=65.281 span=65.531 idle_before=16.677
+GAPTRACE n=9 busy=34.055 span=34.318 idle_before=15.423
+GAPTRACE n=9 busy=33.972 span=34.224 idle_before=2.493
+GAPTRACE n=9 busy=33.868 span=34.116 idle_before=1.991
+GAPTRACE n=9 busy=33.905 span=34.158 idle_before=7.630
+GAPTRACE n=9 busy=34.140 span=34.411 idle_before=4.019
+GAPTRACE n=9 busy=34.137 span=34.402 idle_before=3.154
+GAPTRACE n=9 busy=34.202 span=34.466 idle_before=2.535
+GAPTRACE n=9 busy=34.189 span=34.453 idle_before=3.651
+GAPTRACE n=9 busy=34.047 span=34.306 idle_before=5.836
+GAPTRACE n=9 busy=34.198 span=34.459 idle_before=3.879
+GAPTRACE n=9 busy=34.277 span=34.556 idle_before=4.165
+GAPTRACE n=9 busy=34.203 span=34.460 idle_before=4.006
+GAPTRACE n=9 busy=34.399 span=34.650 idle_before=2.899
+GAPTRACE n=9 busy=33.992 span=34.235 idle_before=3.109
+GAPTRACE n=9 busy=34.286 span=34.549 idle_before=3.494
+GAPTRACE n=9 busy=34.250 span=34.512 idle_before=3.659
+GAPTRACE n=9 busy=34.167 span=34.422 idle_before=3.207
+GAPTRACE n=9 busy=34.831 span=35.069 idle_before=5.520
+GAPTRACE n=9 busy=34.813 span=35.069 idle_before=3.785
+GAPTRACE n=9 busy=34.164 span=34.413 idle_before=3.489
+GAPTRACE n=9 busy=34.143 span=34.405 idle_before=3.033
+GAPTRACE n=9 busy=34.129 span=34.399 idle_before=3.852
+GAPTRACE n=9 busy=33.780 span=34.017 idle_before=3.118
+GAPTRACE n=9 busy=34.247 span=34.520 idle_before=2.926
+GAPTRACE n=9 busy=34.321 span=34.586 idle_before=3.435
+GAPTRACE n=9 busy=34.193 span=34.454 idle_before=3.875
+GAPTRACE n=9 busy=34.077 span=34.348 idle_before=3.467
+GAPTRACE n=9 busy=34.272 span=34.536 idle_before=3.124
+GAPTRACE n=9 busy=33.871 span=34.154 idle_before=3.313
+GAPTRACE n=9 busy=34.873 span=35.114 idle_before=3.365
+GAPTRACE n=9 busy=34.368 span=34.658 idle_before=3.629
+GAPTRACE n=9 busy=34.258 span=34.510 idle_before=2.052
+GAPTRACE n=9 busy=34.254 span=34.518 idle_before=3.341
+GAPTRACE n=9 busy=34.286 span=34.564 idle_before=3.227
+GAPTRACE n=9 busy=34.310 span=34.575 idle_before=2.851
+GAPTRACE n=9 busy=34.120 span=34.396 idle_before=3.560
+GAPTRACE n=9 busy=34.170 span=34.447 idle_before=3.220
+GAPTRACE n=9 busy=33.636 span=33.909 idle_before=3.726
+GAPTRACE n=9 busy=33.261 span=33.517 idle_before=3.695
+GAPTRACE n=9 busy=33.371 span=33.611 idle_before=4.193
+GAPTRACE n=9 busy=33.282 span=33.523 idle_before=3.347
+GAPTRACE n=9 busy=33.569 span=33.823 idle_before=3.051
+GAPTRACE n=9 busy=34.583 span=34.835 idle_before=8.857
+GAPTRACE n=9 busy=34.426 span=34.694 idle_before=3.623
+GAPTRACE n=9 busy=34.306 span=34.553 idle_before=2.487
+GAPTRACE n=9 busy=34.250 span=34.510 idle_before=4.560
+GAPTRACE n=9 busy=34.248 span=34.499 idle_before=2.163
+GAPTRACE n=9 busy=34.135 span=34.409 idle_before=3.025
+GAPTRACE n=9 busy=34.134 span=34.396 idle_before=3.693
+GAPTRACE n=9 busy=34.318 span=34.588 idle_before=3.326
+GAPTRACE n=9 busy=34.057 span=34.313 idle_before=3.341
+GAPTRACE n=9 busy=33.995 span=34.260 idle_before=2.211
+GAPTRACE n=9 busy=34.193 span=34.477 idle_before=3.014
+GAPTRACE n=9 busy=34.049 span=34.310 idle_before=1.954
+GAPTRACE n=9 busy=34.717 span=34.994 idle_before=4.789
+GAPTRACE n=9 busy=34.279 span=34.536 idle_before=2.141
+GAPTRACE n=9 busy=34.227 span=34.501 idle_before=2.809
+GAPTRACE n=9 busy=34.054 span=34.307 idle_before=2.851
+GAPTRACE n=9 busy=34.200 span=34.462 idle_before=2.627
+GAPTRACE n=9 busy=34.109 span=34.384 idle_before=3.633
+GAPTRACE n=9 busy=33.856 span=34.130 idle_before=3.265
+GAPTRACE n=9 busy=33.941 span=34.226 idle_before=2.726
+GAPTRACE n=9 busy=33.797 span=34.049 idle_before=3.657
+GAPTRACE n=9 busy=33.186 span=33.428 idle_before=2.945
+GAPTRACE n=9 busy=33.788 span=34.040 idle_before=3.574
+GAPTRACE n=9 busy=33.771 span=34.043 idle_before=3.445
+GAPTRACE n=9 busy=33.764 span=34.002 idle_before=3.247
+GAPTRACE n=9 busy=34.170 span=34.443 idle_before=2.865
+GAPTRACE n=9 busy=34.203 span=34.440 idle_before=3.144
+GAPTRACE n=9 busy=34.253 span=34.521 idle_before=2.794
+GAPTRACE n=9 busy=34.306 span=34.576 idle_before=2.436
+GAPTRACE n=9 busy=34.255 span=34.511 idle_before=1.898
+GAPTRACE n=9 busy=34.233 span=34.506 idle_before=3.157
+GAPTRACE n=9 busy=33.881 span=34.140 idle_before=2.879
+GAPTRACE n=9 busy=33.586 span=33.849 idle_before=2.755
+GAPTRACE n=9 busy=33.538 span=33.801 idle_before=3.009
+GAPTRACE n=9 busy=34.120 span=34.387 idle_before=2.170
+GAPTRACE n=9 busy=34.159 span=34.428 idle_before=2.467
+GAPTRACE n=9 busy=34.392 span=34.674 idle_before=2.632
+GAPTRACE n=9 busy=34.278 span=34.549 idle_before=3.062
+GAPTRACE n=9 busy=33.891 span=34.147 idle_before=3.256
+GAPTRACE n=9 busy=34.259 span=34.526 idle_before=1.793
+GAPTRACE n=9 busy=34.377 span=34.624 idle_before=1.726
+GAPTRACE n=9 busy=34.195 span=34.452 idle_before=2.971
+GAPTRACE n=9 busy=34.354 span=34.627 idle_before=3.929
+GAPTRACE n=9 busy=34.313 span=34.587 idle_before=3.897
+GAPTRACE n=9 busy=34.043 span=34.306 idle_before=2.019
+GAPTRACE n=9 busy=34.464 span=34.737 idle_before=2.618
+GAPTRACE n=9 busy=34.326 span=34.616 idle_before=2.642
+GAPTRACE n=9 busy=34.500 span=34.776 idle_before=3.084
+GAPTRACE n=9 busy=34.305 span=34.579 idle_before=2.860
+GAPTRACE n=9 busy=34.412 span=34.690 idle_before=3.381
+GAPTRACE n=9 busy=34.338 span=34.609 idle_before=3.369
+GAPTRACE n=9 busy=34.225 span=34.505 idle_before=3.390
+GAPTRACE n=9 busy=34.209 span=34.488 idle_before=3.153
+GAPTRACE n=9 busy=34.147 span=34.415 idle_before=3.380
+GAPTRACE n=9 busy=34.242 span=34.522 idle_before=2.684
+GAPTRACE n=9 busy=34.477 span=34.747 idle_before=2.594
+GAPTRACE n=9 busy=34.324 span=34.607 idle_before=3.326
+0.29.121.739 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  26.51 t/s, tg_3s =  26.77 t/s
+GAPTRACE n=9 busy=34.405 span=34.647 idle_before=3.505
+GAPTRACE n=9 busy=34.235 span=34.503 idle_before=3.257
+GAPTRACE n=9 busy=34.460 span=34.734 idle_before=3.131
+GAPTRACE n=9 busy=33.385 span=33.633 idle_before=4.101
+GAPTRACE n=9 busy=34.100 span=34.379 idle_before=2.165
+GAPTRACE n=9 busy=34.194 span=34.483 idle_before=1.625
+GAPTRACE n=9 busy=34.471 span=34.773 idle_before=2.619
+GAPTRACE n=9 busy=34.159 span=34.415 idle_before=2.085
+GAPTRACE n=9 busy=34.191 span=34.463 idle_before=3.158
+GAPTRACE n=9 busy=33.970 span=34.232 idle_before=3.427
+GAPTRACE n=9 busy=34.100 span=34.357 idle_before=2.220
+GAPTRACE n=9 busy=34.322 span=34.588 idle_before=3.292
+GAPTRACE n=9 busy=34.525 span=34.788 idle_before=2.903
+GAPTRACE n=9 busy=34.426 span=34.706 idle_before=4.815
+GAPTRACE n=9 busy=34.229 span=34.514 idle_before=2.810
+GAPTRACE n=9 busy=34.031 span=34.312 idle_before=3.582
+GAPTRACE n=9 busy=34.271 span=34.543 idle_before=3.115
+GAPTRACE n=9 busy=34.074 span=34.354 idle_before=5.042
+GAPTRACE n=9 busy=33.936 span=34.210 idle_before=3.214
+GAPTRACE n=9 busy=33.391 span=33.653 idle_before=3.307
+GAPTRACE n=9 busy=34.124 span=34.373 idle_before=3.867
+GAPTRACE n=9 busy=33.862 span=34.136 idle_before=2.904
+GAPTRACE n=9 busy=33.379 span=33.653 idle_before=3.319
+GAPTRACE n=9 busy=33.733 span=33.991 idle_before=3.421
+GAPTRACE n=9 busy=33.927 span=34.194 idle_before=3.395
+GAPTRACE n=9 busy=34.204 span=34.486 idle_before=2.829
+GAPTRACE n=9 busy=34.597 span=34.842 idle_before=2.481
+GAPTRACE n=9 busy=34.238 span=34.513 idle_before=3.401
+0.30.172.614 I slot print_timing: id  0 | task 0 | prompt eval time =     259.39 ms /    10 tokens (   25.94 ms per token,    38.55 tokens per second)
+0.30.172.619 I slot print_timing: id  0 | task 0 |        eval time =    4785.93 ms /   128 tokens (   37.68 ms per token,    26.54 tokens per second)
+0.30.172.620 I slot print_timing: id  0 | task 0 |       total time =    5045.32 ms /   138 tokens
+0.30.172.621 I slot print_timing: id  0 | task 0 |    graphs reused =        127
+0.30.172.622 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.30.172.638 I slot      release: id  0 | task 0 | stop processing: n_tokens = 137, truncated = 0
+0.30.189.903 I srv    operator(): operator(): cleaning up before exit...

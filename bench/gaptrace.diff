@@ -1,0 +1,133 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-context.m b/ggml/src/ggml-metal/ggml-metal-context.m
+index 2e83fe7..192148e 100644
+--- a/ggml/src/ggml-metal/ggml-metal-context.m
++++ b/ggml/src/ggml-metal/ggml-metal-context.m
+@@ -280,6 +280,24 @@ void ggml_metal_synchronize(ggml_metal_t ctx) {
+         }
+     }
+ 
++    // GAPTRACE (temporary measurement): GPU busy vs span vs idle since the previous sync's last GPU end
++    {
++        static int gt = -1; static double prev_end = 0;
++        if (gt < 0) { gt = getenv("GGML_METAL_GAPTRACE") != NULL; }
++        if (gt && ctx->cmd_bufs_ext.count > 0) {
++            double t0 = 1e300, t1 = 0, busy = 0;
++            for (size_t i = 0; i < ctx->cmd_bufs_ext.count; ++i) {
++                id<MTLCommandBuffer> cb = ctx->cmd_bufs_ext[i];
++                const double a = [cb GPUStartTime], b = [cb GPUEndTime];
++                if (b <= 0) { continue; }
++                t0 = MIN(t0, a); t1 = MAX(t1, b); busy += b - a;
++            }
++            fprintf(stderr, "GAPTRACE n=%d busy=%.3f span=%.3f idle_before=%.3f\n", (int) ctx->cmd_bufs_ext.count,
++                    busy*1e3, (t1 - t0)*1e3, prev_end > 0 ? (t0 - prev_end)*1e3 : -1.0);
++            prev_end = t1;
++        }
++    }
++
+     // release any completed extra command buffers
+     if (ctx->cmd_bufs_ext.count > 0) {
+         for (size_t i = 0; i < ctx->cmd_bufs_ext.count; ++i) {
+@@ -617,9 +635,13 @@ enum ggml_status ggml_metal_graph_compute(ggml_metal_t ctx, struct ggml_cgraph *
+         // is encoded, so the GPU runs a chunk while the next one is encoded. the path below lets the GPU wait while the
+         // last 90% of the nodes are encoded. the abort callback and the capture keep the path below
+         if (n_cb == 1 && ctx->abort_callback == NULL && !use_capture) {
+-            const int n_nodes_chunk = 256;
++            // CHUNK0 (experiment): first chunk size, doubling up to CHUNKMAX
++            static int c0 = -1, cmax = 256;
++            if (c0 < 0) { c0 = getenv("GGML_METAL_CHUNK0") ? atoi(getenv("GGML_METAL_CHUNK0")) : 256;
++                          cmax = getenv("GGML_METAL_CHUNKMAX") ? atoi(getenv("GGML_METAL_CHUNKMAX")) : 256; }
++            int n_nodes_chunk = c0;
+ 
+-            for (int i0 = 0; i0 < gf->n_nodes; ) {
++            for (int i0 = 0; i0 < gf->n_nodes; n_nodes_chunk = MIN(2*n_nodes_chunk, cmax)) {
+                 // a fusion cannot span two command buffers, so a chunk ends at the end of a fusable group
+                 int i1 = i0;
+                 while (i1 < MIN(i0 + n_nodes_chunk, gf->n_nodes)) {
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index e173cb9..1009bda 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -1177,12 +1177,18 @@ static void head_rescore_row(float * L, const float * h, int64_t n_vocab, int64_
+ }
+ // -----------------------------------------------------------------------------------------------------------------
+ 
++// TTRACE (temporary measurement): CPU timeline of one decode step
++static struct { int on = -1; int64_t dec = 0, pu0 = 0, pu1 = 0, g = 0, si = 0, gc = 0, s1 = 0, s2 = 0; int reused = 0; } g_tt;
++static inline bool tt_on() { if (g_tt.on < 0) { g_tt.on = getenv("LLAMA_TTRACE") != nullptr; } return g_tt.on; }
++
+ void llama_context::synchronize() {
+     if (!sched) {
+         return;
+     }
+ 
+     ggml_backend_sched_synchronize(sched.get());
++    const bool tt_head = tt_on() && !head_pend.empty();
++    if (tt_head) { g_tt.s1 = ggml_time_us(); }
+ 
+     if (!head_pend.empty()) {
+         head_exact_t & he = head_exact();
+@@ -1211,6 +1217,13 @@ void llama_context::synchronize() {
+         }
+     }
+ 
++    if (tt_head) {
++        const int64_t prev_s2 = g_tt.s2; g_tt.s2 = ggml_time_us();
++        fprintf(stderr, "TTRACE outside=%.3f pre=%.3f apply=%.3f build=%.3f(reused=%d) inputs=%.3f submit=%.3f wait=%.3f rescore=%.3f\n",
++            prev_s2 ? (g_tt.dec - prev_s2)/1e3 : -1.0, (g_tt.pu0 - g_tt.dec)/1e3, (g_tt.pu1 - g_tt.pu0)/1e3, (g_tt.g - g_tt.pu1)/1e3, g_tt.reused,
++            (g_tt.si - g_tt.g)/1e3, (g_tt.gc - g_tt.si)/1e3, (g_tt.s1 - g_tt.gc)/1e3, (g_tt.s2 - g_tt.s1)/1e3);
++    }
++
+     // FIXME: if multiple single tokens are evaluated without a synchronization,
+     // the stats will be added to the prompt evaluation stats
+     // this should only happen when using batch size 1 to evaluate a batch
+@@ -2091,12 +2104,14 @@ bool llama_context::set_adapter_cvec(
+ }
+ 
+ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, llm_graph_type gtype, llama_memory_context_i * mctx, ggml_status & ret) {
++    if (tt_on()) { g_tt.pu0 = ggml_time_us(); }
+     if (mctx && !mctx->apply()) {
+         LLAMA_LOG_ERROR("%s: failed to apply memory context\n", __func__);
+         ret = GGML_STATUS_FAILED;
+         return nullptr;
+     }
+ 
++    if (tt_on()) { g_tt.pu1 = ggml_time_us(); }
+     auto * res = get_gf_res_prev();
+     auto * gf  = res->get_gf();
+ 
+@@ -2108,7 +2123,9 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         //LLAMA_LOG_DEBUG("%s: reusing previous graph\n", __func__);
+ 
+         n_reused++;
++        g_tt.reused = 1;
+     } else {
++        g_tt.reused = 0;
+         gf_res_prev_active = nullptr;
+         res->reset();
+ 
+@@ -2136,6 +2153,7 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         gf_res_prev_active = res;
+     }
+ 
++    if (tt_on()) { g_tt.g = ggml_time_us(); }
+     // set the input data for the input tensors
+     {
+         //const auto t_start_us = ggml_time_us();
+@@ -2146,7 +2164,9 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         //LLAMA_LOG_INFO("graph set inputs time: %.3f ms\n", (ggml_time_us() - t_start_us)/1000.0);
+     }
+ 
++    if (tt_on()) { g_tt.si = ggml_time_us(); }
+     const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1);
++    if (tt_on()) { g_tt.gc = ggml_time_us(); }
+     if (status != GGML_STATUS_SUCCESS) {
+         LLAMA_LOG_ERROR("%s: failed to compute graph, compute status: %d\n", __func__, status);
+         ret = status;
+@@ -2421,6 +2441,7 @@ static bool needs_raw_logits(const llama_ubatch & ubatch, const std::map<llama_s
+ }
+ 
+ int llama_context::decode(const llama_batch_ext & batch_inp) {
++    if (tt_on()) { g_tt.dec = ggml_time_us(); }
+     if (!memory) {
+         LLAMA_LOG_DEBUG("%s: cannot decode batches with this context (calling encode() instead)\n", __func__);
+         return encode(batch_inp);

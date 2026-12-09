@@ -977,3 +977,27 @@ The op-level saving (~0.8 ms/token predicted for 48 calls) does not reach the to
 mat-vecs run concurrently with the shared expert's and the group is bandwidth-bound, so cheaper decode arithmetic does
 not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** Lesson
 for this stack: an isolated-kernel win has to be confirmed in the graph before porting it to more types.
+
+## 2026-12-09: CPU-side gaps per decode token -- ~3 ms exists, made of sub-ms pieces (closed)
+
+Temporary traces (`bench/gaptrace.diff`: `GGML_METAL_GAPTRACE` = Metal command-buffer GPU times per sync, `LLAMA_TTRACE`
+= CPU timeline of one decode step, `GGML_METAL_CHUNK0`/`CHUNKMAX` = submit-chunk schedule; reverted after). Depth 0,
+served config, last ~100 tokens of 128:
+
+| per token (ms) | greedy | served sampler |
+|---|---|---|
+| GPU busy | 34.3 | 34.3 |
+| GPU gaps inside the token (24 command buffers) | 0.83 | 0.83 |
+| GPU idle between tokens (median) | 3.2 | 2.4 |
+| -- head re-score (mean / median) | 2.06 / 1.37 | 0.89 / 0.71 |
+| -- server + sampling outside llama_decode | 0.30 | 0.30 |
+| -- set_inputs | 0.19 | 0.18 |
+| -- rest (wake-up after waitUntilCompleted, encode before the first commit) | ~0.8 | ~0.8 |
+
+Graph reuse works (build 0.002 ms). Encoding the whole graph takes ~4.7 ms of CPU but overlaps the GPU. Chunk sweep
+(`bench/chunk-sweep.sh`): a smaller first chunk (16/32/64 nodes) did NOT cut the idle before the GPU starts; larger
+later chunks cut the in-token gaps 0.83 -> 0.26-0.34 ms. ABBA x3 of 256:256 vs 256:1024 (`bench/chunk-ab.sh`): GPU
+trace net -0.3 ms/token (in-token gaps -0.57, idle before +0.32); wall medians 38.2 vs 37.9 ms/token inside a
++-1 ms spread; greedy text identical. **Not adopted**: ~1% and below the end-to-end floor. Every remaining piece is
+under 1 ms (re-score 0.7-0.9, `HEAD_RESIDENT=1` already cuts its disk-fault part), so further work buys <= 2-3%
+that cannot be verified end to end here.

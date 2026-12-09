@@ -1,0 +1,578 @@
+0.00.173.751 I srv  llama_server: initializing ...
+0.00.173.761 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.174.414 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.175.953 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf'
+0.00.495.654 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.495.661 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.495.676 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.495.710 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.495.712 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.495.724 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.495.771 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.495.791 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.495.804 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.495.820 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.495.835 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.495.838 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.495.841 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.495.856 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.495.867 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.495.870 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.495.872 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.00.495.883 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.495.905 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.495.920 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.495.935 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.495.948 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.495.958 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.495.973 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.495.988 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.496.002 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.496.004 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.496.007 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.496.010 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.496.021 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.11.700.568 I cmn          init: llama threadpool init, n_threads = 4
+0.12.140.314 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+GAPTRACE n=24 busy=78.062 span=375.339 idle_before=-1.000
+TTRACE outside=-1.000 pre=0.072 apply=0.009 build=3.251(reused=0) inputs=0.228 submit=74.359 wait=363.246 rescore=2.497
+GAPTRACE n=24 busy=68.314 span=69.092 idle_before=7.993
+TTRACE outside=1.564 pre=0.100 apply=0.005 build=0.095(reused=1) inputs=0.265 submit=5.441 wait=66.108 rescore=0.507
+0.12.218.455 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 8192, kv_unified = 'false'
+0.12.218.549 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.12.226.135 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.12.226.153 I srv  server_run_i: model loaded
+0.12.226.232 I srv  server_on_li: listening on http://127.0.0.1:8080
+0.32.742.254 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.32.742.455 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+GAPTRACE n=22 busy=105.157 span=105.912 idle_before=20601.736
+GAPTRACE n=24 busy=65.060 span=65.877 idle_before=18.616
+TTRACE outside=20716.318 pre=0.034 apply=0.008 build=4.845(reused=0) inputs=1.039 submit=6.845 wait=62.721 rescore=6.418
+GAPTRACE n=24 busy=34.053 span=34.880 idle_before=14.175
+TTRACE outside=0.953 pre=0.026 apply=0.006 build=3.880(reused=0) inputs=0.136 submit=5.304 wait=32.320 rescore=3.078
+GAPTRACE n=24 busy=34.139 span=34.983 idle_before=5.036
+TTRACE outside=0.284 pre=0.026 apply=0.006 build=0.003(reused=1) inputs=0.132 submit=4.210 wait=32.299 rescore=4.489
+GAPTRACE n=24 busy=34.029 span=34.857 idle_before=5.933
+TTRACE outside=0.228 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.140 submit=3.676 wait=32.177 rescore=15.051
+GAPTRACE n=24 busy=34.116 span=35.014 idle_before=16.257
+TTRACE outside=0.222 pre=0.018 apply=0.004 build=0.001(reused=1) inputs=0.071 submit=3.238 wait=32.721 rescore=2.119
+GAPTRACE n=24 busy=34.158 span=35.010 idle_before=3.731
+TTRACE outside=0.282 pre=0.016 apply=0.004 build=0.001(reused=1) inputs=0.133 submit=3.822 wait=32.305 rescore=1.920
+GAPTRACE n=24 busy=34.329 span=35.138 idle_before=3.436
+TTRACE outside=0.255 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.159 submit=4.159 wait=32.104 rescore=8.529
+GAPTRACE n=24 busy=34.126 span=34.930 idle_before=10.162
+TTRACE outside=0.244 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.144 submit=3.948 wait=32.195 rescore=1.834
+GAPTRACE n=24 busy=34.238 span=35.079 idle_before=3.264
+TTRACE outside=0.253 pre=0.019 apply=0.005 build=0.002(reused=1) inputs=0.150 submit=4.203 wait=31.833 rescore=3.587
+GAPTRACE n=24 busy=33.965 span=34.812 idle_before=5.197
+TTRACE outside=0.283 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.146 submit=4.148 wait=31.862 rescore=1.607
+GAPTRACE n=24 busy=34.298 span=35.094 idle_before=3.539
+TTRACE outside=0.285 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.570 submit=4.287 wait=31.818 rescore=2.349
+GAPTRACE n=24 busy=34.275 span=35.116 idle_before=4.059
+TTRACE outside=0.282 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.159 submit=4.508 wait=31.905 rescore=1.664
+GAPTRACE n=24 busy=33.824 span=34.592 idle_before=3.571
+TTRACE outside=0.282 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.159 submit=4.490 wait=31.530 rescore=1.932
+GAPTRACE n=24 busy=34.044 span=34.870 idle_before=3.391
+TTRACE outside=0.259 pre=0.025 apply=0.006 build=0.002(reused=1) inputs=0.176 submit=3.969 wait=31.858 rescore=1.655
+GAPTRACE n=24 busy=34.479 span=35.330 idle_before=3.070
+TTRACE outside=0.250 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.136 submit=4.030 wait=32.263 rescore=2.094
+GAPTRACE n=24 busy=34.230 span=35.114 idle_before=3.717
+TTRACE outside=0.259 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.159 submit=4.260 wait=32.078 rescore=1.695
+GAPTRACE n=24 busy=34.014 span=34.836 idle_before=3.453
+TTRACE outside=0.290 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.157 submit=4.524 wait=31.624 rescore=1.710
+GAPTRACE n=24 busy=34.233 span=35.077 idle_before=3.461
+TTRACE outside=0.283 pre=0.021 apply=0.006 build=0.002(reused=1) inputs=0.174 submit=4.229 wait=32.094 rescore=4.469
+GAPTRACE n=24 busy=34.091 span=34.947 idle_before=6.072
+TTRACE outside=0.288 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.155 submit=4.534 wait=31.579 rescore=1.746
+GAPTRACE n=24 busy=34.136 span=35.003 idle_before=3.830
+TTRACE outside=0.318 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.197 submit=5.034 wait=31.491 rescore=1.282
+GAPTRACE n=24 busy=34.246 span=35.076 idle_before=2.998
+TTRACE outside=0.339 pre=0.024 apply=0.007 build=0.001(reused=1) inputs=0.189 submit=4.856 wait=31.379 rescore=1.277
+GAPTRACE n=24 busy=34.214 span=35.003 idle_before=3.287
+TTRACE outside=0.330 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.178 submit=5.309 wait=31.153 rescore=1.439
+GAPTRACE n=24 busy=34.150 span=34.988 idle_before=3.539
+TTRACE outside=0.344 pre=0.026 apply=0.008 build=0.001(reused=1) inputs=0.181 submit=5.033 wait=31.485 rescore=1.176
+GAPTRACE n=24 busy=34.666 span=35.441 idle_before=3.303
+TTRACE outside=0.322 pre=0.024 apply=0.006 build=0.002(reused=1) inputs=0.168 submit=5.105 wait=31.916 rescore=1.164
+GAPTRACE n=24 busy=34.323 span=35.117 idle_before=2.937
+TTRACE outside=0.309 pre=0.021 apply=0.007 build=0.001(reused=1) inputs=0.185 submit=4.752 wait=31.635 rescore=3.051
+GAPTRACE n=24 busy=34.703 span=35.506 idle_before=5.214
+TTRACE outside=0.346 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.222 submit=5.490 wait=31.600 rescore=1.515
+GAPTRACE n=24 busy=34.299 span=35.094 idle_before=3.520
+TTRACE outside=0.336 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.176 submit=5.490 wait=31.017 rescore=2.131
+GAPTRACE n=24 busy=34.131 span=34.938 idle_before=3.979
+TTRACE outside=0.322 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.208 submit=5.379 wait=30.862 rescore=1.676
+GAPTRACE n=24 busy=34.250 span=35.039 idle_before=3.362
+TTRACE outside=0.326 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.192 submit=5.086 wait=31.074 rescore=1.248
+GAPTRACE n=24 busy=34.210 span=35.019 idle_before=3.109
+TTRACE outside=0.288 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.170 submit=4.986 wait=31.417 rescore=11.889
+GAPTRACE n=24 busy=34.312 span=35.080 idle_before=13.503
+TTRACE outside=0.244 pre=0.018 apply=0.006 build=0.001(reused=1) inputs=0.150 submit=4.204 wait=32.073 rescore=3.164
+GAPTRACE n=24 busy=35.071 span=35.822 idle_before=5.128
+TTRACE outside=0.328 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.217 submit=4.573 wait=32.614 rescore=7.565
+GAPTRACE n=24 busy=34.255 span=34.983 idle_before=8.940
+TTRACE outside=0.174 pre=0.019 apply=0.005 build=0.001(reused=1) inputs=0.119 submit=3.103 wait=32.971 rescore=1.861
+GAPTRACE n=24 busy=34.244 span=35.049 idle_before=3.662
+TTRACE outside=0.324 pre=0.029 apply=0.007 build=0.003(reused=1) inputs=0.481 submit=4.425 wait=31.580 rescore=0.874
+GAPTRACE n=24 busy=34.274 span=35.112 idle_before=2.488
+TTRACE outside=0.283 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.192 submit=4.212 wait=32.013 rescore=2.117
+GAPTRACE n=24 busy=34.236 span=35.063 idle_before=3.765
+TTRACE outside=0.292 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.155 submit=4.687 wait=31.529 rescore=2.404
+GAPTRACE n=24 busy=33.888 span=34.667 idle_before=4.157
+TTRACE outside=0.324 pre=0.025 apply=0.007 build=0.001(reused=1) inputs=0.160 submit=4.895 wait=31.075 rescore=2.006
+GAPTRACE n=24 busy=34.014 span=34.816 idle_before=3.694
+TTRACE outside=0.290 pre=0.028 apply=0.007 build=0.003(reused=1) inputs=0.170 submit=4.337 wait=31.643 rescore=2.073
+GAPTRACE n=24 busy=34.335 span=35.162 idle_before=3.750
+TTRACE outside=0.257 pre=0.024 apply=0.005 build=0.003(reused=1) inputs=0.151 submit=4.289 wait=32.060 rescore=15.869
+GAPTRACE n=24 busy=34.662 span=35.471 idle_before=18.281
+TTRACE outside=0.241 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.150 submit=4.817 wait=32.682 rescore=3.407
+GAPTRACE n=24 busy=34.170 span=35.031 idle_before=5.167
+TTRACE outside=0.243 pre=0.024 apply=0.006 build=0.003(reused=1) inputs=0.477 submit=3.671 wait=32.380 rescore=1.722
+GAPTRACE n=24 busy=34.126 span=34.965 idle_before=3.509
+TTRACE outside=0.231 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.145 submit=4.415 wait=31.957 rescore=1.618
+GAPTRACE n=24 busy=34.072 span=34.881 idle_before=2.958
+TTRACE outside=0.243 pre=0.021 apply=0.005 build=0.002(reused=1) inputs=0.160 submit=4.114 wait=31.642 rescore=1.493
+GAPTRACE n=24 busy=34.154 span=35.002 idle_before=3.291
+TTRACE outside=0.292 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.158 submit=4.731 wait=31.575 rescore=6.182
+GAPTRACE n=24 busy=34.264 span=35.084 idle_before=8.013
+TTRACE outside=0.301 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.167 submit=4.585 wait=31.830 rescore=2.010
+GAPTRACE n=24 busy=34.170 span=35.028 idle_before=3.704
+TTRACE outside=0.301 pre=0.022 apply=0.007 build=0.002(reused=1) inputs=0.171 submit=4.390 wait=31.877 rescore=2.441
+GAPTRACE n=24 busy=34.219 span=35.057 idle_before=4.081
+TTRACE outside=0.271 pre=0.020 apply=0.005 build=0.002(reused=1) inputs=0.178 submit=4.583 wait=31.631 rescore=1.021
+GAPTRACE n=24 busy=34.189 span=34.990 idle_before=2.809
+TTRACE outside=0.321 pre=0.019 apply=0.007 build=0.001(reused=1) inputs=0.181 submit=4.795 wait=31.415 rescore=1.783
+GAPTRACE n=24 busy=34.398 span=35.182 idle_before=3.389
+TTRACE outside=0.316 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.199 submit=4.403 wait=31.837 rescore=1.132
+GAPTRACE n=24 busy=34.060 span=34.910 idle_before=2.997
+TTRACE outside=0.270 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.157 submit=4.963 wait=31.363 rescore=0.990
+GAPTRACE n=24 busy=34.552 span=35.408 idle_before=2.787
+TTRACE outside=0.320 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.176 submit=4.873 wait=31.832 rescore=1.718
+GAPTRACE n=24 busy=34.352 span=35.199 idle_before=3.173
+TTRACE outside=0.317 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.109 submit=5.336 wait=30.849 rescore=2.121
+GAPTRACE n=24 busy=34.713 span=35.534 idle_before=4.245
+TTRACE outside=0.333 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.191 submit=5.937 wait=31.143 rescore=5.831
+GAPTRACE n=24 busy=34.257 span=35.040 idle_before=7.052
+TTRACE outside=0.283 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.169 submit=4.101 wait=31.710 rescore=1.041
+GAPTRACE n=24 busy=34.347 span=35.245 idle_before=2.861
+TTRACE outside=0.518 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.100 submit=4.405 wait=31.983 rescore=1.350
+GAPTRACE n=24 busy=34.026 span=34.897 idle_before=3.080
+TTRACE outside=0.292 pre=0.021 apply=0.006 build=0.002(reused=1) inputs=0.159 submit=4.730 wait=31.434 rescore=1.323
+GAPTRACE n=24 busy=34.788 span=35.581 idle_before=3.058
+TTRACE outside=0.322 pre=0.021 apply=0.007 build=0.001(reused=1) inputs=0.189 submit=5.347 wait=31.415 rescore=3.301
+GAPTRACE n=24 busy=34.413 span=35.198 idle_before=6.178
+TTRACE outside=0.342 pre=0.028 apply=0.007 build=0.001(reused=1) inputs=0.201 submit=5.886 wait=31.615 rescore=1.096
+GAPTRACE n=24 busy=33.970 span=34.806 idle_before=2.881
+TTRACE outside=0.339 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.193 submit=5.230 wait=30.808 rescore=6.472
+GAPTRACE n=24 busy=34.496 span=35.293 idle_before=8.112
+TTRACE outside=0.288 pre=0.026 apply=0.006 build=0.002(reused=1) inputs=0.192 submit=4.619 wait=31.808 rescore=1.588
+GAPTRACE n=24 busy=33.792 span=34.586 idle_before=3.478
+TTRACE outside=0.299 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.159 submit=4.841 wait=31.164 rescore=0.801
+GAPTRACE n=24 busy=34.312 span=35.119 idle_before=2.481
+TTRACE outside=0.255 pre=0.024 apply=0.005 build=0.002(reused=1) inputs=0.161 submit=4.285 wait=32.015 rescore=1.312
+GAPTRACE n=24 busy=34.327 span=35.159 idle_before=2.914
+TTRACE outside=0.250 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.178 submit=4.257 wait=32.076 rescore=0.946
+GAPTRACE n=24 busy=34.250 span=35.063 idle_before=2.988
+TTRACE outside=0.289 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.165 submit=4.738 wait=31.848 rescore=1.148
+GAPTRACE n=24 busy=34.376 span=35.205 idle_before=2.708
+TTRACE outside=0.278 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.166 submit=4.150 wait=32.194 rescore=1.577
+GAPTRACE n=24 busy=34.280 span=35.128 idle_before=3.174
+TTRACE outside=0.259 pre=0.020 apply=0.005 build=0.001(reused=1) inputs=0.157 submit=4.171 wait=32.055 rescore=0.519
+GAPTRACE n=24 busy=34.091 span=34.951 idle_before=2.241
+TTRACE outside=0.286 pre=0.029 apply=0.006 build=0.000(reused=1) inputs=0.427 submit=4.573 wait=31.405 rescore=1.601
+GAPTRACE n=24 busy=33.911 span=34.709 idle_before=3.515
+TTRACE outside=0.342 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.194 submit=4.806 wait=31.245 rescore=0.790
+GAPTRACE n=24 busy=34.522 span=35.359 idle_before=2.507
+TTRACE outside=0.273 pre=0.025 apply=0.006 build=0.002(reused=1) inputs=0.174 submit=4.698 wait=31.894 rescore=1.423
+GAPTRACE n=24 busy=34.235 span=35.080 idle_before=3.175
+TTRACE outside=0.317 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.185 submit=4.745 wait=31.564 rescore=1.860
+GAPTRACE n=24 busy=34.026 span=34.837 idle_before=3.665
+TTRACE outside=0.316 pre=0.029 apply=0.006 build=0.001(reused=1) inputs=0.195 submit=4.978 wait=31.128 rescore=1.272
+GAPTRACE n=24 busy=34.325 span=35.201 idle_before=3.011
+TTRACE outside=0.279 pre=0.025 apply=0.006 build=0.001(reused=1) inputs=0.174 submit=4.767 wait=31.689 rescore=0.840
+GAPTRACE n=24 busy=34.289 span=35.138 idle_before=2.174
+TTRACE outside=0.316 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.101 submit=4.526 wait=31.494 rescore=0.637
+GAPTRACE n=24 busy=34.063 span=34.841 idle_before=2.425
+TTRACE outside=0.328 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.168 submit=5.440 wait=30.646 rescore=1.418
+GAPTRACE n=24 busy=34.453 span=35.284 idle_before=3.372
+TTRACE outside=0.280 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.190 submit=4.884 wait=31.841 rescore=0.446
+GAPTRACE n=24 busy=34.168 span=35.036 idle_before=1.686
+TTRACE outside=0.281 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.096 submit=4.566 wait=31.349 rescore=0.273
+GAPTRACE n=24 busy=34.224 span=35.032 idle_before=1.898
+TTRACE outside=0.330 pre=0.020 apply=0.007 build=0.001(reused=1) inputs=0.216 submit=5.253 wait=30.827 rescore=0.969
+GAPTRACE n=24 busy=34.535 span=35.417 idle_before=2.952
+TTRACE outside=0.333 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.179 submit=5.204 wait=31.612 rescore=1.151
+GAPTRACE n=24 busy=34.226 span=35.114 idle_before=2.935
+TTRACE outside=0.319 pre=0.021 apply=0.007 build=0.001(reused=1) inputs=0.185 submit=5.301 wait=31.051 rescore=1.357
+GAPTRACE n=24 busy=34.139 span=34.997 idle_before=3.164
+TTRACE outside=0.393 pre=0.031 apply=0.008 build=0.002(reused=1) inputs=0.120 submit=5.438 wait=30.831 rescore=0.894
+GAPTRACE n=24 busy=34.618 span=35.465 idle_before=2.835
+TTRACE outside=0.284 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.196 submit=4.960 wait=31.941 rescore=1.367
+GAPTRACE n=24 busy=34.445 span=35.261 idle_before=3.580
+TTRACE outside=0.335 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.190 submit=5.445 wait=31.481 rescore=1.060
+GAPTRACE n=24 busy=34.477 span=35.264 idle_before=3.021
+TTRACE outside=0.393 pre=0.029 apply=0.008 build=0.002(reused=1) inputs=0.226 submit=5.339 wait=31.235 rescore=0.728
+GAPTRACE n=24 busy=34.148 span=35.005 idle_before=2.119
+TTRACE outside=0.324 pre=0.026 apply=0.008 build=0.002(reused=1) inputs=0.119 submit=5.400 wait=30.502 rescore=1.202
+GAPTRACE n=24 busy=34.407 span=35.264 idle_before=3.018
+TTRACE outside=0.325 pre=0.027 apply=0.007 build=0.002(reused=1) inputs=0.187 submit=5.416 wait=31.121 rescore=1.890
+GAPTRACE n=24 busy=34.132 span=34.955 idle_before=4.213
+TTRACE outside=0.413 pre=0.033 apply=0.009 build=0.004(reused=1) inputs=0.221 submit=5.847 wait=30.760 rescore=1.765
+GAPTRACE n=24 busy=34.064 span=34.876 idle_before=3.729
+TTRACE outside=0.341 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.217 submit=5.574 wait=30.649 rescore=0.618
+GAPTRACE n=24 busy=34.012 span=34.865 idle_before=2.035
+TTRACE outside=0.284 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.176 submit=4.755 wait=31.002 rescore=0.655
+GAPTRACE n=24 busy=34.181 span=34.998 idle_before=2.217
+TTRACE outside=0.298 pre=0.022 apply=0.007 build=0.002(reused=1) inputs=0.171 submit=5.101 wait=31.039 rescore=1.131
+GAPTRACE n=24 busy=34.206 span=35.053 idle_before=2.794
+TTRACE outside=0.290 pre=0.026 apply=0.007 build=0.001(reused=1) inputs=0.161 submit=4.335 wait=31.882 rescore=6.284
+GAPTRACE n=24 busy=34.594 span=35.432 idle_before=8.272
+TTRACE outside=0.329 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.167 submit=4.609 wait=32.227 rescore=2.207
+GAPTRACE n=24 busy=34.359 span=35.213 idle_before=3.970
+TTRACE outside=0.266 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.161 submit=4.441 wait=32.068 rescore=1.628
+GAPTRACE n=24 busy=34.199 span=35.042 idle_before=3.390
+TTRACE outside=0.282 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.160 submit=4.512 wait=31.899 rescore=1.032
+GAPTRACE n=24 busy=34.253 span=35.101 idle_before=2.827
+TTRACE outside=0.270 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.201 submit=4.788 wait=31.521 rescore=1.525
+GAPTRACE n=24 busy=34.519 span=35.371 idle_before=3.223
+TTRACE outside=0.326 pre=0.024 apply=0.008 build=0.002(reused=1) inputs=0.194 submit=5.154 wait=31.426 rescore=6.623
+GAPTRACE n=24 busy=34.309 span=35.147 idle_before=8.329
+TTRACE outside=0.292 pre=0.027 apply=0.006 build=0.001(reused=1) inputs=0.178 submit=4.717 wait=31.625 rescore=1.788
+GAPTRACE n=24 busy=34.151 span=34.997 idle_before=3.646
+TTRACE outside=0.329 pre=0.025 apply=0.007 build=0.001(reused=1) inputs=0.178 submit=5.156 wait=31.184 rescore=0.856
+GAPTRACE n=24 busy=34.038 span=34.888 idle_before=2.408
+TTRACE outside=0.267 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.151 submit=4.568 wait=31.435 rescore=1.097
+GAPTRACE n=24 busy=34.252 span=35.127 idle_before=2.768
+TTRACE outside=0.317 pre=0.024 apply=0.007 build=0.001(reused=1) inputs=0.120 submit=5.270 wait=31.016 rescore=1.199
+GAPTRACE n=24 busy=34.139 span=34.986 idle_before=3.080
+TTRACE outside=0.413 pre=0.027 apply=0.009 build=0.001(reused=1) inputs=0.227 submit=5.396 wait=30.774 rescore=2.328
+0.36.905.147 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  25.47 t/s, tg_3s =  25.72 t/s
+GAPTRACE n=24 busy=34.148 span=35.011 idle_before=4.019
+TTRACE outside=0.329 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.193 submit=4.956 wait=31.207 rescore=1.442
+GAPTRACE n=24 busy=34.130 span=34.984 idle_before=3.032
+TTRACE outside=0.265 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.162 submit=4.678 wait=31.466 rescore=1.372
+GAPTRACE n=24 busy=34.095 span=34.918 idle_before=3.311
+TTRACE outside=0.312 pre=0.021 apply=0.007 build=0.001(reused=1) inputs=0.168 submit=5.046 wait=31.257 rescore=2.111
+GAPTRACE n=24 busy=34.413 span=35.264 idle_before=3.779
+TTRACE outside=0.300 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.159 submit=4.968 wait=31.479 rescore=1.919
+GAPTRACE n=24 busy=34.014 span=34.821 idle_before=3.714
+TTRACE outside=0.330 pre=0.024 apply=0.008 build=0.001(reused=1) inputs=0.521 submit=4.761 wait=31.024 rescore=0.733
+GAPTRACE n=24 busy=34.090 span=34.892 idle_before=2.030
+TTRACE outside=0.316 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.107 submit=4.779 wait=30.951 rescore=0.937
+GAPTRACE n=24 busy=34.438 span=35.255 idle_before=2.804
+TTRACE outside=0.277 pre=0.022 apply=0.007 build=0.002(reused=1) inputs=0.155 submit=4.905 wait=31.741 rescore=0.564
+GAPTRACE n=24 busy=34.307 span=35.164 idle_before=2.066
+TTRACE outside=0.312 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.172 submit=5.299 wait=30.866 rescore=0.918
+GAPTRACE n=24 busy=34.150 span=34.987 idle_before=3.005
+TTRACE outside=0.387 pre=0.025 apply=0.008 build=0.001(reused=1) inputs=0.248 submit=5.480 wait=30.927 rescore=1.022
+GAPTRACE n=24 busy=34.565 span=35.417 idle_before=3.024
+TTRACE outside=0.324 pre=0.025 apply=0.006 build=0.001(reused=1) inputs=0.198 submit=5.164 wait=31.668 rescore=0.737
+GAPTRACE n=24 busy=34.032 span=34.853 idle_before=2.272
+TTRACE outside=0.322 pre=0.020 apply=0.007 build=0.000(reused=1) inputs=0.181 submit=5.290 wait=30.609 rescore=0.775
+GAPTRACE n=24 busy=34.353 span=35.146 idle_before=2.937
+TTRACE outside=0.325 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.491 submit=4.918 wait=31.533 rescore=0.911
+GAPTRACE n=24 busy=34.228 span=35.078 idle_before=2.764
+TTRACE outside=0.333 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.190 submit=4.997 wait=31.327 rescore=1.906
+GAPTRACE n=24 busy=34.106 span=34.949 idle_before=3.640
+TTRACE outside=0.350 pre=0.031 apply=0.008 build=0.001(reused=1) inputs=0.225 submit=5.185 wait=30.889 rescore=1.425
+GAPTRACE n=24 busy=35.914 span=36.642 idle_before=2.943
+TTRACE outside=0.378 pre=0.029 apply=0.008 build=0.003(reused=1) inputs=0.225 submit=5.025 wait=32.468 rescore=8.001
+GAPTRACE n=24 busy=35.055 span=35.827 idle_before=9.715
+TTRACE outside=0.479 pre=0.052 apply=0.007 build=0.011(reused=1) inputs=0.206 submit=3.970 wait=32.850 rescore=0.891
+GAPTRACE n=24 busy=34.515 span=35.337 idle_before=2.162
+TTRACE outside=0.193 pre=0.023 apply=0.005 build=0.003(reused=1) inputs=0.135 submit=3.433 wait=32.823 rescore=6.132
+GAPTRACE n=24 busy=34.348 span=35.163 idle_before=7.766
+TTRACE outside=0.208 pre=0.021 apply=0.005 build=0.002(reused=1) inputs=0.125 submit=3.742 wait=32.705 rescore=0.994
+GAPTRACE n=24 busy=34.301 span=35.105 idle_before=2.484
+TTRACE outside=0.226 pre=0.020 apply=0.005 build=0.002(reused=1) inputs=0.124 submit=4.002 wait=32.170 rescore=1.227
+GAPTRACE n=24 busy=34.202 span=35.012 idle_before=3.761
+TTRACE outside=0.237 pre=0.018 apply=0.006 build=0.001(reused=1) inputs=0.170 submit=5.102 wait=32.072 rescore=2.092
+GAPTRACE n=24 busy=34.214 span=35.079 idle_before=3.661
+TTRACE outside=0.288 pre=0.025 apply=0.008 build=0.001(reused=1) inputs=0.164 submit=4.172 wait=32.000 rescore=1.510
+GAPTRACE n=24 busy=34.105 span=34.966 idle_before=3.055
+TTRACE outside=0.275 pre=0.019 apply=0.005 build=0.001(reused=1) inputs=0.161 submit=4.770 wait=31.277 rescore=0.790
+GAPTRACE n=24 busy=34.267 span=35.117 idle_before=2.594
+TTRACE outside=0.318 pre=0.021 apply=0.013 build=0.001(reused=1) inputs=0.178 submit=5.160 wait=31.166 rescore=2.212
+GAPTRACE n=24 busy=34.225 span=35.019 idle_before=3.768
+TTRACE outside=0.284 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.193 submit=4.585 wait=31.561 rescore=0.694
+GAPTRACE n=24 busy=34.498 span=35.339 idle_before=2.649
+TTRACE outside=0.278 pre=0.023 apply=0.008 build=0.001(reused=1) inputs=0.169 submit=4.901 wait=31.872 rescore=0.738
+GAPTRACE n=24 busy=34.338 span=35.178 idle_before=2.201
+TTRACE outside=0.324 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.171 submit=5.006 wait=31.114 rescore=1.098
+GAPTRACE n=24 busy=34.279 span=35.087 idle_before=3.022
+TTRACE outside=0.323 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.190 submit=5.518 wait=30.969 rescore=1.156
+GAPTRACE n=24 busy=34.435 span=35.279 idle_before=3.324
+TTRACE outside=0.336 pre=0.025 apply=0.007 build=0.001(reused=1) inputs=0.211 submit=5.094 wait=31.782 rescore=0.694
+0.37.983.964 I slot print_timing: id  0 | task 0 | prompt eval time =     274.96 ms /    10 tokens (   27.50 ms per token,    36.37 tokens per second)
+0.37.983.969 I slot print_timing: id  0 | task 0 |        eval time =    4966.41 ms /   128 tokens (   39.11 ms per token,    25.57 tokens per second)
+0.37.983.970 I slot print_timing: id  0 | task 0 |       total time =    5241.37 ms /   138 tokens
+0.37.983.970 I slot print_timing: id  0 | task 0 |    graphs reused =        127
+0.37.983.971 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.37.983.993 I slot      release: id  0 | task 0 | stop processing: n_tokens = 137, truncated = 0
+0.43.033.827 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.073
+0.43.033.877 I slot launch_slot_: id  0 | task 130 | processing task, is_child = 0
+GAPTRACE n=22 busy=105.647 span=106.358 idle_before=5094.482
+GAPTRACE n=24 busy=65.193 span=66.028 idle_before=20.023
+TTRACE outside=5215.486 pre=0.036 apply=0.006 build=3.747(reused=0) inputs=0.064 submit=3.588 wait=63.284 rescore=1.334
+GAPTRACE n=24 busy=34.245 span=35.050 idle_before=8.087
+TTRACE outside=2.142 pre=0.024 apply=0.006 build=3.979(reused=0) inputs=0.019 submit=3.383 wait=32.263 rescore=0.436
+GAPTRACE n=24 busy=33.953 span=34.765 idle_before=2.028
+TTRACE outside=0.261 pre=0.021 apply=0.006 build=0.003(reused=1) inputs=0.174 submit=4.162 wait=31.755 rescore=2.035
+GAPTRACE n=24 busy=33.837 span=34.631 idle_before=3.602
+TTRACE outside=0.237 pre=0.022 apply=0.005 build=0.003(reused=1) inputs=0.136 submit=3.901 wait=31.884 rescore=1.176
+GAPTRACE n=24 busy=34.128 span=34.965 idle_before=2.739
+TTRACE outside=0.199 pre=0.020 apply=0.005 build=0.002(reused=1) inputs=0.133 submit=3.781 wait=32.350 rescore=1.307
+GAPTRACE n=24 busy=34.052 span=34.842 idle_before=2.809
+TTRACE outside=0.195 pre=0.018 apply=0.005 build=0.001(reused=1) inputs=0.150 submit=3.587 wait=32.397 rescore=0.621
+GAPTRACE n=24 busy=34.089 span=34.930 idle_before=1.859
+TTRACE outside=0.187 pre=0.019 apply=0.005 build=0.003(reused=1) inputs=0.131 submit=3.363 wait=32.487 rescore=0.465
+GAPTRACE n=24 busy=34.010 span=34.811 idle_before=1.635
+TTRACE outside=0.197 pre=0.019 apply=0.004 build=0.002(reused=1) inputs=0.136 submit=3.303 wait=32.246 rescore=0.912
+GAPTRACE n=24 busy=34.439 span=35.344 idle_before=2.411
+TTRACE outside=0.184 pre=0.018 apply=0.004 build=0.002(reused=1) inputs=0.121 submit=3.412 wait=33.142 rescore=0.418
+GAPTRACE n=24 busy=34.346 span=35.131 idle_before=1.980
+TTRACE outside=0.210 pre=0.018 apply=0.005 build=0.001(reused=1) inputs=0.143 submit=3.725 wait=32.644 rescore=0.672
+GAPTRACE n=24 busy=34.302 span=35.159 idle_before=1.965
+TTRACE outside=0.210 pre=0.021 apply=0.005 build=0.002(reused=1) inputs=0.128 submit=3.605 wait=32.455 rescore=0.546
+GAPTRACE n=24 busy=34.240 span=35.090 idle_before=1.853
+TTRACE outside=0.219 pre=0.017 apply=0.005 build=0.001(reused=1) inputs=0.133 submit=3.764 wait=32.242 rescore=0.772
+GAPTRACE n=24 busy=34.152 span=34.968 idle_before=2.810
+TTRACE outside=0.377 pre=0.018 apply=0.006 build=0.001(reused=1) inputs=0.160 submit=4.598 wait=31.819 rescore=1.076
+GAPTRACE n=24 busy=34.114 span=34.965 idle_before=2.495
+TTRACE outside=0.285 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.155 submit=4.288 wait=31.682 rescore=0.637
+GAPTRACE n=24 busy=34.163 span=35.020 idle_before=2.171
+TTRACE outside=0.316 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.187 submit=4.803 wait=31.247 rescore=0.898
+GAPTRACE n=24 busy=34.144 span=35.012 idle_before=2.593
+TTRACE outside=0.325 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.171 submit=5.176 wait=30.991 rescore=0.774
+GAPTRACE n=24 busy=34.412 span=35.273 idle_before=2.158
+TTRACE outside=0.334 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.121 submit=5.190 wait=30.951 rescore=5.633
+GAPTRACE n=24 busy=34.616 span=35.437 idle_before=6.906
+TTRACE outside=0.341 pre=0.024 apply=0.007 build=0.001(reused=1) inputs=0.020 submit=5.009 wait=31.321 rescore=0.686
+GAPTRACE n=24 busy=34.241 span=35.126 idle_before=1.956
+TTRACE outside=0.404 pre=0.029 apply=0.009 build=0.002(reused=1) inputs=0.021 submit=5.596 wait=30.343 rescore=0.812
+GAPTRACE n=24 busy=34.396 span=35.205 idle_before=3.084
+TTRACE outside=0.405 pre=0.029 apply=0.008 build=0.002(reused=1) inputs=0.214 submit=6.101 wait=30.703 rescore=0.622
+GAPTRACE n=24 busy=34.252 span=35.097 idle_before=2.405
+TTRACE outside=0.394 pre=0.036 apply=0.008 build=0.001(reused=1) inputs=0.212 submit=6.198 wait=30.056 rescore=1.002
+GAPTRACE n=24 busy=34.273 span=35.059 idle_before=3.341
+TTRACE outside=0.419 pre=0.026 apply=0.008 build=0.002(reused=1) inputs=0.207 submit=6.143 wait=30.530 rescore=0.525
+GAPTRACE n=24 busy=34.386 span=35.223 idle_before=2.000
+TTRACE outside=0.287 pre=0.028 apply=0.007 build=0.002(reused=1) inputs=0.429 submit=4.577 wait=31.375 rescore=1.405
+GAPTRACE n=24 busy=34.268 span=35.070 idle_before=3.179
+TTRACE outside=0.359 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.175 submit=4.916 wait=31.335 rescore=0.798
+GAPTRACE n=24 busy=34.032 span=34.819 idle_before=2.155
+TTRACE outside=0.278 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.161 submit=4.589 wait=31.126 rescore=0.722
+GAPTRACE n=24 busy=34.202 span=35.020 idle_before=2.043
+TTRACE outside=0.279 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.167 submit=4.377 wait=31.520 rescore=0.455
+GAPTRACE n=24 busy=34.723 span=35.525 idle_before=2.408
+TTRACE outside=0.300 pre=0.024 apply=0.006 build=0.002(reused=1) inputs=0.163 submit=5.069 wait=31.943 rescore=1.290
+GAPTRACE n=24 busy=34.535 span=35.334 idle_before=3.085
+TTRACE outside=0.275 pre=0.019 apply=0.005 build=0.001(reused=1) inputs=0.421 submit=4.108 wait=32.295 rescore=0.658
+GAPTRACE n=24 busy=34.232 span=35.089 idle_before=2.029
+TTRACE outside=0.272 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.175 submit=4.342 wait=31.630 rescore=1.425
+GAPTRACE n=24 busy=34.122 span=35.005 idle_before=3.241
+TTRACE outside=0.317 pre=0.021 apply=0.007 build=0.001(reused=1) inputs=0.183 submit=4.713 wait=31.611 rescore=0.979
+GAPTRACE n=24 busy=34.080 span=34.927 idle_before=2.723
+TTRACE outside=0.311 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.201 submit=5.236 wait=30.856 rescore=0.949
+GAPTRACE n=24 busy=34.393 span=35.213 idle_before=2.517
+TTRACE outside=0.332 pre=0.025 apply=0.007 build=0.001(reused=1) inputs=0.190 submit=4.958 wait=31.232 rescore=1.149
+GAPTRACE n=24 busy=34.378 span=35.185 idle_before=3.010
+TTRACE outside=0.305 pre=0.027 apply=0.008 build=0.002(reused=1) inputs=0.180 submit=4.916 wait=31.644 rescore=1.365
+GAPTRACE n=24 busy=33.972 span=34.795 idle_before=3.157
+TTRACE outside=0.337 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.178 submit=5.000 wait=31.022 rescore=0.740
+GAPTRACE n=24 busy=34.622 span=35.486 idle_before=2.541
+TTRACE outside=0.324 pre=0.024 apply=0.008 build=0.002(reused=1) inputs=0.197 submit=5.120 wait=31.635 rescore=0.637
+GAPTRACE n=24 busy=34.015 span=34.821 idle_before=1.973
+TTRACE outside=0.341 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.107 submit=5.130 wait=30.562 rescore=0.552
+GAPTRACE n=24 busy=34.142 span=34.959 idle_before=2.574
+TTRACE outside=0.379 pre=0.024 apply=0.009 build=0.001(reused=1) inputs=0.267 submit=5.351 wait=30.936 rescore=0.574
+GAPTRACE n=24 busy=34.185 span=35.006 idle_before=1.971
+TTRACE outside=0.319 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.106 submit=5.251 wait=30.719 rescore=0.591
+GAPTRACE n=24 busy=34.279 span=35.113 idle_before=2.164
+TTRACE outside=0.316 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.203 submit=4.826 wait=31.235 rescore=1.102
+GAPTRACE n=24 busy=34.054 span=34.886 idle_before=2.503
+TTRACE outside=0.279 pre=0.024 apply=0.007 build=0.001(reused=1) inputs=0.171 submit=4.742 wait=31.115 rescore=1.065
+GAPTRACE n=24 busy=34.293 span=35.095 idle_before=2.661
+TTRACE outside=0.279 pre=0.025 apply=0.006 build=0.002(reused=1) inputs=0.191 submit=4.280 wait=31.873 rescore=2.465
+GAPTRACE n=24 busy=34.341 span=35.090 idle_before=4.019
+TTRACE outside=0.267 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.147 submit=4.303 wait=31.954 rescore=2.162
+GAPTRACE n=24 busy=34.480 span=35.271 idle_before=3.704
+TTRACE outside=0.293 pre=0.028 apply=0.007 build=0.003(reused=1) inputs=0.167 submit=4.100 wait=32.136 rescore=1.054
+GAPTRACE n=24 busy=34.432 span=35.223 idle_before=2.833
+TTRACE outside=0.298 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.158 submit=4.374 wait=32.220 rescore=0.864
+GAPTRACE n=24 busy=34.367 span=35.214 idle_before=2.649
+TTRACE outside=0.275 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.172 submit=4.665 wait=31.846 rescore=1.135
+GAPTRACE n=24 busy=34.197 span=35.042 idle_before=3.192
+TTRACE outside=0.323 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.177 submit=4.994 wait=31.533 rescore=0.878
+GAPTRACE n=24 busy=34.121 span=34.970 idle_before=2.294
+TTRACE outside=0.317 pre=0.024 apply=0.008 build=0.001(reused=1) inputs=0.180 submit=4.630 wait=31.275 rescore=0.244
+GAPTRACE n=24 busy=34.252 span=35.063 idle_before=1.870
+TTRACE outside=0.296 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.172 submit=4.827 wait=31.341 rescore=0.646
+GAPTRACE n=24 busy=34.187 span=34.997 idle_before=2.076
+TTRACE outside=0.279 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.180 submit=4.582 wait=31.388 rescore=0.712
+GAPTRACE n=24 busy=34.250 span=35.110 idle_before=2.194
+TTRACE outside=0.282 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.179 submit=4.639 wait=31.452 rescore=0.399
+GAPTRACE n=24 busy=34.337 span=35.154 idle_before=1.907
+TTRACE outside=0.280 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.156 submit=4.311 wait=31.815 rescore=0.440
+GAPTRACE n=24 busy=34.493 span=35.311 idle_before=2.093
+TTRACE outside=0.319 pre=0.022 apply=0.010 build=0.002(reused=1) inputs=0.175 submit=4.428 wait=32.033 rescore=0.521
+GAPTRACE n=24 busy=34.343 span=35.156 idle_before=1.814
+TTRACE outside=0.264 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.163 submit=3.896 wait=32.111 rescore=1.062
+GAPTRACE n=24 busy=34.408 span=35.243 idle_before=2.753
+TTRACE outside=0.247 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.150 submit=4.083 wait=32.388 rescore=0.955
+GAPTRACE n=24 busy=34.551 span=35.394 idle_before=2.603
+TTRACE outside=0.245 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.134 submit=4.117 wait=32.560 rescore=0.571
+GAPTRACE n=24 busy=34.207 span=35.054 idle_before=2.122
+TTRACE outside=0.250 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.146 submit=4.349 wait=31.855 rescore=0.554
+GAPTRACE n=24 busy=34.011 span=34.843 idle_before=1.959
+TTRACE outside=0.272 pre=0.019 apply=0.006 build=0.001(reused=1) inputs=0.172 submit=4.505 wait=31.285 rescore=0.586
+GAPTRACE n=24 busy=34.046 span=34.861 idle_before=2.136
+TTRACE outside=0.321 pre=0.024 apply=0.008 build=0.001(reused=1) inputs=0.195 submit=5.115 wait=30.742 rescore=0.698
+GAPTRACE n=24 busy=34.299 span=35.121 idle_before=2.146
+TTRACE outside=0.284 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.160 submit=4.667 wait=31.373 rescore=0.539
+GAPTRACE n=24 busy=34.140 span=34.977 idle_before=2.025
+TTRACE outside=0.299 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.169 submit=4.397 wait=31.605 rescore=3.354
+GAPTRACE n=24 busy=34.043 span=34.881 idle_before=4.742
+TTRACE outside=0.284 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.096 submit=4.434 wait=31.452 rescore=1.209
+GAPTRACE n=24 busy=34.712 span=35.518 idle_before=3.043
+TTRACE outside=0.285 pre=0.025 apply=0.006 build=0.001(reused=1) inputs=0.186 submit=4.427 wait=32.405 rescore=1.202
+GAPTRACE n=24 busy=34.158 span=35.061 idle_before=2.888
+TTRACE outside=0.268 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.175 submit=4.650 wait=31.608 rescore=0.449
+GAPTRACE n=24 busy=34.052 span=34.850 idle_before=2.021
+TTRACE outside=0.315 pre=0.022 apply=0.008 build=0.001(reused=1) inputs=0.208 submit=5.235 wait=30.620 rescore=0.246
+GAPTRACE n=24 busy=34.266 span=35.106 idle_before=1.867
+TTRACE outside=0.277 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.428 submit=4.620 wait=31.402 rescore=0.829
+GAPTRACE n=24 busy=34.316 span=35.165 idle_before=2.699
+TTRACE outside=0.318 pre=0.024 apply=0.008 build=0.001(reused=1) inputs=0.205 submit=5.245 wait=31.216 rescore=1.080
+GAPTRACE n=24 busy=34.046 span=34.909 idle_before=2.667
+TTRACE outside=0.313 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.174 submit=5.125 wait=30.846 rescore=1.110
+GAPTRACE n=24 busy=34.317 span=35.158 idle_before=3.133
+TTRACE outside=0.317 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.623 submit=5.069 wait=31.139 rescore=0.571
+GAPTRACE n=24 busy=34.113 span=34.952 idle_before=2.024
+TTRACE outside=0.318 pre=0.023 apply=0.008 build=0.001(reused=1) inputs=0.194 submit=5.226 wait=30.669 rescore=0.861
+GAPTRACE n=24 busy=34.374 span=35.177 idle_before=2.767
+TTRACE outside=0.295 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.170 submit=4.697 wait=31.888 rescore=0.399
+GAPTRACE n=24 busy=34.412 span=35.244 idle_before=1.755
+TTRACE outside=0.247 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.156 submit=4.376 wait=31.778 rescore=0.461
+GAPTRACE n=24 busy=34.333 span=35.207 idle_before=1.832
+TTRACE outside=0.244 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.158 submit=4.179 wait=31.970 rescore=0.414
+GAPTRACE n=24 busy=33.683 span=34.467 idle_before=1.634
+TTRACE outside=0.271 pre=0.021 apply=0.006 build=0.002(reused=1) inputs=0.090 submit=4.455 wait=30.847 rescore=0.366
+GAPTRACE n=24 busy=34.217 span=35.038 idle_before=1.632
+TTRACE outside=0.249 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.167 submit=4.047 wait=31.821 rescore=0.802
+GAPTRACE n=24 busy=34.531 span=35.373 idle_before=2.702
+TTRACE outside=0.290 pre=0.023 apply=0.006 build=0.002(reused=1) inputs=0.175 submit=5.011 wait=31.709 rescore=1.085
+GAPTRACE n=24 busy=34.019 span=34.830 idle_before=2.463
+TTRACE outside=0.329 pre=0.039 apply=0.006 build=0.007(reused=1) inputs=0.175 submit=4.172 wait=31.473 rescore=0.857
+GAPTRACE n=24 busy=34.355 span=35.200 idle_before=2.168
+TTRACE outside=0.261 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.158 submit=4.159 wait=31.966 rescore=1.070
+GAPTRACE n=24 busy=33.999 span=34.798 idle_before=2.673
+TTRACE outside=0.277 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.160 submit=4.638 wait=31.288 rescore=0.802
+GAPTRACE n=24 busy=34.362 span=35.208 idle_before=2.646
+TTRACE outside=0.293 pre=0.021 apply=0.006 build=0.002(reused=1) inputs=0.159 submit=4.911 wait=31.617 rescore=0.625
+GAPTRACE n=24 busy=34.304 span=35.147 idle_before=2.162
+TTRACE outside=0.274 pre=0.024 apply=0.023 build=0.003(reused=1) inputs=0.442 submit=4.524 wait=31.451 rescore=1.016
+GAPTRACE n=24 busy=34.671 span=35.497 idle_before=2.847
+TTRACE outside=0.315 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.197 submit=5.307 wait=31.465 rescore=0.699
+GAPTRACE n=24 busy=34.437 span=35.259 idle_before=2.925
+TTRACE outside=0.469 pre=0.028 apply=0.008 build=0.001(reused=1) inputs=0.211 submit=5.473 wait=31.272 rescore=0.645
+GAPTRACE n=24 busy=34.440 span=35.248 idle_before=2.744
+TTRACE outside=0.394 pre=0.023 apply=0.008 build=0.000(reused=1) inputs=0.204 submit=6.072 wait=30.629 rescore=0.709
+GAPTRACE n=24 busy=34.590 span=35.441 idle_before=2.509
+TTRACE outside=0.386 pre=0.023 apply=0.008 build=0.001(reused=1) inputs=0.214 submit=6.215 wait=30.437 rescore=0.852
+GAPTRACE n=24 busy=34.185 span=34.996 idle_before=2.655
+TTRACE outside=0.386 pre=0.028 apply=0.009 build=0.002(reused=1) inputs=0.233 submit=5.957 wait=30.204 rescore=0.784
+GAPTRACE n=24 busy=34.252 span=35.024 idle_before=2.812
+TTRACE outside=0.327 pre=0.024 apply=0.007 build=0.001(reused=1) inputs=0.194 submit=5.549 wait=30.911 rescore=2.627
+GAPTRACE n=24 busy=34.477 span=35.314 idle_before=4.394
+TTRACE outside=0.472 pre=0.030 apply=0.008 build=0.002(reused=1) inputs=0.176 submit=5.061 wait=31.350 rescore=1.264
+GAPTRACE n=24 busy=34.396 span=35.222 idle_before=3.138
+TTRACE outside=0.279 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.172 submit=4.610 wait=31.981 rescore=0.828
+GAPTRACE n=24 busy=34.368 span=35.189 idle_before=2.429
+TTRACE outside=0.242 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.143 submit=4.228 wait=32.130 rescore=0.454
+GAPTRACE n=24 busy=34.354 span=35.171 idle_before=1.846
+TTRACE outside=0.239 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.162 submit=4.125 wait=32.018 rescore=0.485
+GAPTRACE n=24 busy=34.353 span=35.137 idle_before=1.976
+TTRACE outside=0.262 pre=0.024 apply=0.006 build=0.002(reused=1) inputs=0.152 submit=4.002 wait=32.190 rescore=0.414
+GAPTRACE n=24 busy=34.274 span=35.066 idle_before=2.049
+TTRACE outside=0.258 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.459 submit=4.086 wait=31.828 rescore=0.903
+GAPTRACE n=24 busy=34.222 span=35.081 idle_before=2.147
+TTRACE outside=0.240 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.147 submit=4.092 wait=31.877 rescore=1.139
+GAPTRACE n=24 busy=34.169 span=35.014 idle_before=2.622
+TTRACE outside=0.268 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.086 submit=4.629 wait=31.456 rescore=0.655
+GAPTRACE n=24 busy=34.188 span=35.038 idle_before=2.065
+TTRACE outside=0.348 pre=0.024 apply=0.008 build=0.002(reused=1) inputs=0.203 submit=4.907 wait=31.011 rescore=0.844
+GAPTRACE n=24 busy=34.342 span=35.204 idle_before=2.539
+TTRACE outside=0.308 pre=0.026 apply=0.008 build=0.001(reused=1) inputs=0.209 submit=5.409 wait=30.924 rescore=0.395
+GAPTRACE n=24 busy=34.169 span=34.997 idle_before=2.180
+TTRACE outside=0.389 pre=0.026 apply=0.008 build=0.001(reused=1) inputs=0.457 submit=5.415 wait=30.525 rescore=1.812
+GAPTRACE n=24 busy=34.471 span=35.267 idle_before=3.870
+TTRACE outside=0.328 pre=0.044 apply=0.008 build=0.003(reused=1) inputs=0.210 submit=5.201 wait=31.464 rescore=0.431
+GAPTRACE n=24 busy=34.302 span=35.104 idle_before=1.895
+TTRACE outside=0.318 pre=0.022 apply=0.006 build=0.002(reused=1) inputs=0.168 submit=4.751 wait=31.369 rescore=0.498
+GAPTRACE n=24 busy=34.064 span=34.896 idle_before=1.884
+TTRACE outside=0.322 pre=0.025 apply=0.008 build=0.001(reused=1) inputs=0.108 submit=4.905 wait=30.880 rescore=1.262
+0.47.001.763 I slot print_timing: id  0 | task 130 | n_gen =    100, tg =  26.55 t/s, tg_3s =  26.82 t/s
+GAPTRACE n=24 busy=34.114 span=34.920 idle_before=3.009
+TTRACE outside=0.331 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.200 submit=4.740 wait=31.297 rescore=0.458
+GAPTRACE n=24 busy=34.266 span=35.116 idle_before=1.760
+TTRACE outside=0.279 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.158 submit=4.530 wait=31.413 rescore=3.493
+GAPTRACE n=24 busy=34.083 span=34.920 idle_before=4.813
+TTRACE outside=0.327 pre=0.026 apply=0.008 build=0.001(reused=1) inputs=0.130 submit=4.765 wait=31.063 rescore=0.945
+GAPTRACE n=24 busy=34.284 span=35.141 idle_before=1.900
+TTRACE outside=0.273 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.015 submit=4.305 wait=31.422 rescore=0.388
+GAPTRACE n=24 busy=34.188 span=35.030 idle_before=1.746
+TTRACE outside=0.317 pre=0.025 apply=0.008 build=0.001(reused=1) inputs=0.199 submit=4.770 wait=31.103 rescore=1.444
+GAPTRACE n=24 busy=34.444 span=35.275 idle_before=3.498
+TTRACE outside=0.340 pre=0.022 apply=0.007 build=0.001(reused=1) inputs=0.195 submit=5.303 wait=31.452 rescore=1.094
+GAPTRACE n=24 busy=34.092 span=34.967 idle_before=2.575
+TTRACE outside=0.279 pre=0.025 apply=0.007 build=0.002(reused=1) inputs=0.166 submit=4.527 wait=31.472 rescore=0.747
+GAPTRACE n=24 busy=34.238 span=35.034 idle_before=2.489
+TTRACE outside=0.321 pre=0.023 apply=0.008 build=0.001(reused=1) inputs=0.183 submit=4.798 wait=31.435 rescore=0.474
+GAPTRACE n=24 busy=34.310 span=35.175 idle_before=2.040
+TTRACE outside=0.326 pre=0.025 apply=0.008 build=0.001(reused=1) inputs=0.112 submit=5.371 wait=30.892 rescore=2.727
+GAPTRACE n=24 busy=34.505 span=35.346 idle_before=3.981
+TTRACE outside=0.332 pre=0.030 apply=0.009 build=0.001(reused=1) inputs=0.022 submit=4.389 wait=31.770 rescore=0.569
+GAPTRACE n=24 busy=34.285 span=35.130 idle_before=2.029
+TTRACE outside=0.323 pre=0.024 apply=0.007 build=0.002(reused=1) inputs=0.208 submit=5.200 wait=30.866 rescore=0.571
+GAPTRACE n=24 busy=34.495 span=35.294 idle_before=2.582
+TTRACE outside=0.334 pre=0.021 apply=0.007 build=0.000(reused=1) inputs=0.190 submit=5.509 wait=31.202 rescore=0.953
+GAPTRACE n=24 busy=34.514 span=35.290 idle_before=3.168
+TTRACE outside=0.310 pre=0.030 apply=0.008 build=0.005(reused=1) inputs=0.173 submit=5.642 wait=31.312 rescore=0.417
+GAPTRACE n=24 busy=34.385 span=35.220 idle_before=1.843
+TTRACE outside=0.254 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.157 submit=4.314 wait=31.977 rescore=0.642
+GAPTRACE n=24 busy=34.501 span=35.311 idle_before=2.219
+TTRACE outside=0.286 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.177 submit=4.145 wait=32.233 rescore=0.684
+GAPTRACE n=24 busy=34.027 span=34.800 idle_before=2.093
+TTRACE outside=0.224 pre=0.021 apply=0.006 build=0.002(reused=1) inputs=0.152 submit=3.969 wait=31.770 rescore=0.497
+GAPTRACE n=24 busy=34.420 span=35.236 idle_before=1.790
+TTRACE outside=0.191 pre=0.022 apply=0.006 build=0.001(reused=1) inputs=0.116 submit=3.326 wait=32.856 rescore=0.489
+GAPTRACE n=24 busy=34.444 span=35.265 idle_before=1.726
+TTRACE outside=0.203 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.128 submit=3.415 wait=32.782 rescore=0.605
+GAPTRACE n=24 busy=34.216 span=35.045 idle_before=1.849
+TTRACE outside=0.207 pre=0.019 apply=0.005 build=0.001(reused=1) inputs=0.133 submit=3.567 wait=32.407 rescore=1.083
+GAPTRACE n=24 busy=34.139 span=34.967 idle_before=2.444
+TTRACE outside=0.214 pre=0.016 apply=0.005 build=0.001(reused=1) inputs=0.074 submit=3.569 wait=32.401 rescore=0.422
+GAPTRACE n=24 busy=34.322 span=35.138 idle_before=1.880
+TTRACE outside=0.226 pre=0.020 apply=0.006 build=0.002(reused=1) inputs=0.139 submit=3.938 wait=32.289 rescore=0.613
+GAPTRACE n=24 busy=34.327 span=35.172 idle_before=2.035
+TTRACE outside=0.246 pre=0.021 apply=0.006 build=0.001(reused=1) inputs=0.157 submit=4.244 wait=31.890 rescore=0.639
+GAPTRACE n=24 busy=34.220 span=35.068 idle_before=2.423
+TTRACE outside=0.292 pre=0.020 apply=0.006 build=0.001(reused=1) inputs=0.169 submit=4.974 wait=31.411 rescore=1.354
+GAPTRACE n=24 busy=34.074 span=34.881 idle_before=3.159
+TTRACE outside=0.294 pre=0.023 apply=0.006 build=0.001(reused=1) inputs=0.170 submit=4.734 wait=31.433 rescore=0.528
+GAPTRACE n=24 busy=34.255 span=35.087 idle_before=1.955
+TTRACE outside=0.252 pre=0.026 apply=0.007 build=0.002(reused=1) inputs=0.152 submit=4.021 wait=32.076 rescore=0.795
+GAPTRACE n=24 busy=34.373 span=35.240 idle_before=2.502
+TTRACE outside=0.279 pre=0.023 apply=0.007 build=0.002(reused=1) inputs=0.164 submit=4.282 wait=32.139 rescore=0.671
+GAPTRACE n=24 busy=34.226 span=35.034 idle_before=2.167
+TTRACE outside=0.283 pre=0.020 apply=0.007 build=0.001(reused=1) inputs=0.168 submit=4.755 wait=31.349 rescore=1.432
+GAPTRACE n=24 busy=34.121 span=34.987 idle_before=3.207
+TTRACE outside=0.281 pre=0.023 apply=0.007 build=0.001(reused=1) inputs=0.179 submit=4.786 wait=31.493 rescore=0.422
+0.48.052.840 I slot print_timing: id  0 | task 130 | prompt eval time =     239.42 ms /    10 tokens (   23.94 ms per token,    41.77 tokens per second)
+0.48.052.847 I slot print_timing: id  0 | task 130 |        eval time =    4779.52 ms /   128 tokens (   37.63 ms per token,    26.57 tokens per second)
+0.48.052.848 I slot print_timing: id  0 | task 130 |       total time =    5018.94 ms /   138 tokens
+0.48.052.849 I slot print_timing: id  0 | task 130 |    graphs reused =        253
+0.48.052.850 I slot print_timing: id  0 | task 130 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.48.052.880 I slot      release: id  0 | task 130 | stop processing: n_tokens = 137, truncated = 0
+0.53.067.966 I srv    operator(): operator(): cleaning up before exit...
