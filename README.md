@@ -95,8 +95,11 @@ and llama.cpp's own source (code). Lower is better
   +0.003 KL and small slips in real agent use.
 - **Also tried and not adopted** (all in FINDINGS.md): other re-types of the hyper-connection weights (a KL cost,
   or no gain), merging gate/up experts (no gain), three rewrites of the IQ expert kernels (none beat stock), kernel
-  fusion (~0.7 µs saved per kernel, ~1% at best), and the model's own MTP head (+3.6% on copy-heavy output, −8% on
-  novel text: a wash).
+  fusion (~0.7 µs saved per kernel, ~1% at best), and every speculative decoder: the model's own MTP head (a
+  wash; Qwen's updated MTP weights −13% decode at the served settings, 42% acceptance at temp 1.0, +0.9 GiB), n-gram
+  drafting (7–14% of tokens covered, no gain) and RadixArk's DFlash2 block drafter (slower at every draft length,
+  1.7–2.5 tokens per pass on this 2-bit trunk, memory level ~14 → 3–5). Verifying several tokens at once is cheap
+  here (one step + ~9.5 ms per extra token); what the drafters lack is acceptance.
 - **KV cache q4_0** costs KL 0.0029 against f16 at 32k depth (q8_0: 0.0009), about 2% of the weights' own error,
   at the same decode speed.
 
