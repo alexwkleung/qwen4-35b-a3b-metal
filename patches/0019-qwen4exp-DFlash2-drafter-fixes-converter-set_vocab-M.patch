@@ -1,0 +1,52 @@
+From 9dc4c8aee9f0a0c47e42b484e60874eef96399fd Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Tue, 8 Dec 2026 16:59:57 -0700
+Subject: [PATCH] qwen4exp : DFlash2 drafter fixes (converter set_vocab MRO,
+ two-stage head on the target context only)
+
+- conversion/qwen4exp.py: super().set_vocab() -> super(type(self), self).set_vocab(), so DFlashModel's
+  delegation to Qwen4ExpTextModel.set_vocab converts (TypeError otherwise).
+- llama-context.cpp: the two-stage head (patch 0010) is process-global via env; a drafter context
+  (DFlash2) has a different head input and tripped the shape assert. Gate it to LLM_ARCH_QWEN4EXP.
+  The drafter's logits only propose; the target re-scores every token it keeps. No change without a drafter.
+---
+ conversion/qwen4exp.py | 4 ++--
+ src/llama-context.cpp  | 3 ++-
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/conversion/qwen4exp.py b/conversion/qwen4exp.py
+index 409fe40..850ba11 100644
+--- a/conversion/qwen4exp.py
++++ b/conversion/qwen4exp.py
+@@ -61,12 +61,12 @@ class Qwen4ExpTextModel(_Qwen35MRopeMixin, _LinearAttentionVReorderBase):
+         # no tokenizer.json at the root: load the one in tokenizer-compat/
+         compat = self.dir_model / "tokenizer-compat"
+         if (self.dir_model / "tokenizer.json").is_file() or not (compat / "tokenizer.json").is_file():
+-            super().set_vocab()
++            super(type(self), self).set_vocab()
+             return
+         dir_model = self.dir_model
+         self.dir_model = compat
+         try:
+-            super().set_vocab()
++            super(type(self), self).set_vocab()
+         finally:
+             self.dir_model = dir_model
+ 
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 58ea095..50001f3 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2723,7 +2723,8 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
+ 
+                 // two-stage head: fetch the head's input rows too; synchronize() re-scores the shortlist
+                 ggml_tensor * t_hid = res->get_embd();
+-                if (t_hid && head_exact().ok) {
++                // target model only: a speculative drafter (e.g. DFlash2) shares the process and the env, not the head's input shape
++                if (t_hid && model.arch == LLM_ARCH_QWEN4EXP && head_exact().ok) {
+                     GGML_ASSERT(t_hid->type == GGML_TYPE_F32 && t_hid->ne[1] == n_outputs && ggml_is_contiguous(t_hid));
+                     head_pend.push_back({ logits_out, std::vector<float>((size_t) n_outputs*t_hid->ne[0]), n_outputs, t_hid->ne[0] });
+                     ggml_backend_tensor_get_async(ggml_backend_sched_get_tensor_backend(sched.get(), t_hid), t_hid,
+-- 
+2.50.1 (Apple Git-155)
+

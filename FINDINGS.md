@@ -854,3 +854,24 @@ Speculation economics on this model: a k-token verify ~ 40 + ~9.5 (k-1) ms plus 
 plus the drafter. For a block drafter (DFlash, k = 8): ~120-130 ms per pass = ~3.1 steps, so it breaks even at ~3.1
 accepted tokens per pass (bonus token included) and reaches 1.25x at ~4. Whether a drafter reaches that at temp 1.0 with
 thinking on is the open question; the engine side is not the obstacle.
+
+## 2026-12-08: DFlash2 block drafter (RadixArk/Qwen4-35B-A3B-Dflash2) -- a loss here, closed
+
+Head: 395M params, 5 SWA layers, 8-token blocks, reads target layers 19-35 (mean of the 4 hc streams); Q8_0
+411 MiB, converted from RadixArk's BF16 (sha256 = Hub) with patch 0019 (converter set_vocab fix; the two-stage
+head gated to the target context -- it asserted in the drafter's). `serve-qwen4.sh DFLASH=1 DFLASH_N=n` (opt-in).
+Table: bench/results/2026-12-08-dflash-ab/results.md (16k, greedy, 256 tokens).
+
+- **Every draft length is slower than no drafter**: decode 26-27 t/s base vs 13.0-18.1 (n 7), 18.0-20.6 (n 3),
+  20.1-21.9 (n 2). Tokens per pass 1.7-2.5, against RadixArk's 4.3-5.8 (NVFP4 target, SGLang) and a community
+  Q4_K_M port's 1.4-1.8x speedups on the same llama.cpp base. Break-even from the batch-cost measurement above is
+  ~3.1 for 8-token blocks, ~1.7 for 3.
+- **Not the head**: grafting the Q5_K head back into the trunk (splice.py, sha256 = make-gguf.sh's TRUNK_SHA) moved
+  code acceptance 18 -> 22%, novel 11 -> 11%. The likeliest cause is the 2-bit trunk: the drafter conditions on
+  intermediate hidden states, which IQ2_XXS moves further from what it was trained on than Q4/NVFP4 do. MTP, which
+  conditions on the final state, kept 65-71% greedy acceptance on the same trunk. Not verified further (needs a
+  >= Q4 trunk, which does not fit).
+- **Memory**: level ~14 -> 3-5 at 16k, at n 2 as at n 7 (so it is the drafter + feature path, not the extra
+  recurrent-state copies). At the served 64k that is swap.
+- Speculation on this model stays closed: MTP (acceptance at temp 1.0), ngram (coverage), DFlash2 (acceptance on a
+  2-bit trunk + memory). Verify cost is not the obstacle (~9.5 ms per extra token).
