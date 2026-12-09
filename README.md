@@ -235,6 +235,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0017 | upstream backport a420321 (#34108): Metal rejects NORM fusion when an intermediate is reused | correctness guard; our graphs never hit it (greedy tokens and top-5 logprobs bit-identical) |
 | 0018 | sparse FA (patch 0009's kernel) stages K/V in 8 column passes: threadgroup memory 25.7 -> 7.5 KB, so several threadgroups share a core and gathers overlap matmuls | **+12.4% prefill** at 16k (ABBA x3); attention op 115 -> 50 ms; output bit-identical; `GGML_METAL_FA_SPARSE_VS=1` reverts |
 | 0019 | DFlash2 drafter fixes: converter `set_vocab` MRO; two-stage head applied to the target context only (a drafter context asserted) | enables `--spec-type draft-dflash2`; no change without a drafter. DFlash2 itself measured a loss here (FINDINGS) |
+| 0020 | `LLAMA_CKPT_TYPE=q8_0\|f16\|bf16`: context checkpoints store the recurrent state re-encoded (63.1 -> 19.0 / 33.1 MiB) | **not served**: every restore perturbed, next-token KL 7.2e-3 / 1.0e-2 vs a 3.6e-3 floor that is 0 on 9 of 10 points; unset = f32, byte-identical |
 
 Each effect is measured against the build before that patch.
 

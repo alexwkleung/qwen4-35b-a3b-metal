@@ -875,3 +875,42 @@ Table: bench/results/2026-12-08-dflash-ab/results.md (16k, greedy, 256 tokens).
   recurrent-state copies). At the served 64k that is swap.
 - Speculation on this model stays closed: MTP (acceptance at temp 1.0), ngram (coverage), DFlash2 (acceptance on a
   2-bit trunk + memory). Verify cost is not the obstacle (~9.5 ms per extra token).
+
+## 2026-12-08/09: checkpoint count and lossy checkpoint states (patch 0020; bench/ckpt-q8.sh, ckpt-floor.sh)
+
+A DeltaNet context checkpoint is the 30 layers' f32 recurrent state, 63.1 MiB. Two ways to get more of them per MiB:
+
+**Lossy states (patch 0020, `LLAMA_CKPT_TYPE`)**: re-encode s_l on save, decode on restore. q8_0 19.0 MiB, f16 33.1.
+Judged by next-token top-20 KL against a fresh prefill of the same edited prompt (`bench/ckpt-q8-kl.py`: 10 points from
+the 5 largest 2026-12-05..09 reika sessions at 4k-36k tokens, last message halved; fresh prefill is deterministic, fresh
+vs fresh = 0). The floor arm is a fresh prefill at ub 512 instead of 1024 -- an ordinary rounding change:
+
+| arm | mean KL | median | max | points perturbed | top-1 flips |
+|---|---|---|---|---|---|
+| f32 restore | 1.81e-3 | 0 | 1.81e-2 | 1/10 (a batch-split edge) | 0 |
+| floor: ub 512 vs 1024 | 3.58e-3 | 0 | 3.58e-2 | 1/10 | 0 |
+| q8_0 restore | 7.22e-3 | 8.34e-3 | 2.14e-2 | 10/10 | 1 |
+| f16 restore | 1.02e-2 | 9.53e-3 | 2.38e-2 | 10/10 | 1 |
+
+Rounding on this model shows up as rare spikes (QSA's discrete top-k), exact elsewhere; a lossy state perturbs EVERY
+restored turn by about one spike's worth. f16 is no better than q8_0, so it is not a precision ladder -- any change to the
+state moves QSA's selections. **Not adopted**; patch 0020 stays as an opt-in for a memory-bound setup.
+
+**More f32 checkpoints** (`bench/session-attrib.sh`, the same 42-turn reika session as 2026-12-07, MAXTOK 8, ub 1024):
+
+| checkpoints | prompt tokens | prefill time | full re-prefills | checkpoint memory |
+|---|---|---|---|---|
+| 4 | 304,655 | 1,811 s | 2 | 252 MiB |
+| **8** | 273,606 (-10.2%) | 1,664 s (-8.1%) | 1 | 505 MiB |
+| 12 (f16 states; counts unaffected) | 269,256 (-11.6%) | 1,651 s (-8.8%) | 1 | 757 MiB at f32 |
+
+Six turns differ (15, 21, 25, 27, 38, 39); 4 -> 8 gets 88% of 12's saving, 12's extra is turns 38-39. Memory level
+mean 7.5 / 8.3 / 8.3, min 6 in all three. **serve.sh and the stack now run 8** (`CKPT_N`).
+
+## 2026-12-08: decode per-op profile at depth 0 / 16k (bench/decode-profile.sh)
+
+Real decode 35.06 ms/token at depth 0, 41.62 at 16k (served config, 24 tokens). Serialized profiler (ranking only):
+MUL_MAT 64-72%, a per-layer CPY of the DeltaNet state into the cache 7-10%, GATED_DELTA_NET ~2%, FLASH_ATTN_EXT 1.0 /
+3.3 ms, RMS_NORM ~2%, every other op ~1% or less; ~2,420 kernels/token. **The state CPY is a profiler artifact**: a
+trace in `ggml_metal_fusion_check_gdn_cache` shows GATED_DELTA_NET + CPY fused on all 30 layers in a normal run (the
+kernel writes the state straight into the cache); the profiler's one-op-per-command-buffer mode does not fuse.

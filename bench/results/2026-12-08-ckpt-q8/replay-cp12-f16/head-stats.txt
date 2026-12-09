@@ -1,0 +1,6 @@
+two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+two-stage head: 64 rows, mean 3536.9 us/row (top-N 71.0, exact rows 3145.4), mean candidates 463, faults/row major 72.0 minor 90.8, cache hit 62.9%
+two-stage head: 128 rows, mean 3200.1 us/row (top-N 67.4, exact rows 2781.2), mean candidates 468, faults/row major 70.8 minor 82.7, cache hit 69.8%
+two-stage head: 192 rows, mean 2994.4 us/row (top-N 70.0, exact rows 2665.4), mean candidates 465, faults/row major 61.1 minor 83.0, cache hit 74.6%
+two-stage head: 256 rows, mean 3025.4 us/row (top-N 74.5, exact rows 2703.7), mean candidates 465, faults/row major 54.2 minor 87.1, cache hit 78.3%
+two-stage head: 320 rows, mean 3001.3 us/row (top-N 81.3, exact rows 2563.9), mean candidates 460, faults/row major 55.6 minor 84.3, cache hit 80.3%
