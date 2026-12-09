@@ -250,3 +250,95 @@ kernel void rp_gu_4_tb(constant P & p [[buffer(0)]], device const uint2 * Qg [[b
         if (lane == 0) h[slot * p.N + n0 + r] = g / (1.0f + exp(-g)) * u;
     }
 }
+
+// ---- Kapitsa's IQ2_XXS decode (nace-ai/kapitsa src/kernels/iq.h, nh_x2_*), on stock's layout ----
+// A grid byte m (8/25/43) read as fp16 bits is the subnormal m * 2^-24; the 8 signs (7 stored + parity) are spread into
+// the halves' sign bits by one multiply each; the sub-block scale (0.5 + s) / 4 is the subnormal (2s + 1) 2^-24 times
+// 2^-3, so results are scaled by 2^45 at the end.
+inline uint4 kd_dec8(uint2 G, uint s7) {
+    const uint lo_m = (s7 * 0x20408010u) & 0x80808080u;
+    const uint hi_m = ((s7 * 0x02040800u) | (popcount(s7) << 7)) & 0x80808080u;
+    const uint lo = G.x ^ lo_m, hi = G.y ^ hi_m;
+    const uint M = 0x807F807Fu;
+    return uint4(lo & M, rotate(lo, 24u) & M, hi & M, rotate(hi, 24u) & M);
+}
+inline float kd_fma8(uint4 w, float4 xa, float4 xb, float d) {
+    const half2 w0 = as_type<half2>(w.x), w1 = as_type<half2>(w.y), w2 = as_type<half2>(w.z), w3 = as_type<half2>(w.w);
+    d = fma(float(w0.x), xa.x, d); d = fma(float(w1.x), xa.y, d); d = fma(float(w0.y), xa.z, d); d = fma(float(w1.y), xa.w, d);
+    d = fma(float(w2.x), xb.x, d); d = fma(float(w3.x), xb.y, d); d = fma(float(w2.y), xb.z, d); d = fma(float(w3.y), xb.w, d);
+    return d;
+}
+template <typename GT>
+inline float kd_dot32(uint2 aux, thread const float4 * xv, GT gt) {
+    float d = kd_fma8(kd_dec8(gt[aux.x & 0xFFu], extract_bits(aux.y, 0, 7)), xv[0], xv[1], 0.0f);
+    d = kd_fma8(kd_dec8(gt[extract_bits(aux.x, 8, 8)], extract_bits(aux.y, 7, 7)), xv[2], xv[3], d);
+    d = kd_fma8(kd_dec8(gt[extract_bits(aux.x, 16, 8)], extract_bits(aux.y, 14, 7)), xv[4], xv[5], d);
+    return kd_fma8(kd_dec8(gt[aux.x >> 24], extract_bits(aux.y, 21, 7)), xv[6], xv[7], d);
+}
+inline float kd_sub(uint auxy) { return float(as_type<half>(ushort((auxy >> 27) | 1u))); }
+constant constexpr float kKdScale = 35184372088832.0f;  // 2^45
+
+// stock layout and loop structure (nr0 4, nsg 2), only the per-sub-block arithmetic replaced
+template <bool TGT>
+inline void kd_stock_rows(constant P & p, device const char * W, device const float * y, uint slot, uint first_row,
+                          device const uint * ids, ushort tiisg, threadgroup uint2 * sg2, thread float * sumf) {
+    const int nb32 = (p.K / 256) * 8;
+    device const block_iq2_xxs * x = (device const block_iq2_xxs *) (W + (ulong) first_row * p.nb01 + (ulong) ids[slot] * p.estride);
+    float4 xv[8];
+    device const float4 * y4 = (device const float4 *) (y + 32 * tiisg);
+    for (int ib32 = tiisg; ib32 < nb32; ib32 += 32) {
+        for (short i = 0; i < 8; ++i) xv[i] = y4[i];
+        device const block_iq2_xxs * xr = x + ib32 / 8;
+        device const ushort * q2 = xr->qs + 4 * (ib32 % 8);
+        device const half * dh = &xr->d;
+        for (short row = 0; row < 4; row++) {
+            const uint2 aux = uint2(q2[0] | ((uint) q2[1] << 16), q2[2] | ((uint) q2[3] << 16));
+            const float dot = TGT ? kd_dot32(aux, xv, (const threadgroup uint2 *) sg2) : kd_dot32(aux, xv, (constant uint2 *) iq2xxs_grid);
+            sumf[row] = fma((float) dh[0] * kd_sub(aux.y), dot, sumf[row]);
+            dh += p.nb01 / 2;
+            q2 += p.nb01 / 2;
+        }
+        y4 += 8 * 32;
+    }
+}
+
+#define KD_LOAD_TG                                                                     \
+    threadgroup uint2 * sg2 = (threadgroup uint2 *) shmem;                             \
+    if (TGT) {                                                                         \
+        for (uint i = tid; i < 256; i += 64) sg2[i] = ((constant uint2 *) iq2xxs_grid)[i]; \
+        threadgroup_barrier(mem_flags::mem_threadgroup);                               \
+    }
+
+#define KD_ARGS threadgroup char * shmem [[threadgroup(0)]], uint3 tgpig [[threadgroup_position_in_grid]], \
+    ushort tiisg [[thread_index_in_simdgroup]], ushort sgitg [[simdgroup_index_in_threadgroup]], ushort tid [[thread_index_in_threadgroup]]
+
+template <bool TGT>
+inline void kd_mv_body(constant P & p, device const char * W, device const float * y, device float * dst, device const uint * ids,
+                       threadgroup char * shmem, uint3 tgpig, ushort tiisg, ushort sgitg, ushort tid) {
+    KD_LOAD_TG
+    const uint first_row = (tgpig.x * 2 + sgitg) * 4;
+    float sumf[4] = {0.f};
+    kd_stock_rows<TGT>(p, W, y, tgpig.z, first_row, ids, tiisg, sg2, sumf);
+    for (short r = 0; r < 4; ++r) { const float s = simd_sum(sumf[r]); if (tiisg == 0) dst[tgpig.z * p.N + first_row + r] = s * kKdScale; }
+}
+kernel void kd_mv_c(constant P & p [[buffer(0)]], device const char * W [[buffer(1)]], device const float * y [[buffer(2)]],
+                    device float * dst [[buffer(3)]], device const uint * ids [[buffer(4)]], KD_ARGS) {
+    kd_mv_body<false>(p, W, y, dst, ids, shmem, tgpig, tiisg, sgitg, tid);
+}
+kernel void kd_mv_tg(constant P & p [[buffer(0)]], device const char * W [[buffer(1)]], device const float * y [[buffer(2)]],
+                     device float * dst [[buffer(3)]], device const uint * ids [[buffer(4)]], KD_ARGS) {
+    kd_mv_body<true>(p, W, y, dst, ids, shmem, tgpig, tiisg, sgitg, tid);
+}
+// gate + up + SwiGLU, stock layout, Kapitsa decode, constant grid
+kernel void kd_gu_c(constant P & p [[buffer(0)]], device const char * Wg [[buffer(1)]], device const char * Wu [[buffer(2)]],
+                    device const float * y [[buffer(3)]], device float * h [[buffer(4)]], device const uint * ids [[buffer(5)]], KD_ARGS) {
+    threadgroup uint2 * sg2 = (threadgroup uint2 *) shmem;
+    const uint first_row = (tgpig.x * 2 + sgitg) * 4;
+    float a[4] = {0.f}, b[4] = {0.f};
+    kd_stock_rows<false>(p, Wg, y, tgpig.z, first_row, ids, tiisg, sg2, a);
+    kd_stock_rows<false>(p, Wu, y, tgpig.z, first_row, ids, tiisg, sg2, b);
+    for (short r = 0; r < 4; ++r) {
+        const float g = simd_sum(a[r]) * kKdScale, u = simd_sum(b[r]) * kKdScale;
+        if (tiisg == 0) h[tgpig.z * p.N + first_row + r] = g / (1.0f + exp(-g)) * u;
+    }
+}

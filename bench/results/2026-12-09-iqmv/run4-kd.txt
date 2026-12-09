@@ -1,0 +1,10 @@
+check stock (gate, up, swiglu) max|err| 0.000157 (max|h| 640) ok
+check kapitsa-decode cst sep   max|err| 9.25e-05 (max|h| 640) ok
+check kapitsa-decode tg  sep   max|err| 9.25e-05 (max|h| 640) ok
+check kapitsa-decode cst fused max|err| 9.25e-05 (max|h| 640) ok
+
+240 layers/cb, 9 reps, gate+up 4.33 MB/layer
+stock (gate, up, swiglu)   median   100.6 us/layer (min  100.2 max  100.7)   43.0 GB/s    +0.0% vs stock
+kapitsa-decode cst sep     median    86.8 us/layer (min   86.3 max   87.3)   49.8 GB/s   +15.8% vs stock
+kapitsa-decode tg  sep     median    78.5 us/layer (min   78.2 max   79.1)   55.1 GB/s   +28.1% vs stock
+kapitsa-decode cst fused   median    89.0 us/layer (min   88.5 max   89.2)   48.6 GB/s   +13.0% vs stock

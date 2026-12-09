@@ -1,0 +1,12 @@
+build-base 37.44 ms/token (128 tok) text 1a60be5496
+build      35.86 ms/token (128 tok) text 1a60be5496
+build      35.39 ms/token (128 tok) text 1a60be5496
+build-base 35.57 ms/token (128 tok) text 1a60be5496
+build-base 35.42 ms/token (128 tok) text 1a60be5496
+build      35.79 ms/token (128 tok) text 1a60be5496
+build      35.47 ms/token (128 tok) text 1a60be5496
+build-base 35.89 ms/token (128 tok) text 1a60be5496
+build-base 35.29 ms/token (128 tok) text 1a60be5496
+build      37.19 ms/token (128 tok) text 1a60be5496
+build      35.35 ms/token (128 tok) text 1a60be5496
+build-base 35.75 ms/token (128 tok) text 1a60be5496

@@ -955,3 +955,25 @@ With the arithmetic identical, the layout alone costs ~8%: keeping the fp16 scal
 cache line) beats a separate scale section. Fusing gate+up claws back ~3%, not enough. Constant-memory tables are the
 worst variant (divergent indices serialize), matching 2026-12-04's threadgroup-table result. Kapitsa's speed is not its
 layout; it is more likely its requantized always-on path and engine structure. **Expert kernels: closed** (fourth try).
+
+## 2026-12-09: Kapitsa's IQ2_XXS sign/subnormal decode -- 28% faster kernel, no end-to-end change (closed)
+
+Kapitsa's decode (src/kernels/iq.h `nh_x2_*`): a grid byte (8/25/43) read as fp16 bits is the subnormal m * 2^-24,
+exactly; the 8 signs (7 stored + parity) are spread into the halves' sign bits with one multiply per 4 values; the
+sub-block scale is the subnormal half (2s + 1) * 2^-24, and a row's sum is scaled by 2^45 at the end. Same values as
+the byte + sign-table decode, fewer ALU ops per weight. On STOCK's layout (only the arithmetic changes):
+
+- harness (`bench/iqmv`, IQMV_ONLY=kd), gate+up+SwiGLU per layer, two runs: stock 98.5 / 100.6 us -> grid in
+  threadgroup memory **76.6 / 78.5 us (+28%)**; grid in constant memory +16%; gate+up fused +13%.
+- in llama.cpp's `kernel_mul_mv_iq2_xxs_f32_impl` (diff kept as `bench/iqmv/llama-kd-decode.diff`, with an unbuilt
+  IQ2_XS port): test-backend-ops 88/88 MUL_MAT + 75/75 MUL_MAT_ID pass; `Q4_PERF=1` MUL_MAT_ID, ABAB: 2048 -> 512
+  57.2 / 57.6 -> **41.4 / 41.3 us**, 512 -> 2048 71.7 / 72.1 -> 57.0 / 55.5 us.
+- decode-path KL vs the old kernel (`bench/kd-kl.sh`, llama-perplexity -ub 1, wiki + code): identical to the old
+  kernel against itself (max 5e-5 = the .kld resolution, same top 100%).
+- **end to end** (`bench/kd-ab.sh`, served config, 128 greedy tokens, ABBA x3): old 37.44 35.57 35.42 35.89 35.29
+  35.75, new 35.86 35.39 35.79 35.47 37.19 35.35 ms/token -- medians 35.66 vs 35.63. Greedy text identical in all 12.
+
+The op-level saving (~0.8 ms/token predicted for 48 calls) does not reach the token. In the graph the routed-expert
+mat-vecs run concurrently with the shared expert's and the group is bandwidth-bound, so cheaper decode arithmetic does
+not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** Lesson
+for this stack: an isolated-kernel win has to be confirmed in the graph before porting it to more types.

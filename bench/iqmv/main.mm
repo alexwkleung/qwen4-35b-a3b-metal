@@ -120,7 +120,7 @@ int main(int argc, char ** argv) {
         id<MTLComputePipelineState> stock = pso("stock_mv"), sw = pso("swiglu");
         id<MTLCommandQueue> q = [dev newCommandQueue];
 
-        struct Arm { std::string name; std::string k; int nr; int nsg; bool fused; bool stock; };
+        struct Arm { std::string name; std::string k; int nr; int nsg; bool fused; bool stock; int kd = 0; };
         std::vector<Arm> arms = {
             {"stock (gate, up, swiglu)", "", 4, 2, false, true},
             {"rp nr4 tg  sep",  "rp_mv_4_tg", 4, 2, false, false},
@@ -134,9 +134,18 @@ int main(int argc, char ** argv) {
             {"rp nr4 cst fused", "rp_gu_4_c",  4, 2, true, false},
             {"rp nr4 stock-decode sep",   "rp_mv_4_tb", 4, 2, false, false},
             {"rp nr4 stock-decode fused", "rp_gu_4_tb", 4, 2, true, false},
+            {"kapitsa-decode cst sep",   "kd_mv_c",  4, 2, false, false, 1},
+            {"kapitsa-decode tg  sep",   "kd_mv_tg", 4, 2, false, false, 1},
+            {"kapitsa-decode cst fused", "kd_gu_c",  4, 2, true,  false, 1},
         };
         std::vector<id<MTLComputePipelineState>> psos;
         for (auto & a : arms) psos.push_back(a.stock ? stock : pso(a.k.c_str()));
+        if (getenv("IQMV_ONLY")) {  // e.g. IQMV_ONLY=kd: stock + the arms whose kernel name starts with it
+            std::vector<Arm> a2; std::vector<id<MTLComputePipelineState>> p2;
+            for (size_t i = 0; i < arms.size(); ++i)
+                if (arms[i].stock || arms[i].k.rfind(getenv("IQMV_ONLY"), 0) == 0) { a2.push_back(arms[i]); p2.push_back(psos[i]); }
+            arms = a2; psos = p2;
+        }
 
         auto run = [&](size_t ai, uint32_t nl) -> double {
             const Arm & a = arms[ai];
@@ -144,7 +153,28 @@ int main(int argc, char ** argv) {
             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoderWithDispatchType:MTLDispatchTypeConcurrent];
             for (uint32_t l = 0; l < nl; ++l) {
                 const NSUInteger io = (NSUInteger) l * SLOTS * 4;
-                if (a.stock) {
+                if (a.kd) {
+                    [enc setComputePipelineState:psos[ai]];
+                    [enc setBytes:&p length:sizeof p atIndex:0];
+                    [enc setThreadgroupMemoryLength:256 * 8 atIndex:0];
+                    if (a.fused) {
+                        [enc setBuffer:bWs[0] offset:0 atIndex:1]; [enc setBuffer:bWs[1] offset:0 atIndex:2];
+                        [enc setBuffer:by offset:0 atIndex:3]; [enc setBuffer:bh offset:0 atIndex:4];
+                        [enc setBuffer:bids offset:io atIndex:5];
+                        [enc dispatchThreadgroups:MTLSizeMake(N / 8, 1, SLOTS) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                    } else {
+                        [enc setBuffer:by offset:0 atIndex:2]; [enc setBuffer:bids offset:io atIndex:4];
+                        for (int m = 0; m < 2; ++m) {
+                            [enc setBuffer:bWs[m] offset:0 atIndex:1];
+                            [enc setBuffer:(m ? bu : bg) offset:0 atIndex:3];
+                            [enc dispatchThreadgroups:MTLSizeMake(N / 8, 1, SLOTS) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                        }
+                        [enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                        [enc setComputePipelineState:sw];
+                        [enc setBuffer:bg offset:0 atIndex:0]; [enc setBuffer:bu offset:0 atIndex:1]; [enc setBuffer:bh offset:0 atIndex:2];
+                        [enc dispatchThreads:MTLSizeMake(SLOTS * N, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                    }
+                } else if (a.stock) {
                     [enc setComputePipelineState:stock];
                     [enc setBytes:&p length:sizeof p atIndex:0];
                     [enc setBuffer:by offset:0 atIndex:2];
