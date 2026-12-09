@@ -1,0 +1,39 @@
+0.00.349.775 I load_tensors:          CPU model buffer size =     0.00 MiB
+0.00.349.775 I load_tensors:         MTL0 model buffer size =     0.00 MiB
+0.00.349.776 I load_tensors:          CPU model buffer size =     0.00 MiB
+0.00.352.586 I llama_context:        CPU  output buffer size =     0.95 MiB
+0.00.354.028 I llama_kv_cache:       MTL0 KV buffer size =     0.00 MiB
+0.00.354.030 I llama_kv_cache: size =  360.00 MiB ( 65536 cells,  10 layers,  1/1 seqs), K (q4_0):  180.00 MiB, V (q4_0):  180.00 MiB
+0.00.354.057 I init_rotation:       MTL0 rotation buffer size =     0.00 MiB
+0.00.354.117 I llama_memory_recurrent:       MTL0 RS buffer size =     0.00 MiB
+0.00.354.120 I llama_memory_recurrent: size =   63.09 MiB (     1 cells,  40 layers,  1 seqs  0 rs_seq), R (f32):    2.81 MiB, S (f32):   60.00 MiB, P (f32):    0.28 MiB
+0.00.354.505 I llama_kv_cache:       MTL0 KV buffer size =     0.00 MiB
+0.00.354.506 I llama_kv_cache: size =   90.00 MiB ( 65536 cells,  10 layers,  1/1 seqs), K (q4_0):   90.00 MiB, V (q4_0):    0.00 MiB
+0.00.354.537 I init_rotation:       MTL0 rotation buffer size =     0.00 MiB
+0.00.372.965 I sched_reserve:       MTL0 compute buffer size =   385.78 MiB
+0.00.372.970 I sched_reserve:        CPU compute buffer size =    73.19 MiB
+0.00.372.970 I sched_reserve:        CPU compute buffer size =    73.19 MiB
+0.00.373.290 I common_memory_breakdown_print: | memory breakdown [MiB] | total    free     self   model   context   compute    unaccounted |
+0.00.373.291 I common_memory_breakdown_print: |   - MTL0 (Apple M2)    | 14336 = 14335 + (11268 = 10364 +     518 +     385) +      -11268 |
+0.00.373.292 I common_memory_breakdown_print: |   - Host               |                  15067 = 14921 +       0 +     146                |
+0.01.538.453 I load_tensors:   CPU_Mapped model buffer size =   272.81 MiB
+0.01.538.453 I load_tensors:  MTL0_Mapped model buffer size = 10205.35 MiB
+0.01.538.454 I load_tensors:  MTL0_Mapped model buffer size =   159.14 MiB
+0.01.538.454 I load_tensors:   CPU_Mapped model buffer size = 14648.77 MiB
+0.01.543.659 I llama_context:        CPU  output buffer size =     0.95 MiB
+0.01.635.851 I llama_kv_cache:       MTL0 KV buffer size =   360.00 MiB
+0.01.635.862 I llama_kv_cache: size =  360.00 MiB ( 65536 cells,  10 layers,  1/1 seqs), K (q4_0):  180.00 MiB, V (q4_0):  180.00 MiB
+0.01.636.178 I init_rotation:       MTL0 rotation buffer size =     2.66 MiB
+0.01.643.511 I llama_memory_recurrent:       MTL0 RS buffer size =    63.09 MiB
+0.01.643.519 I llama_memory_recurrent: size =   63.09 MiB (     1 cells,  40 layers,  1 seqs  0 rs_seq), R (f32):    2.81 MiB, S (f32):   60.00 MiB, P (f32):    0.28 MiB
+0.01.661.657 I llama_kv_cache:       MTL0 KV buffer size =    90.00 MiB
+0.01.661.659 I llama_kv_cache: size =   90.00 MiB ( 65536 cells,  10 layers,  1/1 seqs), K (q4_0):   90.00 MiB, V (q4_0):    0.00 MiB
+0.01.662.016 I init_rotation:       MTL0 rotation buffer size =     2.50 MiB
+0.01.756.423 I sched_reserve:       MTL0 compute buffer size =   383.78 MiB
+0.01.756.426 I sched_reserve:        CPU compute buffer size =    73.19 MiB
+0.03.048.827 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free     self   model   context   compute    unaccounted |
+0.03.048.830 I common_memory_breakdown_print: |   - MTL0 (Apple M2)    | 14336 = 2909 + (11266 = 10364 +     518 +     383) +         159 |
+0.03.048.830 I common_memory_breakdown_print: |   - Host               |                 14994 = 14921 +       0 +      73                |
+0.03.049.523 D ~llama_context:       MTL0 compute buffer size is 383.7787 MiB, matches expectation of 383.7787 MiB
+0.03.049.526 D ~llama_context:        CPU compute buffer size is  73.1927 MiB, matches expectation of  73.1927 MiB
+0.03.049.527 D ~llama_context:        CPU compute buffer size is   0.0000 MiB, matches expectation of   0.0000 MiB

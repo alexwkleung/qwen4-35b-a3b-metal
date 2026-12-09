@@ -1,0 +1,42 @@
+The user wants an explanation of B-tree insertion, including node splits, and then a short Python implementation. This is a technical/educational request. I should be thorough but well-organized. Let me write a clear step-by-step explanation, then code.
+
+Key concepts to cover:
+- B-tree properties: every node has between t-1 and 2t-1 keys, t-1 to 2t children; all leaves at same depth; node size bounded by t.
+- Crucial design decision: B-trees split nodes *on the way down* (top-down), guaranteeing that when we reach a leaf, there's always room. This is the classic CLRS approach and is the cleanest.
+- Steps:
+  1. Start at root, split the root if it's full (so root always has at least one key when descending, and after split the tree height grows by 1). Note: root split means the node's "full" children are guaranteed room.
+  2. Traverse down: at each node, if the child to descend into is full, split it. Then choose the correct child based on comparisons.
+  3. At the leaf, if it's full, split it and move the median key up into the parent (which we know has room).
+  4. Insert the key into the leaf with binary search.
+
+Let me be careful about the exact invariants and the splitting procedure.
+
+Split procedure for a full node with 2t-1 keys and 2t children:
+- Take the median key at index t-1 (0-indexed).
+- Create a new node; the second half (keys t..2t-2, children t..2t-1) go into it.
+- The first half (keys 0..t-2, children 0..t-1) stays.
+- The median key is inserted into the parent, along with the new child pointer, at the appropriate sorted position.
+- Parent might have been full, so we split the parent first — which we can only do if we've processed bottom-up, OR we do it top-down so the parent was already ensured room before descending.
+
+Top-down approach: ensure the parent has room *before* descending into a full child. Then splitting the child never requires splitting the parent again.
+
+Let me write it carefully.
+
+```
+def insert(node, key):
+    if node.is_full():
+        split_child(node, node.t - 1)   # split the middle child
+    i = find child to descend
+    if node.is_leaf:
+        node.keys.insert(i, key)
+    else:
+        insert(node.children[i], key)
+```
+
+And split_child:
+
+```
+def split_child(node, i):
+    t = node.t
+    child = node.children[i]
+=====

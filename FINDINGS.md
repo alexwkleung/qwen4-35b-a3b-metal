@@ -1001,3 +1001,53 @@ trace net -0.3 ms/token (in-token gaps -0.57, idle before +0.32); wall medians 3
 +-1 ms spread; greedy text identical. **Not adopted**: ~1% and below the end-to-end floor. Every remaining piece is
 under 1 ms (re-score 0.7-0.9, `HEAD_RESIDENT=1` already cuts its disk-fault part), so further work buys <= 2-3%
 that cannot be verified end to end here.
+
+## 2026-12-09: MTP n_max 1 and where an MTP pass really goes (bench/mtp-n1.sh, mtp-profile.sh, kext-ops.py)
+
+**n_max 1, probabilistic, served config** (64k, ub 1024, 8 checkpoints; palindrome, two 600-token sampled answers per arm;
+NOT a fresh boot: 3.2-3.8 GB swap, browser open). n1kv = n1 + draft KV q4_0:
+
+| arm | prefill 8k | decode btree | decode edit | accepted | wired | min level |
+|---|---|---|---|---|---|---|
+| base | 252.9 / 256.9 | 26.25 / 26.83 | 26.34 / 25.97 | | 12.6 GiB | 7-8 |
+| n1 | 212.5 / 217.0 | 25.72 / 26.31 | 26.65 / 26.68 | 76% / 83% | 13.6-13.8 | 4 |
+| n1kv | 215.4 / 218.8 | 26.23 / 26.67 | 25.61 / 26.45 | 76% / 77% | 13.6 | 4 |
+
+Decode is a wash at ~1.8 tokens per pass; prefill -15%, +1.0 GiB. Not adopted.
+
+**Pass timeline** (PTRACE build = bench/mtp-ptrace.diff; 16k ctx because 64k tripped the memory watchdog; medians, ms):
+pass 37.7 base vs 66.6 n1; target GPU busy 34.4 vs **54.3**; both draft-context calls 5.0 GPU; head re-score 0.6 vs 2.2.
+- **The cost is the 2-token verify (+20 ms), not the draft calls.** This contradicts batch-cost.sh (2026-12-08), whose
+  "2nd token +0.9 ms" does not hold in the decode loop (its n=1 pass was 67 ms, not a ~40 ms step; cause not checked).
+  Its "verify cost is not the obstacle" conclusion is withdrawn.
+- **Why**: ggml-metal reads the weights once for 2-3 rows only for Q8_0/BF16/Q4_0-like types; K-quants need >= 4 rows and
+  otherwise run one mat-vec per row. Op times 1 -> 2 rows: qkvz Q4_K 157 -> 276 us (x30), ssm_out Q6_K 63 -> 111 (x30),
+  hc_gate Q4_K 14.6 -> 27.2 (x80), head Q2_K 2257 -> 4437; Q8_0 at the ssm_out shape 95.6 -> 96.0. About 8 ms per pass
+  of repeated reads; routed experts add ~8 ms more (the two tokens mostly pick different experts).
+- **Upstream's shared-read kernels do not fix it** (GGML_METAL_KEXT_MIN=2): Q4_K and Q2_K get SLOWER (qkvz 276-307 -> 368-397,
+  head 4437 -> 6436-6880), Q6_K unchanged. They unpack 16 weights at a time and re-decode block headers.
+- Open: a 2-row version of the plain K-quant kernels (unpack once, two accumulators). Ceiling if all ~8 ms goes: pass
+  ~58 ms, ~+14-18% decode. Unknown: at 1 row Q4_K is bandwidth-bound, at 2 rows the arithmetic may become the limit.
+- **The +1 GiB**: blk.40 weights 463 MiB + draft compute buffer 330 + draft KV 45. **Prefill**, first 1024-token ubatch: target
+  GPU 3562 -> 3796 ms (graph 5510 -> 6864 nodes; cause not isolated), draft layer ~197 ms.
+
+## 2026-12-09: 2-row Q4_K mat-vec (GGML_METAL_Q4K_R2=1, in bench/mtp-ptrace.diff) -- works, too small to rescue MTP (closed)
+
+`kernel_mul_mv_q4_K_f32_r2`: the stock Q4_K arithmetic with each block read and unpacked once for 2 src1 rows (float2
+accumulators). MUL_MAT q4_K tests pass against the CPU for all three variants. Op times, us, 25 s cooldowns, repeats within ~1%:
+
+| 2 rows | qkvz 2048 -> 12288 | hc_gate 256 -> 8192 | 4096 -> 2048 |
+|---|---|---|---|
+| stock (one mat-vec per row) | 272.5 / 271.2 | 27.5 / 27.4 | 89.6 / 88.9 |
+| **shared read (V=0, nr0 2)** | **224.6 / 225.5** | 20.6 / 20.4 | 73.2 / 73.9 |
+| 16 weights of 2 subblocks per lane (V=2) | 291.7 / 291.3 | 19.5 / 19.3 | 94.0 / 94.1 |
+| (one row, stock) | 154.8 | 15.3 | 46.4 |
+
+Vectorised nibble unpacking (V=1) and other nr0 were slower on the large shapes. The shared read recovers ~40% of the repeated-read cost.
+
+**In the graph** (mtp-profile.sh, n_max 1, 16k ctx, stock / r2 / r2 / stock, 300 tokens, same 128/170 drafts accepted): target GPU
+54.78 / **52.50 / 52.58** / 54.88 ms per pass, decode 25.83 / **26.67 / 26.48** / 25.66 t/s: +3% over stock MTP, ~+2% over
+no speculation (26.05, n=1, earlier the same day). Extending it to Q6_K and Q2_K at the same efficiency would save ~1.5 ms more,
+i.e. ~+4% over base in total (estimate). Against that MTP costs -15% prefill (~0.7 ms per prompt token) and +1 GiB wired, so a turn
+would need roughly one generated token per two prompt tokens processed just to break even. **MTP closed at the served config**;
+the kernel is kept as a diff, not a patch: without speculation nothing runs 2-row batches.

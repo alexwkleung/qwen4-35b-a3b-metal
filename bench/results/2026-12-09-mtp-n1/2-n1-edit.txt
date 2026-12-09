@@ -1,0 +1,61 @@
+The bug: the function never appends the remaining elements from whichever list still has elements after the loop ends. So merge drops the tail.
+
+Let me write the fix, type hints, docstring, and three pytest tests.
+
+Also should I mention the else branch is stable (b comes first on ties) — that's a design choice, could mention using <= for stability with a first-list priority. Let's note it.
+
+Provide corrected function:
+
+```python
+from typing import Any, List, Sequence, Union
+
+def merge(a: Sequence[Any], b: Sequence[Any]) -> list:
+    ...
+```
+
+Better: use `list[Any] | list[int]`? Simpler: `Sequence[Any] -> list[Any]`. Or TypeVar with same type.
+
+Let me write tests:
+
+1. Basic merge of two sorted lists.
+2. Merge with one empty list.
+3. Merge where tail elements are in a / b — regression test for the bug.
+
+Maybe also stability test. Three tests requested; I'll do the three main ones, possibly mention a fourth stability test optionally. Let's keep exactly three but pick the most valuable: (1) both non-empty interleaved, (2) one empty input, (3) trailing elements (regression). Could add stability as a bonus.
+
+Let me write out.
+=====
+## The bug
+
+The `while` loop stops as soon as **one** of the lists is exhausted, but the function returns immediately after the loop. The remaining (tail) elements of the longer list are never appended, so `merge` silently drops data.
+
+```python
+merge([1, 2, 3, 4], [5, 6])   # -> [1, 2, 3, 4]   expected [1, 2, 3, 4, 5, 6]
+merge([], [9])               # -> []             expected [9]
+```
+
+It only works correctly when both lists happen to end at the same time.
+
+## Corrected function
+
+```python
+from typing import Sequence
+
+
+def merge(a: Sequence, b: Sequence) -> list:
+    """Return the sorted concatenation of two already-sorted sequences.
+
+    Both inputs must be sorted in ascending order. Elements are taken in
+    ascending order; when a value from `a` ties with a value from `b`, the
+    element from `a` is emitted first, making this merge *stable* with
+    respect to `a` preceding `b`.
+
+    Args:
+        a: First sorted sequence (list, tuple, etc.).
+        b: Second sorted sequence (list, tuple, etc.).
+
+    Returns:
+        A new list containing all elements of `a` and `b` in ascending order.
+
+    Examples:
+        >>> merge([1, 3

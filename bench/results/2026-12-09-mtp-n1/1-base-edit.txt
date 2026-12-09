@@ -1,0 +1,56 @@
+The user gave a merge function that's missing the final tail handling — it only appends remaining elements from one list when the other is exhausted. Let me explain the bug and give the corrected function.
+
+The classic merge (for merge sort) needs to drain the remaining elements. Also `while i < len(a) and j < len(b)` stops when either is exhausted, discarding the rest.
+
+Let me write it up.
+
+Bug: missing post-loop cleanup; result drops remaining items.
+
+Corrected:
+
+```python
+from typing import Sequence, TypeVar, Any
+
+T = TypeVar("T")
+
+def merge(a: Sequence[T], b: Sequence[T]) -> list[T]:
+    ...
+```
+
+Actually for a merge of comparable items, use `list[T]`. Type hint: `Sequence[T]` and return `list[T]`. Or `Iterable[T]`—but len() requires sized, so `Sequence[T]` or `Iterable` converted. Let's use `Sequence[T]`.
+
+Tests:
+1. Basic merge of two sorted lists.
+2. One empty list case (each).
+3. Duplicates / stability + tail cases where one list is a prefix of the other.
+
+Also should mention stability: with `a[i] < b[j]`, ties go to b — for merge sort stability, you'd want `a[i] <= b[j]`. Hmm, that's a subtle point worth mentioning: if used in merge sort, `<` breaks stability (takes from b when equal). Should I mention? Yes, as a secondary note — the corrected function could use `<=` to preserve stability, and a test could check that. But careful: changing to `<=` changes nothing for correctness of merge, only tie-breaking. I'll mention it and use `<=` so the merge is stable, with a test verifying stability.
+
+Let me write the code.
+
+```python
+from typing import Sequence, TypeVar
+
+T = TypeVar("T")
+
+
+def merge(a: Sequence[T], b: Sequence[T]) -> list[T]:
+    """Merge two already-sorted sequences into one sorted list.
+
+    Runs in O(len(a) + len(b)) time and uses O(1) extra space beyond the
+    result.  The merge is stable: when an element of ``a`` compares equal
+    to an element of ``b``, the one from ``a`` comes first, preserving the
+    relative order of equal elements (which merge sort relies on).
+
+    Args:
+        a: First sorted sequence.
+        b: Second sorted sequence.
+
+    Returns:
+        A new list containing every element of ``a`` and ``b``, sorted
+        non-decreasingly according to ``<``.
+
+    Raises:
+        TypeError: if elements from ``a`` and ``b`` are not comparable.
+    """
+=====
