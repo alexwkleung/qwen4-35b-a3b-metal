@@ -1332,3 +1332,19 @@ Tests the 12-09 hypothesis. `bench/qos-cool.sh`, one binary (series 0001-0024 + 
 - The low/high server CPU levels still appear in all three arms (4.7-5.6 vs 7.1-10.1 ms/token), and low-CPU requests are again mostly the faster ones (34.85-35.18 vs 35.35-35.86 on
   later requests; one slow default server is the exception). Priority does not select the level. Cause still unknown; not pursued (<= 1 ms cool, and CPU is < 1.5 W when hot, section above).
 - Not adopted; `bench/qos.diff` is kept for the record, the served build does not contain it.
+
+## 2026-12-10: first real-log check of pinned checkpoints + slot swap (patches 0023/0024): sheds no longer restore from 0
+
+`bench/reika-reread.py` (new group: sessions from 2026-12-10 09:13 UTC), 3 real reika sessions, 2.26 h of model time:
+
+| | prefill share | sheds: n, mean re-read, mean s, restored from 0, change point - restore | note turns: n, median / mean re-read, mean s, share |
+|---|---|---|---|
+| oldest-first, 4 checkpoints (before 12-08) | 42% | 70, 35,307, 246.5, 70, 11,810 tokens | 735, 620 / 1,451, 10.7, 8.5% |
+| spread, 4 checkpoints (the regression) | 63% | 19, 31,929, 214.7, 14, 8,034 | 241, 9,654 / 9,854, 68.6, 44.4% |
+| **oldest-first + pins + slot swap** | 40% | **8, 22,919, 143.4, 0, -345** | 71, 842 / 1,053, 7.4, 6.5% |
+
+- **Pins work on real sheds**: all 8 restored at a checkpoint next to the change point (mean 345 tokens before it); re-read -35%, time -42% against the pre-spread baseline. n = 8, one user, 3 sessions.
+  Sheds are still 14.1% of model time: the change points are early, so most of the prompt after them must be read again whatever the checkpoint.
+- **The note-turn regression is gone**: back at the pre-spread level.
+- **Slot swap: no evidence either way.** No note turn restored from 0 (12 of 735 before, 9 of them subagent returns), but at that rate ~1 was expected in 71. Needs a session with a long subagent run.
+- User report, same sessions: a little more stable than before the spread regression (anecdotal).

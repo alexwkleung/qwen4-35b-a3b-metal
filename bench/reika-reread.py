@@ -1,12 +1,13 @@
 """Re-read prompt tokens per cause from reika debug logs (run inside the log dir; prints aggregates only). re-read = previous prompt + reply - cache_n.
-Dates split the checkpoint settings: spread eviction live 2026-12-08 03:40 UTC, 8 checkpoints 2026-12-09 07:22 UTC."""
+Dates split the checkpoint settings: spread eviction live 2026-12-08 03:40 UTC, 8 checkpoints 2026-12-09 07:22 UTC,
+oldest-first + pinned checkpoints (0023) + slot swap (0024) 2026-12-10 09:13 UTC."""
 import re,glob,statistics as st,collections
-G={"before spread":collections.defaultdict(list),"spread, 4 ckpt":collections.defaultdict(list),"spread, 8 ckpt":collections.defaultdict(list)}
+G={"before spread":collections.defaultdict(list),"spread, 4 ckpt":collections.defaultdict(list),"spread, 8 ckpt":collections.defaultdict(list),"pins + slot swap":collections.defaultdict(list)}
 D=collections.defaultdict(float);PF=collections.defaultdict(float)
 for f in sorted(glob.glob("2026-12-*.log")):
     s=open(f,errors="replace").read()
     if "qwen4" not in s.lower() or s.count("prefix-cache round")<6: continue
-    g="before spread" if f<"2026-12-08T03-40" else "spread, 4 ckpt" if f<"2026-12-09T07-22" else "spread, 8 ckpt"
+    g="before spread" if f<"2026-12-08T03-40" else "spread, 4 ckpt" if f<"2026-12-09T07-22" else "spread, 8 ckpt" if f<"2026-12-10T09-13" else "pins + slot swap"
     prev=cause=None
     for l in s.split("\n"):
         m=re.search(r"prefix-cache round=\d+.*?cause=(\S+) stable=(\d+)/(\d+)c",l)
