@@ -9,3 +9,7 @@ bench/results/*/corpus.txt
 bench/iqmv/iqmv
 bench/coldread/coldread
 bench/results/*/*.trace
+bench/pleread/pleread
+bench/opsoak/opsoak
+bench/opsoak/opsoak-q2k
+bench/opsoak/headmv

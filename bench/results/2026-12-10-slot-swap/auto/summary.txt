@@ -1,0 +1,55 @@
+b249a9fe9c6eda7bed4e6ec7450da4f6b852953a  /Users/alex/git/llama.cpp-q4ovl/arms/server-swap
+== ref
+main           cache_n      0  prompt_n  43687   325.37 s
+main return    cache_n  43662  prompt_n   1042    11.41 s
+main next      cache_n  44679  prompt_n    956     9.06 s
+main shed      cache_n   3371  prompt_n  25898   159.95 s
+min memory level 6, total = 4096.00M  used = 3283.56M  free = 812.44M  (encrypted), files left 0
+== swap
+main           cache_n      0  prompt_n  43687   263.50 s
+side0          cache_n      0  prompt_n   8458    59.05 s
+side0          cache_n   8454  prompt_n    922     6.78 s
+side0          cache_n   9372  prompt_n    946     6.60 s
+side1          cache_n      0  prompt_n   8325    48.94 s
+side1          cache_n   8321  prompt_n    843     5.53 s
+side1          cache_n   9160  prompt_n    863     5.72 s
+side2          cache_n      0  prompt_n   8159    46.34 s
+side2          cache_n   8155  prompt_n    879     5.80 s
+side2          cache_n   9030  prompt_n    864     6.15 s
+main return    cache_n  43662  prompt_n   1042    10.06 s
+main next      cache_n  44679  prompt_n    956     6.45 s
+main shed      cache_n   3371  prompt_n  25898   153.95 s
+files while running:
+total 3567888
+-rw-------@ 1 alex  staff  604152404 Dec 10 00:53 slot-swap-8085-1.bin
+-rw-------@ 1 alex  staff  602013064 Dec 10 00:54 slot-swap-8085-2.bin
+-rw-------@ 1 alex  staff  601077556 Dec 10 00:55 slot-swap-8085-3.bin
+min memory level 6, total = 4096.00M  used = 3549.88M  free = 546.12M  (encrypted), files left 0
+slot swap: saved 43694 tokens, 870 MiB in 3128 ms
+slot swap: saved 10325 tokens, 576 MiB in 1199 ms
+slot swap: saved 10030 tokens, 574 MiB in 1018 ms
+slot swap: saved 9901 tokens, 573 MiB in 1603 ms
+slot swap: restored 43694 tokens in 775 ms
+== noswap
+main           cache_n      0  prompt_n  43687   266.31 s
+side0          cache_n      0  prompt_n   8458    47.86 s
+side0          cache_n   8454  prompt_n    922     5.97 s
+side0          cache_n   9372  prompt_n    946     6.40 s
+side1          cache_n      0  prompt_n   8325    49.06 s
+side1          cache_n   8321  prompt_n    843     6.10 s
+side1          cache_n   9160  prompt_n    863     6.12 s
+side2          cache_n      0  prompt_n   8159    51.01 s
+side2          cache_n   8155  prompt_n    879     5.99 s
+side2          cache_n   9030  prompt_n    864     6.32 s
+main return    cache_n      0  prompt_n  44704   264.60 s
+main next      cache_n  44679  prompt_n    956     6.60 s
+main shed      cache_n   3371  prompt_n  25898   169.96 s
+min memory level 6, total = 5120.00M  used = 3633.88M  free = 1486.12M  (encrypted), files left 0
+main         swap    cache_n 0 vs ref 0, 263.5 vs 325.37 s, steps bit-identical 8/8
+main         noswap  cache_n 0 vs ref 0, 266.31 vs 325.37 s, steps bit-identical 8/8
+main return  swap    cache_n 43662 vs ref 43662, 10.06 vs 11.41 s, steps bit-identical 8/8
+main return  noswap  cache_n 0 vs ref 43662, 264.6 vs 11.41 s, steps bit-identical 0/8
+main next    swap    cache_n 44679 vs ref 44679, 6.45 vs 9.06 s, steps bit-identical 8/8
+main next    noswap  cache_n 44679 vs ref 44679, 6.6 vs 9.06 s, steps bit-identical 0/8
+main shed    swap    cache_n 3371 vs ref 3371, 153.95 vs 159.95 s, steps bit-identical 8/8
+main shed    noswap  cache_n 3371 vs ref 3371, 169.96 vs 159.95 s, steps bit-identical 8/8

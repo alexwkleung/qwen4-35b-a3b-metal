@@ -40,6 +40,6 @@ else:
 PY
   kill $SP 2>/dev/null; wait $SP 2>/dev/null
 }
-run soak "$W/server-base" $SOAK
+run soak "$W/server-${SOAKARM:-base}" $SOAK
 i=0; for a in ${ARMS:-base kd kd base base kd kd base base kd kd base}; do i=$((i+1)); run $i-$a "$W/server-$a" 0; done
 echo "DONE $(date '+%T')" | tee -a "$R/log.md"

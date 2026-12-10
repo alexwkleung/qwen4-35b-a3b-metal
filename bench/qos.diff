@@ -1,0 +1,57 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 56943f0..9c5dee9 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -2761,6 +2761,7 @@ static bool ggml_thread_apply_priority(int32_t prio) {
+ #elif defined(__APPLE__)
+ #include <sys/types.h>
+ #include <sys/resource.h>
++#include <pthread/qos.h>
+ 
+ static bool ggml_thread_apply_affinity(const bool * mask) {
+     // Not supported on Apple platforms
+@@ -2770,6 +2771,14 @@ static bool ggml_thread_apply_affinity(const bool * mask) {
+ 
+ static bool ggml_thread_apply_priority(int32_t prio) {
+     struct sched_param p;
++    {
++        // experiment: LLAMA_QOS=1 puts ggml worker threads at user-interactive
++        static int qos = -1;
++        if (qos < 0) { const char * q = getenv("LLAMA_QOS"); qos = q ? atoi(q) : 0; }
++        if (qos > 0 && qos_class_self() != QOS_CLASS_USER_INTERACTIVE) {
++            pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
++        }
++    }
+     int32_t policy = SCHED_OTHER;
+     switch (prio) {
+         // TODO: there seems to be no way to set lower prio on Apple platforms
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index de5bea8..f39f927 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -25,6 +25,9 @@
+ #if defined(_WIN32)
+ #include <windows.h>
+ #endif
++#if defined(__APPLE__)
++#include <pthread/qos.h>
++#endif
+ 
+ static std::function<void(int)> shutdown_handler;
+ static std::atomic_flag is_terminating = ATOMIC_FLAG_INIT;
+@@ -875,6 +878,15 @@ int llama_server(int argc, char ** argv) {
+     signal(SIGPIPE, SIG_IGN);
+ #endif
+ 
++#if defined(__APPLE__)
++    // experiment: LLAMA_QOS=1 raises this thread (it runs the decode loop) to user-interactive; LLAMA_QOS=0 only logs the class
++    if (const char * q = getenv("LLAMA_QOS")) {
++        const unsigned before = (unsigned) qos_class_self();
++        const int rc = atoi(q) ? pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) : 0;
++        fprintf(stderr, "LLAMA_QOS=%s: main thread qos 0x%x -> 0x%x (rc %d)\n", q, before, (unsigned) qos_class_self(), rc);
++    }
++#endif
++
+     // own arguments required by this example
+     common_params params;
+ 

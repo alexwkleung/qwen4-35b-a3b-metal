@@ -1,0 +1,10 @@
+fill 45000 tokens 234 s
+save: 1.24 s, 501 MiB, level 12 -> min 11, swap 0.00M
+restore: 0.34 s, 501 MiB, level 12 -> min 12, swap 0.00M
+append, restored: steps bit-identical 16/16, cache_n 45000 vs 45000, prompt_n 200 vs 200
+restore: 0.13 s, 501 MiB, level 12 -> min 12, swap 0.00M
+rewind, restored: steps bit-identical 16/16, cache_n 44996 vs 44996, prompt_n 201 vs 201
+side conversation 5000 tokens, cache_n 0
+restore: 0.34 s, 501 MiB, level 12 -> min 11, swap 0.00M
+append, restored after a side conversation: steps bit-identical 16/16, cache_n 45000 vs 45000, prompt_n 200 vs 200
+sanity: different text must differ: steps bit-identical 0/16, cache_n 45000 vs 44996, prompt_n 200 vs 201

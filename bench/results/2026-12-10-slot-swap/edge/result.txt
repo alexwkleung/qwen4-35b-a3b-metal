@@ -1,0 +1,67 @@
+7a952faec30cef3b1be2a5b36781e3cb6f341160  /Users/alex/Git/qwen4-35b-a3b-metal/llama.cpp/build/bin/llama-server
+  main                         cache_n      0  prompt_n  11110    70.8 s
+  sub0 first                   cache_n      0  prompt_n  10581    65.1 s
+  sub1 first                   cache_n      0  prompt_n  11614    72.7 s
+  sub2 first                   cache_n      0  prompt_n  12241    81.3 s
+  sub3 first                   cache_n      0  prompt_n  11584    65.5 s
+  sub0 round 0                 cache_n  10577  prompt_n    810     5.8 s
+  sub1 round 0                 cache_n  11610  prompt_n    763     6.4 s
+  sub2 round 0                 cache_n  12237  prompt_n    780     7.5 s
+  sub3 round 0                 cache_n  11580  prompt_n    784     7.4 s
+  sub0 round 1                 cache_n  11383  prompt_n    671     7.6 s
+  sub1 round 1                 cache_n  12369  prompt_n    790     8.2 s
+  sub2 round 1                 cache_n  13013  prompt_n    793     7.3 s
+  sub3 round 1                 cache_n  12360  prompt_n    734     6.7 s
+PASS 4 interleaved subagents all restored
+  main return                  cache_n  11095  prompt_n    666     6.9 s
+PASS main restored after them
+PASS at most 4 files (4)
+  sub0                         cache_n  12050  prompt_n    709     9.9 s
+  main, state cut in half      cache_n      0  prompt_n  12436    78.1 s
+    459 MiB -> 20 MiB
+PASS state cut in half: processed again
+  sub0                         cache_n  12755  prompt_n    758     6.5 s
+  main, checkpoints cut off    cache_n      0  prompt_n  13205    85.7 s
+    464 MiB -> 454 MiB
+PASS checkpoints cut off: processed again
+  sub0                         cache_n  13509  prompt_n    757     6.5 s
+PASS kill -9 leaves files (4)
+PASS no leftover files once the server is up, before any request
+  fresh server                 cache_n      0  prompt_n  12436    68.3 s
+PASS case 0: logprobs identical to a fresh server, 8/8
+PASS no leftover files once the server is up, before any request
+  fresh server                 cache_n      0  prompt_n  13205    78.9 s
+PASS case 1: logprobs identical to a fresh server, 8/8
+ALL PASS
+slot swap: saved 11117 tokens, 392 MiB in 1134 ms
+slot swap: saved 10588 tokens, 326 MiB in 698 ms
+slot swap: saved 11621 tokens, 333 MiB in 1525 ms
+slot swap: saved 12248 tokens, 337 MiB in 543 ms
+slot swap: saved 11591 tokens, 333 MiB in 560 ms
+slot swap: restored 10588 tokens in 229 ms
+slot swap: saved 11394 tokens, 457 MiB in 889 ms
+slot swap: restored 11621 tokens in 244 ms
+slot swap: saved 12380 tokens, 464 MiB in 758 ms
+slot swap: restored 12248 tokens in 240 ms
+slot swap: saved 13024 tokens, 469 MiB in 1016 ms
+slot swap: restored 11591 tokens in 229 ms
+slot swap: saved 12371 tokens, 464 MiB in 1158 ms
+slot swap: restored 11394 tokens in 402 ms
+slot swap: saved 12061 tokens, 588 MiB in 1425 ms
+slot swap: restored 12380 tokens in 420 ms
+slot swap: saved 13166 tokens, 596 MiB in 1371 ms
+slot swap: restored 13024 tokens in 327 ms
+slot swap: saved 13813 tokens, 600 MiB in 1110 ms
+slot swap: restored 12371 tokens in 380 ms
+slot swap: saved 13101 tokens, 595 MiB in 1011 ms
+slot swap: restored 11117 tokens in 358 ms
+slot swap: saved 11768 tokens, 460 MiB in 1317 ms
+slot swap: restored 12061 tokens in 710 ms
+slot swap: saved 12766 tokens, 593 MiB in 1992 ms
+slot swap: restore failed (cannot read the saved state), processing the prompt again
+slot swap: saved 12443 tokens, 465 MiB in 1188 ms
+slot swap: restored 12766 tokens in 443 ms
+slot swap: saved 13520 tokens, 598 MiB in 1064 ms
+slot swap: restored 12443 tokens in 277 ms
+slot swap: saved 13212 tokens, 533 MiB in 1092 ms
+slot swap: restored 13520 tokens in 435 ms

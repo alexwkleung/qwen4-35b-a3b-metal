@@ -1,0 +1,36 @@
+7a952faec30cef3b1be2a5b36781e3cb6f341160  /Users/alex/Git/qwen4-35b-a3b-metal/llama.cpp/build/bin/llama-server
+== ref
+main           cache_n      0  prompt_n  43687   260.38 s
+main return    cache_n  43662  prompt_n   1042     7.37 s
+main next      cache_n  44679  prompt_n    956     7.33 s
+main shed      cache_n   3371  prompt_n  25898   153.88 s
+min memory level 6, total = 5120.00M  used = 3916.19M  free = 1203.81M  (encrypted), files left 0
+== swap
+main           cache_n      0  prompt_n  43687   259.79 s
+side0          cache_n      0  prompt_n   8458    51.17 s
+side0          cache_n   8454  prompt_n    922     7.46 s
+side0          cache_n   9372  prompt_n    946     9.50 s
+side1          cache_n      0  prompt_n   8325    54.62 s
+side1          cache_n   8321  prompt_n    843     7.52 s
+side1          cache_n   9160  prompt_n    863     6.51 s
+side2          cache_n      0  prompt_n   8159    56.26 s
+side2          cache_n   8155  prompt_n    879     8.79 s
+side2          cache_n   9030  prompt_n    864     8.20 s
+main return    cache_n  43662  prompt_n   1042    10.87 s
+main next      cache_n  44679  prompt_n    956     8.35 s
+main shed      cache_n   3371  prompt_n  25898   167.64 s
+files while running:
+total 3571376
+-rw-------@ 1 alex  staff  604152404 Dec 10 01:54 slot-swap-8085-1.bin
+-rw-------@ 1 alex  staff  602013064 Dec 10 01:56 slot-swap-8085-2.bin
+-rw-------@ 1 alex  staff  601077556 Dec 10 01:57 slot-swap-8085-3.bin
+min memory level 6, total = 5120.00M  used = 3993.12M  free = 1126.88M  (encrypted), files left 0
+slot swap: saved 43694 tokens, 870 MiB in 2333 ms
+slot swap: saved 10325 tokens, 576 MiB in 2973 ms
+slot swap: saved 10030 tokens, 574 MiB in 1743 ms
+slot swap: saved 9901 tokens, 573 MiB in 1657 ms
+slot swap: restored 43694 tokens in 656 ms
+main         swap    cache_n 0 vs ref 0, 259.79 vs 260.38 s, steps bit-identical 8/8
+main return  swap    cache_n 43662 vs ref 43662, 10.87 vs 7.37 s, steps bit-identical 8/8
+main next    swap    cache_n 44679 vs ref 44679, 8.35 vs 7.33 s, steps bit-identical 8/8
+main shed    swap    cache_n 3371 vs ref 3371, 167.64 vs 153.88 s, steps bit-identical 8/8

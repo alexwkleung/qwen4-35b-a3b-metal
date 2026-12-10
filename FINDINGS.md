@@ -1100,7 +1100,7 @@ equal up to rounding, not bit-identical. `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1`
 - **Private async-copy instructions** (`air.simdgroup_async_copy`): the macOS 26 runtime compiler rejects them.
 
 **Open leads, unmeasured** (estimates; the QSA indexer lead became patch 0022, below): CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
-in mtp-profile's log); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
+in mtp-profile's log; measured and closed, last section); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
 
 ## 2026-12-09: patch 0022 -- QSA block search in place, 2 tokens per tile (ADOPTED, bit-identical)
 
@@ -1135,3 +1135,216 @@ Each QSA layer scores every 4-cell block against the query (LIGHTNING_INDEXER, l
   slowdown are far more precise than the total.
 - Not ours: `test-backend-ops -o FLASH_ATTN_EXT` aborts after 5,360 passing cases, before and after this patch, on an assert that plain upstream
   contains (K/V row lists of unpadded length); this model's graph does not use row lists.
+
+## 2026-12-09: GPU idle on short agent turns -- 0.1-0.4 s per turn, no single cause, nothing worth patching (closed)
+
+`bench/short-prefill.sh` (+ `.py`, trace build `short-prefill.diff`): a real tool-calling loop, served config but `-c 40960`, 18-26k tokens deep, the
+model's own replies fed back, new text every turn. Turn sizes from 1,121 real Qwen4 reika turns (tool-result characters / 3.3: p10 75, p25 194,
+median 692, p75 1,853). Request sent -> first streamed token, mean of 3 turns per size, one run, Chrome open, memory level 8 and 2.5 GB swap at the end:
+
+| target size (actual new tokens) | first token | GPU idle | n-gram reads | template + tokenize | last 4-token pass |
+|---|---|---|---|---|---|
+| 75 (76-79) | 0.74 s | 110 ms | 8 ms | 40 ms | 76 ms |
+| 200 (190-201) | 1.18 s | 131 ms | 17 ms | 47 ms | 81 ms |
+| 700 (642-672) | 2.88 s | 151 ms | 60 ms | 32 ms | 83 ms |
+| 1850 (1519-1678) | 6.87 s | 384 ms | 237 ms | 44 ms | 79 ms |
+
+(The last three columns are wall time; the 4-token pass is mostly GPU time, so it is not part of "idle".) The rest of the idle time is the 1-2
+checkpoint copies (~10-60 ms per turn) and graph build + allocation (~10-30 ms). The cache matched on every turn: no restores, no re-prefill.
+
+- **N-gram reads are the only part that grows**: ~0.1-0.2 ms per new token. In a long prefill they hide behind the previous ubatch; a turn's first ubatch
+  has nothing to hide behind, and above 1,028 tokens the checkpoint split makes the server wait before the last 1,024 tokens too. The old 0.2 s / 0.5 s are
+  consistent with this: the first full ubatches after a load spent 0.5-0.7 s here, later ones 0.1-0.3 s.
+- **They cannot be issued faster** (`bench/pleread`, no model, cold random pages of the real table): the current single-threaded madvise takes ~17 us per page at
+  2,500 pages; madvise on 4-16 threads or plain reads on 8-64 threads were at best ~7% better, several worse. That is ~1 GB/s of 16 KB reads.
+- **Starting them earlier** (hash the new tokens right after tokenizing, read in the background) would be exact. Estimated ~0.19 s on the 41% of turns above
+  1,028 tokens and ~0.03 s on the others: ~0.1 s per turn, against an estimated ~44 s of model time per turn (6 s prefill, 38 s decode): **~0.2%**. Not built.
+- **The 4-token pass** exists so a checkpoint sits just before the end of the prompt. Dropping it would save under 0.1 s per turn, but one changed reply would
+  then re-prefill the whole last tool result (~2.8 s at the median), so it stops paying if more than ~3% of turns diverge. Kept.
+- (WRONG, see the checkpoint regression section: real logs give 58%.) **Decode is ~85% of model time per turn** by the same estimate, so sustained decode speed is where the remaining time is.
+
+## 2026-12-09: which decode matmuls slow down when hot (bench/opsoak) -- arithmetic-heavy ones up to 1.65x, memory reads 1.05x
+
+`bench/opsoak`: real trunk weights (4.1 GiB, a subset of the expert layers), the decode matmul groups in decode's own proportions plus two controls, run
+without pausing for 8 min from thermal state 0, kernels serialized. The serialized profiler cannot do this: it idles the GPU between ops. Flat for ~150 s, then
+slower, plateau from ~270 s: the same shape as the decode soak. Medians, cool = first 2 min, hot = 285-411 s (`table.py`), one run:
+
+| group | MB/token | cool ms | hot ms | added ms | slowdown | GB/s cool -> hot |
+|---|---|---|---|---|---|---|
+| qkv_gate q4_K | 425 | 4.65 | 6.31 | +1.66 | 1.36x | 91 -> 67 |
+| head q2_K | 167 | 2.27 | 3.74 | +1.47 | 1.65x | 73 -> 45 |
+| exp g/u iq2_xxs | 104 | 1.98 | 3.09 | +1.11 | 1.56x | 52 -> 34 |
+| exp down iq2_xs | 58 | 1.64 | 2.56 | +0.91 | 1.55x | 35 -> 23 |
+| hc_up q4_K | 94 | 1.33 | 1.97 | +0.64 | 1.48x | 71 -> 48 |
+| exp g/u iq2_s | 43 | 1.28 | 1.84 | +0.56 | 1.44x | 34 -> 23 |
+| shexp down q8_0 | 45 | 0.89 | 1.40 | +0.51 | 1.57x | 50 -> 32 |
+| ssm_out q6_K | 206 | 2.42 | 2.90 | +0.48 | 1.20x | 85 -> 71 |
+| exp g/u iq2_xs | 39 | 0.81 | 1.23 | +0.43 | 1.53x | 48 -> 31 |
+| attn_q q6_K | 138 | 1.57 | 1.97 | +0.40 | 1.25x | 88 -> 70 |
+| exp down iq2_s | 22 | 0.73 | 1.09 | +0.36 | 1.49x | 29 -> 20 |
+| exp down iq3_xxs | 26 | 0.66 | 1.00 | +0.34 | 1.51x | 39 -> 26 |
+| shexp up q8_0 | 89 | 1.21 | 1.46 | +0.25 | 1.20x | 73 -> 61 |
+| hc_down q8_0 | 181 | 2.29 | 2.46 | +0.17 | 1.07x | 79 -> 74 |
+| attn_out q6_K | 69 | 0.85 | 1.01 | +0.17 | 1.19x | 81 -> 68 |
+| router bf16 | 42 | 0.61 | 0.67 | +0.06 | 1.10x | 69 -> 62 |
+| CTL alu | 45 | 0.50 | 0.75 | +0.25 | 1.50x | in cache |
+| CTL mem f32 | 107 | 1.14 | 1.20 | +0.06 | 1.05x | 95 -> 90 |
+| **all matmuls** | 1746 | 25.2 | 34.7 | +9.5 | 1.38x | |
+
+- **The GPU clock drops, the memory barely does.** Reading memory loses 5%; pure arithmetic loses 50%; the Q2_K head loses 65%. So when hot, a kernel's
+  arithmetic per byte decides its speed, and kernels that looked memory-bound cool (Q4_K at 91 GB/s) become arithmetic-bound (67).
+- **Consistency check**: matmuls add 9.5 ms here; real decode goes 34.8 -> 44.8 ms/token (+10.0, patch 0021's A/Bs). Decode's other ops, ~10 ms cool,
+  are not measured here and must slow somewhat too, so this loop probably runs a little hotter than real decode. Use the ranking, not the third digit.
+- **Targets, with the most each could save hot** (to ~90 GB/s, the memory control's hot rate; real gains will be smaller):
+  1. Q2_K head, 3.74 ms: at most ~1.9 ms (~4% of a hot token). The kernel is upstream's original one. Lowest risk: it only makes the shortlist, the top 20
+     are re-scored with the exact head.
+  2. Q4_K (qkv_gate + hc_up), 8.3 ms: at most ~2.5 ms. Any new float order changes rounding, so it needs the KL control run as in patch 0021.
+  3. Q8_0 shared-expert down (512 -> 2048), 1.40 ms vs 0.73 for the same bytes in the 2048 -> 512 shape: short rows, the problem patch 0005 fixed for Q4_K.
+     ~0.7 ms if it matched.
+  The experts (10.8 ms hot) have the largest gap to memory speed, but patch 0021 already took the cheap part.
+
+## 2026-12-09: Q2_K head kernel without integer conversion (bench/q2k-kernel.diff) -- faster head, FAILED the end-to-end A/B twice, not adopted
+
+A masked 2-bit field read as a half is a subnormal, q x 2^(bit - 24) exactly, so one 32-bit AND unpacks two weights and the int -> float conversion goes away.
+`GGML_METAL_PREP=Q2K_INT_DECODE=1` restores the old kernel. 8 or 16 rows per simdgroup are slower than 4.
+
+- **Output**: 248,320 of 248,320 logits identical on a random input (control: scaling one term by 1 + 2^-20 changes 96% of them); through the model without the
+  exact re-score, 6 prompts, 590 of 590 steps with the same top 20 and zero logprob difference. MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209, both kernels.
+- **Head alone, cool** (`opsoak/headmv`): 2.29 -> 1.82 ms, 73 -> 92 GB/s.
+- **End to end** (`q2k-ab.sh`; rules set before the run), ms/token:
+
+| | old | new | rule | |
+|---|---|---|---|---|
+| cool, 6 per arm | 36.50 (36.01-37.26) | 35.88 (34.92-36.37) | ranges do not overlap | failed |
+| hot, 6 per arm | 44.8 | 45.8 | new wins >= 5 of 6 pairs | failed: 1 of 6, mean +0.78, se 0.30 |
+
+  Hot runs drifted from 42 to 46 ms during the test, 2.6 GB swap at the end.
+- **Op mix, hot** (`opsoak/q2k-hot.sh`, run afterwards to explain this; 5 min soak, same binary, 60 s per arm, 6 pairs): head 4.06 -> 2.66 ms (mean -1.41, se 0.06, 6 of 6).
+  Other matmuls +0.09, se 0.38: no sign that a faster head slows the rest, but a loss of up to ~0.8 ms is not excluded. Total -1.32, se 0.44, 6 of 6.
+- **The two hot results contradict each other** (+0.78 vs -1.32 ms) and this is unexplained. Real decode also runs the small ops, the CPU re-score and at ~3x the
+  memory. Not adopted until `bench/q2k-repeat.sh` (fresh boot, 12 hot pairs, same rules) settles it; report it together with the failed run.
+- **Fresh-boot repeat (`q2k-repeat.sh`, `bench/results/q2k-repeat-2026-12-09-2128`; 0 swap throughout, level 13-14, same binaries and rules): failed again.** Cool 35.52 (34.91-35.94) ->
+  35.08 (34.30-35.37), ranges overlap. Hot: new faster in 6 of 12 pairs (rule: 10), mean -0.34 ms, se 0.25. All 18 hot pairs of both runs: mean +0.03 ms.
+  The cool medians agree (-0.62, -0.44 ms, close to the -0.47 of the head alone); the 1.4 ms the op mix saves hot does not show up in real decode. Cause unknown.
+  **Dropped.** An op-mix saving when hot is not evidence of a decode saving; the other kernel targets above need an in-situ measurement first.
+- **Limits of this hot A/B**: each arm restarts the server, neighbouring runs of one arm differ by up to ~1.5 ms, and speed still drifts 43 -> 46 ms after the 8 min soak.
+- **Server CPU per token is not a throttle stage**: this run shows 9-10 ms at thermal 0 and 4.6 ms at thermal 1, switching between requests of one server.
+
+## 2026-12-09: REGRESSION from spread checkpoint eviction (patches 0015/0016) in real reika sessions; prefill is ~half of model time, not 15%
+
+Engine timings in reika's debug logs, Qwen4 sessions since 12-05 (`bench/reika-reread.py`). Re-read = tokens the server had already processed or generated:
+
+| | prefill share of model time | note turns: n, median / mean re-read, mean s | their share | sheds: n, mean s, restored from 0 |
+|---|---|---|---|---|
+| oldest-first, 4 checkpoints | 42% (10.8 of 25.6 h) | 735, 620 / 1451, 10.7 | 8.5% | 70, 247, 70 |
+| **spread, 4 checkpoints** (4 sessions) | **63%** (6.6 of 10.4 h) | 241, **9654 / 9854, 68.6** | **44.4%** | 19, 215, 14 |
+| spread, 8 checkpoints | 46% (0.7 h, 1-3 short sessions) | none occurred | -- | none |
+
+- **Cause (reproduced live, next section)**: after its first shed reika ends each request with a temporary note (a user message) that is gone next round, so the
+  next request must restore to the note's start. The server checkpoints there, then again 4 tokens before the prompt's end. Spread eviction removes the most crowded
+  checkpoint, which is the one at the note. The logs show the same old restore point (e.g. 34,114) used for 10 rounds in a row while the prompt grows to 55k.
+- The 42-turn replay that justified 0015 (-36% prompt tokens) had no such notes. In real sheds it helped little: 14 of 19 still restored from 0.
+- 8 checkpoints do not remove the cause; unmeasured on note turns.
+- **Fix to build**: never evict a checkpoint the current request created while an older one exists. Until then `CKPT_SPREAD=0` gives the first row's behaviour.
+
+## 2026-12-09: CPU threads / polling: no effect (gate failed), but the server's CPU level tracks speed
+
+`bench/threads-cool.sh`, 4 servers x 3 requests per arm: median CPU 7.3 ms/token default, 7.1 `-t 1` (prefill -3%), 6.8 `-t 2 --poll 0`; gate was -2 ms. Hot A/B not run.
+Across all arms, requests at ~4.6-6 ms CPU decode 0.8-1.3 ms faster than those at ~8-10 (2nd request 34.88-34.97 vs 35.62-36.21, 3rd 34.79-35.09 vs 35.48-35.63: no overlap).
+Corrects "no clear speed link" above. Hypothesis, untested: macOS places the decode thread on efficiency cores; a higher thread QoS would test it.
+- **Corrections**: "re-read" above = previous prompt + reply - cache_n, so it includes the old note (~350 tokens, discarded, not re-read). 12 of the 735 note turns are not note costs but
+  returns from a side conversation (6-10 requests, consistent with a reika subagent) that replaced the only slot: 41-53k tokens, 271-377 s each, 4.2% of model time.
+
+## 2026-12-10: replay with trailing notes and sheds; pinned checkpoints pass (patch 0023, served since 2026-12-10)
+
+`bench/note-replay.sh`: 60 requests with one real session's prompt sizes (filler text), 3 sheds, 30 note turns, 8 checkpoints; tokens re-read:
+
+| | note turns: median / total | 3 sheds | all prompt tokens |
+|---|---|---|---|
+| oldest first (`LLAMA_CKPT_SPREAD=0`, served since 12-09) | 276 / 8,370 | 106,579 | 206,420 |
+| spread (the regression) | **3,154 / 111,319** | 98,543 | 301,333 |
+| spread, note checkpoint protected (`=2`) | 276 / 8,370 | 98,543 | 198,384 |
+| **oldest first + `LLAMA_CKPT_PIN=1`** | 276 / 8,370 | **87,247 (-18%)** | **187,088 (-9.4%)** |
+
+- Pins = two checkpoints kept out of eviction: where the first assistant message starts, and the first unchanged message after the last shed's changed ones. Rule set beforehand: notes
+  <= 8,370, sheds <= 90,600. All three sheds restored at a pin, within 18 tokens of the change. The replay's change points (6.2-6.7k) are earlier than real ones (mean 12.4k).
+- Real logs (`bench/shed-estimate.py`, 89 sheds): task pin 2.8% of model time, + previous change point 3.6%, ideal 5.4%. Verdict = the same log check after real sessions.
+- Served build (patch series 0001-0023) replayed: token counts identical to the tested build on all 60 requests (`bench/results/2026-12-10-pin-served`).
+- The first version pinned a position no request ever checkpointed (found in review, before its test): the first request must checkpoint at its generation prompt.
+
+## 2026-12-10: a conversation can go to the SSD and back exactly (bench/slot-swap.sh) -- worth building for side conversations
+
+Served engine and config, 45,000 tokens + checkpoints: 501 MiB, save 1.24 s, restore 0.13-0.34 s (file still in the page cache), against 234 s to process them. Memory level 12 -> min 11, 0 swap.
+Top-20 logprobs of 16 greedy tokens bit-identical to the live state for an append, a rewind through a saved checkpoint, and after a 5k side conversation. Ceiling 4.2% of model time.
+The automatic version is the next section.
+
+## 2026-12-10: automatic slot swap passes (patch 0024, `LLAMA_SLOT_SWAP=<dir>`, served since 2026-12-10)
+
+Saves the slot when a request shares < 1,024 tokens with a conversation of >= 8,192; restores the saved conversation that a request continues. 4 files, oldest dropped first, mode 0600, deleted after
+a restore and at a normal stop, stale ones at startup; no save under 10 GiB free disk. Skipped with mtmd, LoRA or `cache_prompt: false`.
+
+- `bench/swap-replay.sh`, 44k main conversation, 3 subagents (3 requests each) in a row, then the next turn: **44,704 -> 1,042 prompt tokens, 264.6 -> 10.1 s**. Save 3.1 s (870 MiB with 8 checkpoints),
+  restore 0.8 s. cache_n and top-20 logprobs equal an uninterrupted run on all 4 main requests (32/32 steps), a shed included; re-reading from 0 instead differs on 16 of 24 (batch split).
+  Min memory level 6 in all three arms (the machine was already ~3.3 GB into swap).
+- `bench/swap-edge.sh`: 4 subagents taking turns all restore, and so does the main conversation; a file cut in the state or in the checkpoints is detected, the prompt processed again, logprobs equal to
+  a fresh server's; files of a `kill -9` are gone once the next server is up. Run 1 failed one check: a subagent of 8,068 tokens is under the save minimum (test error; sizes raised, all rerun).
+- Limits: 5+ long subagents without a main turn push the main conversation out (one full re-read, as before). No checksum: a file altered without changing its length would not be noticed.
+  Ceiling from real logs 4.2% of model time.
+- Served build (patch series 0001-0024) re-run: launcher smoke test (`bench/swap-launcher.sh`), the 44k replay (main turns 32/32 steps identical) and all edge cases pass; `edge/result.txt` is that run.
+
+## 2026-12-10: where the power goes in a hot real session -- CPU, charging and screen drawing are not levers (closed)
+
+`sudo powermetrics --samplers cpu_power,gpu_power,thermal,tasks -i 5000 -n 12`, twice, during a real reika session on the served config (n=2 captures of 60 s, one session;
+decode ms/token was not recorded for the same minutes):
+
+| | capture 1 | capture 2 |
+|---|---|---|
+| thermal pressure | Heavy 7 / Moderate 5 of 12 samples | not sampled |
+| GPU power | 3.4-5.0 W | 2.9-4.2 W |
+| CPU power | 0.34-1.40 W | not sampled |
+| GPU active frequency (max state 1398 MHz) | 774-943 MHz | 661-872 MHz |
+| GPU idle residency | 0-14% (10 of 12 samples under 6%) | 0.7-1.9% |
+
+- **Real sessions throttle deeper than `heat-check.sh` reproduces**: that bench saw thermal "fair" and +28% decode; here pressure is Moderate/Heavy and the GPU runs at about 50-65% of its top clock.
+- **CPU is not where the heat is**: under 1.5 W against 3-5 W for the GPU. Thread count, polling and thread QoS cannot free heat budget (QoS could still change latency; the 12-09 hypothesis stays untested).
+- **Charging**: battery held at 80%, AC attached, not charging. Not a heat source here.
+- **Other processes**: llama-server ~0.2 core; iTerm2 0.12-0.30, WindowServer 0.14-0.23, Nori ~0.09, reika (node) ~0.04-0.10, plus Chrome and Spotlight workers. More CPU time than the server, but inside that < 1.5 W.
+- **Screen drawing takes ~3-4% of the GPU**: Activity Monitor, same session: llama-server 91.2% GPU (56:34 GPU time), WindowServer 2.9% (1:29), Nori Helper 0.9% (0:31), iTerm2 0.0%
+  (under 1 s). Reducing reika's redraw rate or changing iTerm2's renderer is worth 1-2% at most. Not pursued.
+- `powermetrics --show-process-gpu` reports 0.00 GPU ms/s for every process on macOS 26.5.1, llama-server included; use Activity Monitor's "% GPU" column instead.
+- Low Power Mode was off; still unmeasured. `EFFORT=low` was declined by the user on quality grounds, not measured.
+
+With the kernel, thread and speculation work above, this leaves no software lever for the sustained regime except processing fewer tokens (patches 0023/0024); the rest is heat removal.
+
+## 2026-12-10: thread priority: no effect (rule failed); the decode thread is already user-interactive
+
+Tests the 12-09 hypothesis. `bench/qos-cool.sh`, one binary (series 0001-0024 + `bench/qos.diff`, env-gated), 4 servers x 3 requests per arm, interleaved, 60 s idle before each:
+
+| arm | prefill t/s | decode ms/token, median (range) | server CPU ms/token, median (range) |
+|---|---|---|---|
+| default | 252.8 (249.9-253.5) | 36.19 (34.91-37.37) | 8.4 (4.7-9.8) |
+| `LLAMA_QOS=1` (main + ggml worker threads at user-interactive) | 254.4 (253.2-255.0) | 35.73 (35.06-37.41) | 9.1 (4.9-9.7) |
+| `--prio 2` | 253.6 (253.6-255.3) | 35.80 (34.85-37.55) | 8.9 (4.8-10.1) |
+
+- Rule, set beforehand: median decode >= 0.5 ms below default and no range overlap. Neither arm passes (-0.46 and -0.39 ms, ranges overlap fully). Text identical in all 36 requests.
+- **The main thread already logs QoS 0x21 (user-interactive) in every server**, with or without the switch, so the hypothesis "the decode thread sits at a low class" was wrong for a
+  server started from a terminal. `--prio 2`: the process-priority half fails without root (`Permission denied`); the per-thread half raised no warning.
+- The low/high server CPU levels still appear in all three arms (4.7-5.6 vs 7.1-10.1 ms/token), and low-CPU requests are again mostly the faster ones (34.85-35.18 vs 35.35-35.86 on
+  later requests; one slow default server is the exception). Priority does not select the level. Cause still unknown; not pursued (<= 1 ms cool, and CPU is < 1.5 W when hot, section above).
+- Not adopted; `bench/qos.diff` is kept for the record, the served build does not contain it.
+
+## 2026-12-10: first real-log check of pinned checkpoints + slot swap (patches 0023/0024): sheds no longer restore from 0
+
+`bench/reika-reread.py` (new group: sessions from 2026-12-10 09:13 UTC), 3 real reika sessions, 2.26 h of model time:
+
+| | prefill share | sheds: n, mean re-read, mean s, restored from 0, change point - restore | note turns: n, median / mean re-read, mean s, share |
+|---|---|---|---|
+| oldest-first, 4 checkpoints (before 12-08) | 42% | 70, 35,307, 246.5, 70, 11,810 tokens | 735, 620 / 1,451, 10.7, 8.5% |
+| spread, 4 checkpoints (the regression) | 63% | 19, 31,929, 214.7, 14, 8,034 | 241, 9,654 / 9,854, 68.6, 44.4% |
+| **oldest-first + pins + slot swap** | 40% | **8, 22,919, 143.4, 0, -345** | 71, 842 / 1,053, 7.4, 6.5% |
+
+- **Pins work on real sheds**: all 8 restored at a checkpoint next to the change point (mean 345 tokens before it); re-read -35%, time -42% against the pre-spread baseline. n = 8, one user, 3 sessions.
+  Sheds are still 14.1% of model time: the change points are early, so most of the prompt after them must be read again whatever the checkpoint.
+- **The note-turn regression is gone**: back at the pre-spread level.
+- **Slot swap: no evidence either way.** No note turn restored from 0 (12 of 735 before, 9 of them subagent returns), but at that rate ~1 was expected in 71. Needs a session with a long subagent run.
+- User report, same sessions: a little more stable than before the spread regression (anecdotal).

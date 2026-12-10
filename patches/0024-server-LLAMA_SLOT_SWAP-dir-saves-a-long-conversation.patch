@@ -1,0 +1,207 @@
+From 357785679fde569941d5acfb8965cc00eea12249 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Thu, 10 Dec 2026 01:40:14 -0700
+Subject: [PATCH] server : LLAMA_SLOT_SWAP=<dir> saves a long conversation
+ before an unrelated request replaces it
+
+With one slot, a harness subagent overwrites the main conversation, which is then processed again from 0. Save it (state, checkpoints) to a file
+first and restore it when a request continues it. 4 files, oldest dropped first, owner-only, deleted after a restore, at exit, and at startup if stale;
+no save under 10 GiB free disk. Return to a 44k conversation after 3 subagents: 265 -> 10 s, logprobs identical to an uninterrupted run.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tools/server/server-context.cpp | 150 ++++++++++++++++++++++++++++++++
+ 1 file changed, 150 insertions(+)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 8796c16..b2f35e7 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -56,6 +56,8 @@ static bool ckpt_pin() {
+ #include <exception>
+ #include <memory>
+ #include <filesystem>
++#include <fcntl.h>
++#include <unistd.h>
+ #include <random>
+ #include <utility>
+ #include <fstream>
+@@ -1243,6 +1245,9 @@ private:
+     int64_t t_last_load_progress_ms = 0;
+ 
+     void destroy() {
++        while (!swap_entries.empty()) {
++            swap_drop(swap_entries.begin());
++        }
+         spec.reset();
+         spec_init.reset();
+ 
+@@ -1724,6 +1729,8 @@ private:
+         }
+         SRV_TRC("%s", "for more info see https://github.com/ggml-org/llama.cpp/pull/16391\n");
+ 
++        swap_clear_stale();
++
+         if (params_base.n_ctx_checkpoints > 0) {
+             SRV_TRC("context checkpoints enabled, max = %d, min spacing = %d\n",
+                     params_base.n_ctx_checkpoints, params_base.checkpoint_min_step);
+@@ -3093,6 +3100,148 @@ private:
+         return n_read;
+     }
+ 
++    // LLAMA_SLOT_SWAP=<dir>: a request that shares almost nothing with a long conversation in the slot (e.g. a harness
++    // subagent) would overwrite it. Write that conversation to a file first, read it back when a request continues it. Local patch.
++    struct swap_entry {
++        std::string   path;
++        server_tokens tokens;
++        int32_t       pin_shed = -1;
++    };
++    std::list<swap_entry> swap_entries; // oldest first
++
++    static constexpr size_t SWAP_MAX        = 4;    // files kept: several subagents in a row must not push out the main one
++    static constexpr size_t SWAP_MIN_TOKENS = 8192; // shorter conversations are cheaper to process again
++    static constexpr uint64_t SWAP_MIN_FREE = 10ull << 30; // leave the disk room for macOS swap
++    static constexpr size_t SWAP_MAX_SHARED = 1024; // sharing more than this is the same conversation, edited
++
++    static const std::string & swap_dir() {
++        static const std::string dir = [] { const char * e = getenv("LLAMA_SLOT_SWAP"); return std::string(e ? e : ""); }();
++        return dir;
++    }
++
++    void swap_drop(std::list<swap_entry>::iterator it) {
++        std::error_code ec;
++        std::filesystem::remove(it->path, ec);
++        swap_entries.erase(it);
++    }
++
++    // at startup: files of a server that was killed
++    void swap_clear_stale() {
++        std::error_code ec;
++        for (size_t i = 0; i <= SWAP_MAX && !swap_dir().empty(); ++i) {
++            std::filesystem::remove(swap_path(i), ec);
++        }
++    }
++
++    // n_max: entries to keep besides the new one
++    bool swap_out(server_slot & slot, size_t n_max) {
++        const int64_t t_start = ggml_time_us();
++        std::error_code ec_space;
++        const auto space = std::filesystem::space(swap_dir(), ec_space);
++        if (ec_space || space.available < SWAP_MIN_FREE) {
++            SLT_WRN(slot, "%s", "slot swap: directory missing or disk nearly full, not saving\n");
++            return false;
++        }
++        while (swap_entries.size() > n_max) {
++            swap_drop(swap_entries.begin());
++        }
++        swap_entry e;
++        for (size_t i = 0; i <= SWAP_MAX; ++i) {
++            e.path = swap_path(i);
++            if (std::none_of(swap_entries.begin(), swap_entries.end(), [&](const swap_entry & o) { return o.path == e.path; })) {
++                break;
++            }
++        }
++        e.tokens   = slot.prompt.tokens.clone();
++        e.pin_shed = slot.ckpt_pin_shed;
++        // conversation text: readable by the owner only
++        const int fd = open(e.path.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0600);
++        if (fd < 0) {
++            SLT_WRN(slot, "slot swap: cannot create '%s'\n", e.path.c_str());
++            return false;
++        }
++        close(fd);
++        size_t n_ckpt = 0;
++        size_t n_dft  = 0;
++        size_t n_tgt  = 0;
++        try {
++            const std::vector<char> packed = slot.prompt.tokens.serialize();
++            n_tgt = llama_state_seq_save_file(ctx_tgt, e.path.c_str(), slot.id,
++                    reinterpret_cast<const llama_token *>(packed.data()), packed.size() / sizeof(llama_token));
++        } catch (const std::exception & err) {
++            SLT_WRN(slot, "slot swap: %s\n", err.what());
++        }
++        if (n_tgt == 0 || !save_slot_checkpoints(e.path, slot, n_ckpt) || !save_slot_draft(e.path, slot, n_dft)) {
++            SLT_WRN(slot, "%s", "slot swap: save failed, the conversation will be processed again\n");
++            std::error_code ec;
++            std::filesystem::remove(e.path, ec);
++            return false;
++        }
++        SLT_INF(slot, "slot swap: saved %zu tokens, %.0f MiB in %.0f ms\n", e.tokens.size(),
++                (n_tgt + n_ckpt + n_dft) / 1024.0 / 1024.0, (ggml_time_us() - t_start) / 1000.0);
++        swap_entries.push_back(std::move(e));
++        return true;
++    }
++
++    void swap_in(server_slot & slot, std::list<swap_entry>::iterator it) {
++        const int64_t t_start = ggml_time_us();
++        size_t nread = 0;
++        try {
++            llama_tokens packed(it->tokens.serialize().size() / sizeof(llama_token) + 1);
++            size_t n_packed = 0;
++            slot.prompt_clear();
++            nread = llama_state_seq_load_file(ctx_tgt, it->path.c_str(), slot.id, packed.data(), packed.size(), &n_packed);
++            if (nread == 0) {
++                throw std::runtime_error("cannot read the saved state");
++            }
++            slot.prompt.tokens = it->tokens.clone();
++            const size_t n_ckpt = load_slot_checkpoints(it->path, nread, slot);
++            load_slot_draft(it->path, nread + n_ckpt, slot);
++            slot.ckpt_pin_shed = it->pin_shed;
++            SLT_INF(slot, "slot swap: restored %zu tokens in %.0f ms\n", slot.prompt.tokens.size(), (ggml_time_us() - t_start) / 1000.0);
++        } catch (const std::exception & err) {
++            SLT_WRN(slot, "slot swap: restore failed (%s), processing the prompt again\n", err.what());
++            slot.prompt_clear();
++        }
++        swap_drop(it);
++    }
++
++    std::string swap_path(size_t i) const {
++        return swap_dir() + "/slot-swap-" + std::to_string(params_base.port) + "-" + std::to_string(i) + ".bin";
++    }
++
++    // call only when the task is sure to launch on the slot
++    void swap_slot(server_slot & slot, const server_task & task) {
++        if (swap_dir().empty() || mctx != nullptr || !task.params.cache_prompt || task.is_parent() || !get_task_lora(task).empty()) {
++            return;
++        }
++        const size_t n_live = slot.prompt.tokens.get_common_prefix(task.tokens);
++        auto   best   = swap_entries.end();
++        size_t n_best = std::max(n_live, SWAP_MAX_SHARED);
++        for (auto it = swap_entries.begin(); it != swap_entries.end(); ++it) {
++            const size_t n = it->tokens.get_common_prefix(task.tokens);
++            if (n > n_best) {
++                best   = it;
++                n_best = n;
++            }
++        }
++        const std::string path_in = best == swap_entries.end() ? "" : best->path;
++        if (n_live < SWAP_MAX_SHARED && slot.prompt.tokens.size() >= SWAP_MIN_TOKENS) {
++            // the entry about to be read is freed right after, so it neither counts nor gets pushed out
++            const bool has_best = best != swap_entries.end();
++            if (has_best) {
++                swap_entries.splice(swap_entries.end(), swap_entries, best);
++            }
++            swap_out(slot, has_best ? SWAP_MAX : SWAP_MAX - 1);
++        }
++        for (auto it = swap_entries.begin(); it != swap_entries.end() && !path_in.empty(); ++it) {
++            if (it->path == path_in) {
++                swap_in(slot, it);
++                break;
++            }
++        }
++    }
++
+     // returns false to decline the task, it is offered again after the decode is done
+     bool process_single_task(server_task && task, bool is_yielding) {
+         // while yielding, an encode / decode is running and only reading the server state is safe
+@@ -3164,6 +3313,7 @@ private:
+                     if (plan.update_cache && prompt_cache) {
+                         update_prompt_cache(*slot, task);
+                     }
++                    swap_slot(*slot, task);
+ 
+                     if (task.is_parent()) {
+                         if (!launch_slots_with_parent_task(*slot, child_slots, std::move(task))) {
+-- 
+2.50.1 (Apple Git-155)
+
