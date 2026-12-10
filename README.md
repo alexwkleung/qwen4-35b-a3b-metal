@@ -10,8 +10,8 @@ possible.
 As a concept, this is early proof that a model of this caliber can do real agent work at this compression on a
 16 GB machine running at its limits. As of December 2026 it is the best model tested on this setup. It is not fast
 enough for interactive use, but when time is not a concern it is one of the least frustrating models to work with.
-In 28 real agent sessions (1,759 turns, ~1.27M generated tokens), the harness's repetition and reasoning-spiral
-detectors never fired. Not perfect, but it works.
+In 28 real agent sessions in [reika](https://github.com/alexwkleung/reika) (1,759 turns, ~1.27M generated
+tokens), its repetition and reasoning-spiral detectors never fired. Not perfect, but it works.
 
 > [!IMPORTANT]
 > **Before you start.** This recipe uses the whole machine: about 12–13 GiB of memory is wired, and the fanless
@@ -33,6 +33,11 @@ detectors never fired. Not perfect, but it works.
   own file. All files are published at
   [`alexwkleung/Qwen4-35B-A3B-Metal-GGUF`](https://huggingface.co/alexwkleung/Qwen4-35B-A3B-Metal-GGUF); the table is
   a mirror of unsloth's, byte-identical
+- **Harness**: everything served was used and measured through [reika](https://github.com/alexwkleung/reika), a
+  coding agent built for small local models. The checkpoint patches (0002, 0023, 0024) were tuned on its request
+  pattern: one task message, older tool results dropped as the context fills, a temporary note at the end of the
+  prompt, and subagents between turns. Other harnesses benefit to the extent they do the same; any OpenAI-compatible
+  client works with the server.
 - **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
   were rejected
 
