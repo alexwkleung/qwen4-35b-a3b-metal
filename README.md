@@ -7,13 +7,14 @@ sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This reci
 The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
 possible.
 
-**Before you start.** This recipe uses the whole machine: about 12–13 GiB of memory is wired, and the fanless
-chassis settles at ~20 t/s decode after a few minutes. A browser or other apps can stay open, but they can make
-the system swap, and that thrashing costs another quarter to a third of the speed. It suits long, unattended agent
-tasks more than quick back-and-forth. Decode is comfortable to read along with, but a long prompt is a wait: a cold
-60k-token prompt takes ~4.6 minutes, and an agent harness that drops old tool results makes the model re-read tens
-of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
-([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
+> [!IMPORTANT]
+> **Before you start.** This recipe uses the whole machine: about 12–13 GiB of memory is wired, and the fanless
+> chassis settles at ~20 t/s decode after a few minutes. A browser or other apps can stay open, but they can make
+> the system swap, and that thrashing costs another quarter to a third of the speed. It suits long, unattended agent
+> tasks more than quick back-and-forth. Decode is comfortable to read along with, but a long prompt is a wait: a cold
+> 60k-token prompt takes ~4.6 minutes, and an agent harness that drops old tool results makes the model re-read tens
+> of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
+> ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
 
 - **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 24 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
