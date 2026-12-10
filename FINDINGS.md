@@ -1315,3 +1315,20 @@ decode ms/token was not recorded for the same minutes):
 - Low Power Mode was off; still unmeasured. `EFFORT=low` was declined by the user on quality grounds, not measured.
 
 With the kernel, thread and speculation work above, this leaves no software lever for the sustained regime except processing fewer tokens (patches 0023/0024); the rest is heat removal.
+
+## 2026-12-10: thread priority: no effect (rule failed); the decode thread is already user-interactive
+
+Tests the 12-09 hypothesis. `bench/qos-cool.sh`, one binary (series 0001-0024 + `bench/qos.diff`, env-gated), 4 servers x 3 requests per arm, interleaved, 60 s idle before each:
+
+| arm | prefill t/s | decode ms/token, median (range) | server CPU ms/token, median (range) |
+|---|---|---|---|
+| default | 252.8 (249.9-253.5) | 36.19 (34.91-37.37) | 8.4 (4.7-9.8) |
+| `LLAMA_QOS=1` (main + ggml worker threads at user-interactive) | 254.4 (253.2-255.0) | 35.73 (35.06-37.41) | 9.1 (4.9-9.7) |
+| `--prio 2` | 253.6 (253.6-255.3) | 35.80 (34.85-37.55) | 8.9 (4.8-10.1) |
+
+- Rule, set beforehand: median decode >= 0.5 ms below default and no range overlap. Neither arm passes (-0.46 and -0.39 ms, ranges overlap fully). Text identical in all 36 requests.
+- **The main thread already logs QoS 0x21 (user-interactive) in every server**, with or without the switch, so the hypothesis "the decode thread sits at a low class" was wrong for a
+  server started from a terminal. `--prio 2`: the process-priority half fails without root (`Permission denied`); the per-thread half raised no warning.
+- The low/high server CPU levels still appear in all three arms (4.7-5.6 vs 7.1-10.1 ms/token), and low-CPU requests are again mostly the faster ones (34.85-35.18 vs 35.35-35.86 on
+  later requests; one slow default server is the exception). Priority does not select the level. Cause still unknown; not pursued (<= 1 ms cool, and CPU is < 1.5 W when hot, section above).
+- Not adopted; `bench/qos.diff` is kept for the record, the served build does not contain it.
