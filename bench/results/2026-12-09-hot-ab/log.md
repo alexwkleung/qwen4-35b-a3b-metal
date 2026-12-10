@@ -1,0 +1,30 @@
+# hot A/B 2026-12-09 14:46:24 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 36.62 ms/token (27.31 t/s), server CPU 4.7 ms/token, thermal 0, level 11, text 7cecf1f8
+- soak t=28s: 36.15 ms/token (27.67 t/s), server CPU 4.6 ms/token, thermal 0, level 12, text 7cecf1f8
+- soak t=56s: 36.14 ms/token (27.67 t/s), server CPU 4.6 ms/token, thermal 0, level 12, text 7cecf1f8
+- soak t=84s: 36.17 ms/token (27.65 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=112s: 36.18 ms/token (27.64 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=140s: 36.47 ms/token (27.42 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=168s: 39.21 ms/token (25.50 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=199s: 42.25 ms/token (23.67 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=231s: 43.65 ms/token (22.91 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=265s: 44.39 ms/token (22.53 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7cecf1f8
+- soak t=299s: 44.78 ms/token (22.33 t/s), server CPU 5.9 ms/token, thermal 1, level 13, text 7cecf1f8
+- soak t=334s: 44.63 ms/token (22.41 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 7cecf1f8
+- soak t=369s: 44.89 ms/token (22.28 t/s), server CPU 5.7 ms/token, thermal 1, level 13, text 7cecf1f8
+- soak t=403s: 43.70 ms/token (22.88 t/s), server CPU 11.8 ms/token, thermal 1, level 13, text 7cecf1f8
+- soak t=437s: 43.70 ms/token (22.88 t/s), server CPU 12.2 ms/token, thermal 1, level 13, text 7cecf1f8
+- soak t=471s: 45.08 ms/token (22.18 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 7cecf1f8
+- 1-base: 45.71 ms/token (21.88 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7cecf1f8
+- 2-kd: 44.05 ms/token (22.70 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text e8f4a777
+- 3-kd: 43.25 ms/token (23.12 t/s), server CPU 10.9 ms/token, thermal 1, level 13, text e8f4a777
+- 4-base: 45.13 ms/token (22.16 t/s), server CPU 10.1 ms/token, thermal 1, level 12, text 7cecf1f8
+- 5-base: 45.53 ms/token (21.96 t/s), server CPU 11.1 ms/token, thermal 1, level 13, text 7cecf1f8
+- 6-kd: 44.83 ms/token (22.31 t/s), server CPU 4.8 ms/token, thermal 1, level 13, text e8f4a777
+- 7-kd: 44.81 ms/token (22.32 t/s), server CPU 6.5 ms/token, thermal 1, level 13, text e8f4a777
+- 8-base: 46.47 ms/token (21.52 t/s), server CPU 12.2 ms/token, thermal 1, level 13, text 7cecf1f8
+- 9-base: 46.09 ms/token (21.70 t/s), server CPU 11.0 ms/token, thermal 1, level 13, text 7cecf1f8
+- 10-kd: 44.95 ms/token (22.25 t/s), server CPU 10.9 ms/token, thermal 1, level 13, text e8f4a777
+- 11-kd: 45.60 ms/token (21.93 t/s), server CPU 10.2 ms/token, thermal 1, level 13, text e8f4a777
+- 12-base: 47.47 ms/token (21.06 t/s), server CPU 8.7 ms/token, thermal 1, level 12, text 7cecf1f8
+DONE 15:04:41

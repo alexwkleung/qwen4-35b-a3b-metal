@@ -1,0 +1,2 @@
+- n1: prefill 217.9 t/s, decode 26.00 t/s, draft 128/170
+- base: prefill 256.3 t/s, decode 26.05 t/s, draft None/None

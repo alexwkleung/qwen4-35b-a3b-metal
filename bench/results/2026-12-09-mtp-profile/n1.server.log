@@ -1,0 +1,14 @@
+0.00.203.719 I srv  llama_server: initializing ...
+0.00.203.725 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.206.656 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.209.672 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.07.883.174 I cmn          init: llama threadpool init, n_threads = 4
+PT UB T n=2 nodes=6864 reused=0 t=604265.338 apply=0.022 build=4.575 inputs=1.025 submit=408.103
+0.08.683.370 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+PT GPU 0x105bd8380 n=29 t0=604624.265 t1=605067.475 busy=75.037
+PT SYNC T enter=605075.920 synced=605076.753 done=605101.039 rescored=1
+0.08.725.475 I common_speculative_init_result: creating MTP draft context against the target model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.08.795.490 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 65536, kv_unified = 'false'
+PT SYNC D enter=605194.400 synced=605195.184 done=605195.185 rescored=0
+PT UB D n=2 nodes=180 reused=0 t=605417.473 apply=0.077 build=0.235 inputs=1.484 submit=107.433
+WATCHDOG

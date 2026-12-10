@@ -1,0 +1,104 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-common.cpp b/ggml/src/ggml-metal/ggml-metal-common.cpp
+index e8c3cdc..7b89405 100644
+--- a/ggml/src/ggml-metal/ggml-metal-common.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-common.cpp
+@@ -6,6 +6,13 @@
+ #include "ggml-backend-impl.h"
+ 
+ #include <vector>
++#include <cstdlib>
++
++// experiment: GGML_METAL_OVL bits: 1 = half-open overlap test (adjacent ranges do not conflict), 2 = allocated views use their own
++// extent instead of the base tensor's, 4 = the reorder look-ahead continues past ops outside h_safe (they are not moved),
++// 8 = those ops may be moved too. GGML_METAL_OVL_FWD = look-ahead distance (64)
++static int ovl_flags() { static const int v = getenv("GGML_METAL_OVL")     ? atoi(getenv("GGML_METAL_OVL"))     : 0;  return v; }
++static int ovl_fwd()   { static const int v = getenv("GGML_METAL_OVL_FWD") ? atoi(getenv("GGML_METAL_OVL_FWD")) : 64; return v; }
+ 
+ // must stay in sync with the kernel_fwht_<type>_<N> templates in misc.metal. Widths up to
+ // 512 run on the simdgroup kernel and need no threadgroup memory. The wider ones allocate
+@@ -200,6 +207,11 @@ static bool ggml_mem_ranges_add(ggml_mem_ranges_t mrs, ggml_mem_range mr) {
+ }
+ 
+ static ggml_mem_range ggml_mem_range_from_tensor(const ggml_tensor * tensor, ggml_mem_range_type pt) {
++    if ((ovl_flags() & 2) && tensor->view_src && tensor->view_src->buffer && tensor->data) {
++        const ggml_tensor * base = tensor->view_src;
++        return { (uint64_t) base->buffer, (uint64_t) tensor->data, (uint64_t) tensor->data + ggml_nbytes(tensor), pt };
++    }
++
+     // always use the base tensor
+     tensor = tensor->view_src ? tensor->view_src : tensor;
+ 
+@@ -289,7 +301,7 @@ static bool ggml_mem_ranges_check(ggml_mem_ranges_t mrs, ggml_mem_range mr) {
+             continue;
+         }
+ 
+-        if (mr.p0 < cmp.p1 && mr.p1 >= cmp.p0) {
++        if (mr.p0 < cmp.p1 && ((ovl_flags() & 1) ? mr.p1 > cmp.p0 : mr.p1 >= cmp.p0)) {
+             if (mrs->debug > 2) {
+                 GGML_LOG_DEBUG("%s: the %s range buf=%lld, [%lld, %lld) overlaps with a previous %s range buf=%lld, [%lld, %lld)\n",
+                         __func__,
+@@ -512,7 +524,7 @@ static std::vector<int> ggml_metal_graph_optimize_reorder(const std::vector<node
+             h_add(mrs1, node0);
+ 
+             // that many nodes forward to search for a concurrent node
+-            constexpr int N_FORWARD = 64;
++            const int N_FORWARD = ovl_fwd();
+ 
+             for (int i1 = i0 + 1; i1 < i0 + N_FORWARD && i1 < n; i1++) {
+                 if (used[i1]) {
+@@ -522,7 +534,11 @@ static std::vector<int> ggml_metal_graph_optimize_reorder(const std::vector<node
+                 const auto & node1 = nodes[i1];
+ 
+                 // disallow reordering of certain ops
+-                if (!h_safe(node1.op())) {
++                if (!h_safe(node1.op()) && !(ovl_flags() & 8)) {
++                    if (ovl_flags() & 4) {
++                        h_add(mrs1, node1);
++                        continue;
++                    }
+                     break;
+                 }
+ 
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 41b698e..f7b733d 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -10,6 +10,8 @@
+ #include "ggml-metal-fusion.h"
+ #include "ggml-metal-tuning.h"
+ 
++#include <string>
++#include <cstdlib>
+ #include <cassert>
+ #include <algorithm>
+ #include <limits>
+@@ -250,6 +252,29 @@ static int ggml_metal_op_encode_impl(ggml_metal_op_t ctx, int idx) {
+             ggml_metal_op_concurrency_reset(ctx);
+         }
+ 
++        static const bool ovl_dump = getenv("GGML_METAL_OVL_DUMP") != nullptr;
++        if (ovl_dump) {
++            // N idx op conc name | then, for every node of the fused group: D/S root lo hi bytes type ne0 ne1 ne2
++            int nf = 1;
++            if (ctx->use_fusion()) { int k = 1; if (ctx->can_fuse(idx, GGML_METAL_FUSION_FULL, &k)) { nf = k; } }
++            std::string l = "OVL N " + std::to_string(idx) + " " + ggml_op_desc(node) + " " + (is_concurrent ? "1" : "0") + " " + std::to_string(nf) + " " + (node->name[0] ? node->name : "-");
++            for (char & c : l) { if (c == '|') { c = '/'; } }
++            auto add = [&](const char * k, const ggml_tensor * t) {
++                const ggml_tensor * b = t->view_src ? t->view_src : t;
++                const size_t lo = (const char *) t->data - (const char *) b->data;
++                char buf[256];
++                snprintf(buf, sizeof(buf), "|%s %p %zu %zu %s %lld %lld %lld %p", k, (const void *) b, lo, lo + ggml_nbytes(t), ggml_type_name(t->type),
++                        (long long) t->ne[0], (long long) t->ne[1], (long long) t->ne[2], t->data);
++                l += buf;
++            };
++            for (int j = 0; j < nf; ++j) {
++                const ggml_tensor * t = ctx->node(idx + j);
++                for (int i = 0; i < GGML_MAX_SRC; ++i) { if (t->src[i]) { add("S", t->src[i]); } }
++                add("D", t);
++            }
++            fprintf(stderr, "%s\n", l.c_str());
++        }
++
+         if (ctx->debug_graph > 0) {
+             GGML_LOG_DEBUG("%s: node[%5d] - %-12s %-12s %s\n", __func__, idx, ggml_op_name(node->op), ggml_get_name(node), is_concurrent ? "(concurrent)" : "");
+         }

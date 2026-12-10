@@ -35,8 +35,8 @@ and server flags), interleaved stock / recipe / recipe / stock on a freshly rebo
 | **this recipe** | **25.0–25.1 t/s (+7%)** | **246 t/s (+7%)** | **24.0–24.2 t/s (+6%)** | **208 t/s (+10%)** | **74 s** |
 
 Upstream llama.cpp already runs this model well, so the gains are modest. They come from the changes in the next
-table. This comparison (2026-12-06, both arms at ub 512) predates the two-stage head (patch 0010), ub 1024 and patch 0018,
-whose gains come on top; the depth sweep below is current (2026-12-08). It was not re-run against stock.
+table. This comparison (2026-12-06, both arms at ub 512) predates the two-stage head (patch 0010), ub 1024, patch 0018 and
+patches 0021-0022, whose gains come on top; the depth sweep below (2026-12-08) predates only patches 0021-0022. It was not re-run against stock.
 
 Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 
@@ -46,6 +46,8 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | routers stored BF16 (same values) | **+1.9% decode** |
 | patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
 | patch 0018: sparse attention stages K/V in 8 column passes | **+12.4% prefill at 16k** (ABBA); attention op 115 → 50 ms; bit-identical |
+| patch 0021: cheaper 2-bit expert decode arithmetic | **+3.2% decode** cool, **+2.4%** hot; equal up to rounding |
+| patch 0022: sparse-attention block search in place, 2 tokens per tile | grows with context: prefill +1.2% at 24k before throttling, ~+4% hot at 50-57k; decode ~+3% at 60k (n = 2); bit-identical |
 | ub 1024 instead of 512 | **+4.3% prefill** (ABBA), ~0.1–0.2 GiB |
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
 | patch 0010: two-stage output head (`HEAD=2`, the default) | **+6–7% decode** empty, **+2–4%** at 16k; prefill unchanged; ~0.17 GiB less wired; same top-20 logits |
@@ -236,6 +238,8 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0018 | sparse FA (patch 0009's kernel) stages K/V in 8 column passes: threadgroup memory 25.7 -> 7.5 KB, so several threadgroups share a core and gathers overlap matmuls | **+12.4% prefill** at 16k (ABBA x3); attention op 115 -> 50 ms; output bit-identical; `GGML_METAL_FA_SPARSE_VS=1` reverts |
 | 0019 | DFlash2 drafter fixes: converter `set_vocab` MRO; two-stage head applied to the target context only (a drafter context asserted) | enables `--spec-type draft-dflash2`; no change without a drafter. DFlash2 itself measured a loss here (FINDINGS) |
 | 0020 | `LLAMA_CKPT_TYPE=q8_0\|f16\|bf16`: context checkpoints store the recurrent state re-encoded (63.1 -> 19.0 / 33.1 MiB) | **not served**: every restore perturbed, next-token KL 7.2e-3 / 1.0e-2 vs a 3.6e-3 floor that is 0 on 9 of 10 points; unset = f32, byte-identical |
+| 0021 | IQ2_XXS / IQ2_XS mat-vec: signs by multiply and subnormal halves instead of byte + sign tables (after Kapitsa) | **+3.2% decode** cool, **+2.4%** hot; same weight values, KL at the rounding floor; `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1` reverts |
+| 0022 | QSA block search reads pooled keys from the KV cache in place (`ggml_lightning_indexer_rows`) and packs 2 tokens per matrix tile | search op -47% in prefill, -40% in decode at 60k; small end to end, grows with context; bit-identical; `LLAMA_QSA_GATHER=1` restores the copy (not the old tile) |
 
 Each effect is measured against the build before that patch.
 
@@ -254,4 +258,6 @@ coding agent designed for small local models.
 - Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
 - This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
   are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.
+  Patch 0021 adapts code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
+  `patches/LICENSE-kapitsa`), and that code stays under Apache-2.0.
   The model weights are not in this repo; they keep Apache-2.0.

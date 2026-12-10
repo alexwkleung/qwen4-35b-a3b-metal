@@ -1,0 +1,450 @@
+From 817b60f1e69d0e2469f87af808ce859e194a9ac9 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Wed, 9 Dec 2026 17:38:56 -0700
+Subject: [PATCH] metal, qwen4exp : QSA block search reads pooled keys in place
+ and packs 2 tokens per Q tile
+
+ggml_lightning_indexer_rows takes a row list, so the graph no longer copies every pooled key to f32 (GET_ROWS) per
+layer and token. With <= 4 indexer heads the 8-row Q tile holds 2 tokens instead of 4 rows of zeros; threadgroups are
+4 simdgroups x 32 tokens (was 8 x 8). Per layer at 60k context on an M2: prefill of 1024 tokens 27.3 -> 14.5 ms,
+decode 79 -> 47 us. Output bit-identical. LLAMA_QSA_GATHER=1 restores the copy (not the old tile).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ggml/include/ggml.h                       | 10 ++++
+ ggml/src/ggml-cpu/ops.cpp                 |  5 +-
+ ggml/src/ggml-metal/ggml-metal-device.cpp |  5 +-
+ ggml/src/ggml-metal/ggml-metal-impl.h     |  4 +-
+ ggml/src/ggml-metal/ggml-metal-ops.cpp    | 10 +++-
+ ggml/src/ggml-metal/kernels/fa_aux.metal  | 50 ++++++++++++--------
+ ggml/src/ggml.c                           | 34 ++++++++++++++
+ src/llama-memory-hybrid-idx.cpp           |  4 ++
+ src/llama-memory-hybrid-idx.h             |  1 +
+ src/models/qwen4exp.cpp                   | 11 +++--
+ tests/test-backend-ops.cpp                | 57 +++++++++++++++++++++++
+ 11 files changed, 161 insertions(+), 30 deletions(-)
+
+diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
+index a223d69..dbddcb3 100644
+--- a/ggml/include/ggml.h
++++ b/ggml/include/ggml.h
+@@ -2528,6 +2528,16 @@ extern "C" {
+             struct ggml_tensor  * weights,
+             struct ggml_tensor  * mask);
+ 
++    // LOCAL (qwen4): same, but key i is row rows[i] of k: k [n_embd, 1, n_cells], rows I32 [n_kv], one stream.
++    // Equals ggml_lightning_indexer on ggml_get_rows(k, rows) without materializing the gathered keys. CPU and Metal only.
++    GGML_API struct ggml_tensor * ggml_lightning_indexer_rows(
++            struct ggml_context * ctx,
++            struct ggml_tensor  * q,
++            struct ggml_tensor  * k,
++            struct ggml_tensor  * weights,
++            struct ggml_tensor  * mask,
++            struct ggml_tensor  * rows);
++
+     // DeepSeek V4 hyper-connections (ref. https://arxiv.org/pdf/2512.24880)
+     // In short these operations are replacements for the original residual connection (x = transformer(x) + x)
+     // using a richer representation through streams.
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index d960e94..2f1c485 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -12753,7 +12753,8 @@ void ggml_compute_forward_lightning_indexer(
+     const int n_head    = q->ne[1];
+     const int n_tokens  = q->ne[2];
+     const int n_stream  = q->ne[3];
+-    const int n_kv      = k->ne[2];
++    const ggml_tensor * rows = dst->src[4]; // optional: key i is row rows[i] of k
++    const int n_kv      = rows ? rows->ne[0] : k->ne[2];
+ 
+     ggml_to_float_t const k_to_float = ggml_get_type_traits(k->type)->to_float;
+     GGML_ASSERT((k->type == GGML_TYPE_F32 || k_to_float) && "lightning indexer: unsupported K-type");
+@@ -12778,7 +12779,7 @@ void ggml_compute_forward_lightning_indexer(
+             const ggml_fp16_t *   m_row = (ggml_fp16_t *) ((char *)   m->data + t*nbm1 + (s%nem3)*nbm3);
+             float             * dst_row =       (float *) ((char *) dst->data + t*nb1  +        s*nb3 );
+             for (int ik = ir0; ik < ir1; ++ik) {
+-                char * k_row = (char *) k->data + ik*nbk2 + s*nbk3;
++                char * k_row = (char *) k->data + (rows ? ((const int32_t *) rows->data)[ik] : ik)*nbk2 + s*nbk3;
+                 if (k_to_float) {
+                     k_to_float(k_row, k_row_f32, n_embd);
+                 } else {
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index b47fdeb..1fb4b0b 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -506,13 +506,16 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_lightning_indexe
+     const int16_t nh = op->src[0]->ne[1];
+ 
+     snprintf(base, 256, "kernel_lightning_indexer_%s", ggml_type_name(op->src[1]->type));
+-    snprintf(name, 256, "%s_nh=%d", base, nh);
++    const bool has_rows = op->src[4] != nullptr;
++
++    snprintf(name, 256, "%s_nh=%d_rows=%d", base, nh, has_rows);
+ 
+     ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
+     if (!res.pipeline) {
+         ggml_metal_cv_t cv = ggml_metal_cv_init();
+ 
+         ggml_metal_cv_set_int16(cv, nh, FC_LIGHTNING_INDEXER + 0);
++        ggml_metal_cv_set_bool (cv, has_rows, FC_LIGHTNING_INDEXER + 1);
+ 
+         res = ggml_metal_library_compile_pipeline(lib, base, name, cv);
+ 
+diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
+index 8423cc3..23c4ced 100644
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -174,8 +174,8 @@
+ #define OP_LIGHTNING_INDEXER_DK    128
+ #define OP_LIGHTNING_INDEXER_NHPTG   8
+ #define OP_LIGHTNING_INDEXER_NKPSG   8
+-#define OP_LIGHTNING_INDEXER_NSG     8
+-#define OP_LIGHTNING_INDEXER_NBPTG   8
++#define OP_LIGHTNING_INDEXER_NSG     4
++#define OP_LIGHTNING_INDEXER_NBPTG   32
+ 
+ #define OP_UNARY_NUM_SCALE      10
+ #define OP_UNARY_NUM_FILL       11
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 41b698e..9ae77c7 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -1401,6 +1401,9 @@ int ggml_metal_op_lightning_indexer(ggml_metal_op_t ctx, int idx) {
+     const ggml_tensor * k = op->src[1];
+     const ggml_tensor * w = op->src[2];
+     const ggml_tensor * m = op->src[3];
++    const ggml_tensor * rows = op->src[4]; // optional
++
++    const int64_t n_kv = rows ? rows->ne[0] : k->ne[2];
+ 
+     GGML_ASSERT(q->type == GGML_TYPE_F32);
+     GGML_ASSERT(k->type == GGML_TYPE_F32  ||
+@@ -1418,7 +1421,7 @@ int ggml_metal_op_lightning_indexer(ggml_metal_op_t ctx, int idx) {
+     GGML_ASSERT(q->ne[0] == OP_LIGHTNING_INDEXER_DK);
+ 
+     ggml_metal_kargs_lightning_indexer args = {
+-        /*.n_kv      =*/ (int32_t) k->ne[2],
++        /*.n_kv      =*/ (int32_t) n_kv,
+         /*.n_batch   =*/ (int32_t) q->ne[2],
+         /*.mask_ne3  =*/ (int32_t) m->ne[3],
+         /*.nb1       =*/ op->nb[1],
+@@ -1439,6 +1442,9 @@ int ggml_metal_op_lightning_indexer(ggml_metal_op_t ctx, int idx) {
+     ggml_metal_encoder_set_buffer(enc, ggml_metal_get_buffer_id(w),  3);
+     ggml_metal_encoder_set_buffer(enc, ggml_metal_get_buffer_id(m),  4);
+     ggml_metal_encoder_set_buffer(enc, ggml_metal_get_buffer_id(op), 5);
++    if (rows) {
++        ggml_metal_encoder_set_buffer(enc, ggml_metal_get_buffer_id(rows), 6);
++    }
+ 
+     const int nsg   = OP_LIGHTNING_INDEXER_NSG;
+     const int nkptg = OP_LIGHTNING_INDEXER_NKPSG*nsg;
+@@ -1448,7 +1454,7 @@ int ggml_metal_op_lightning_indexer(ggml_metal_op_t ctx, int idx) {
+     ggml_metal_encoder_set_pipeline(enc, pipeline);
+     ggml_metal_encoder_set_bytes(enc, &args, sizeof(args), 0);
+     ggml_metal_encoder_dispatch_threadgroups(enc,
+-            (k->ne[2] + nkptg - 1)/nkptg,
++            (n_kv + nkptg - 1)/nkptg,
+             (q->ne[2] + nbptg - 1)/nbptg,
+             q->ne[3], 32, nsg, 1);
+ 
+diff --git a/ggml/src/ggml-metal/kernels/fa_aux.metal b/ggml/src/ggml-metal/kernels/fa_aux.metal
+index 284212c..588b11d 100644
+--- a/ggml/src/ggml-metal/kernels/fa_aux.metal
++++ b/ggml/src/ggml-metal/kernels/fa_aux.metal
+@@ -404,6 +404,7 @@ kernel void kernel_flash_attn_ext_vec_reduce(
+ }
+ 
+ constant short FC_lightning_indexer_nh [[function_constant(FC_LIGHTNING_INDEXER + 0)]];
++constant bool  FC_lightning_indexer_rows [[function_constant(FC_LIGHTNING_INDEXER + 1)]]; // LOCAL (qwen4): key i is row rows[i] of k
+ 
+ template<
+     typename kd4x4_t,
+@@ -416,6 +417,7 @@ kernel void kernel_lightning_indexer(
+         device const char * w,
+         device const char * m,
+         device       char * dst,
++        device const int  * rows [[buffer(6), function_constant(FC_lightning_indexer_rows)]],
+         uint3  tgpig[[threadgroup_position_in_grid]],
+         ushort tiitg[[thread_index_in_threadgroup]],
+         ushort tiisg[[thread_index_in_simdgroup]],
+@@ -427,6 +429,10 @@ kernel void kernel_lightning_indexer(
+     constexpr short NSG   = OP_LIGHTNING_INDEXER_NSG;
+     constexpr short NBPTG = OP_LIGHTNING_INDEXER_NBPTG;
+ 
++    // LOCAL (qwen4): with NH <= 4 the 8-row Q tile holds 2 tokens x 4 heads instead of 1 token and 4 rows of zeros
++    const     short NT    = NH <= 4 ? 2 : 1;
++    const     short NHT   = NHPTG/NT; // heads of one token per tile
++
+     constexpr short DK4  = DK/4;
+     constexpr short DK8  = DK/8;
+     constexpr short DK16 = DK/16;
+@@ -448,7 +454,7 @@ kernel void kernel_lightning_indexer(
+         half4x4 tmp;
+ 
+         if (i_kv_0 + ik < args.n_kv) {
+-            device const kd4x4_t * kr = (device const kd4x4_t *) (k + (i_kv_0 + ik)*args.nbk2 + i_stream*args.nbk3);
++            device const kd4x4_t * kr = (device const kd4x4_t *) (k + (FC_lightning_indexer_rows ? rows[i_kv_0 + ik] : i_kv_0 + ik)*args.nbk2 + i_stream*args.nbk3);
+ 
+             deq_k(kr + i16/nl_k, i16%nl_k, tmp);
+         } else {
+@@ -478,31 +484,31 @@ kernel void kernel_lightning_indexer(
+     const int i_batch_0 = tgpig.y*NBPTG;
+     const int n_batch   = min((int) NBPTG, args.n_batch - i_batch_0);
+ 
+-    for (short ib = 0; ib < n_batch; ++ib) {
+-        const int i_batch = i_batch_0 + ib;
+-
+-        device const char * pq = q + i_batch*args.nbq2 + i_stream*args.nbq3;
+-        device const char * pw = w + i_batch*args.nbw1 + i_stream*args.nbw3;
+-
+-        float score = 0.0f;
++    for (short ib = 0; ib < n_batch; ib += NT) {
++        float score[2] = { 0.0f, 0.0f };
+ 
+         FOR_UNROLL (short i_head = 0; i_head < NH; i_head += NHPTG) {
+-            // stage the Q tile [DK, NHPTG] and the (prescaled) head weights, heads past NH are zero
++            // stage the Q tile [DK, NHPTG] and the (prescaled) head weights, rows past NH or the batch are zero
+             for (short i = tiitg; i < NHPTG*DK4; i += NTG) {
+-                const short ih = i/DK4;
++                const short ir = i/DK4;
+                 const short i4 = i%DK4;
++                const short it = ib + ir/NHT;
++                const short ih = i_head + ir%NHT;
+ 
+-                if (i_head + ih < NH) {
+-                    device const float4 * q4 = (device const float4 *) (pq + (i_head + ih)*args.nbq1);
++                if (ih < NH && it < n_batch) {
++                    device const float4 * q4 = (device const float4 *) (q + (i_batch_0 + it)*args.nbq2 + i_stream*args.nbq3 + ih*args.nbq1);
+ 
+-                    sq4[ih*DK4 + i4] = half4(q4[i4]);
++                    sq4[i] = half4(q4[i4]);
+                 } else {
+-                    sq4[ih*DK4 + i4] = half4(0.0h);
++                    sq4[i] = half4(0.0h);
+                 }
+             }
+ 
+             if (tiitg < NHPTG) {
+-                sw[tiitg] = i_head + tiitg < NH ? ((device const float *) pw)[i_head + tiitg] : 0.0f;
++                const short it = ib + tiitg/NHT;
++                const short ih = i_head + tiitg%NHT;
++
++                sw[tiitg] = ih < NH && it < n_batch ? ((device const float *) (w + (i_batch_0 + it)*args.nbw1 + i_stream*args.nbw3))[ih] : 0.0f;
+             }
+ 
+             threadgroup_barrier(mem_flags::mem_threadgroup);
+@@ -523,8 +529,8 @@ kernel void kernel_lightning_indexer(
+ 
+             // one lane per key: ReLU, apply the head weight and accumulate over the head tile
+             if (tiisg < NKPSG) {
+-                FOR_UNROLL (short ih = 0; ih < NHPTG; ++ih) {
+-                    score += max(pqk[ih*NKPSG + tiisg], 0.0f)*sw[ih];
++                FOR_UNROLL (short ir = 0; ir < NHPTG; ++ir) {
++                    score[ir/NHT] += max(pqk[ir*NKPSG + tiisg], 0.0f)*sw[ir];
+                 }
+             }
+ 
+@@ -534,10 +540,14 @@ kernel void kernel_lightning_indexer(
+         if (tiisg < NKPSG) {
+             const int ik = i_kv + tiisg;
+             if (ik < args.n_kv) {
+-                device const half  * pm = (device const half  *) (m   + i_batch*args.nbm1 + (i_stream % args.mask_ne3)*args.nbm3);
+-                device       float * pd = (device       float *) (dst + i_batch*args.nb1  + i_stream*args.nb3);
++                for (short it = 0; it < NT && ib + it < n_batch; ++it) {
++                    const int i_batch = i_batch_0 + ib + it;
++
++                    device const half  * pm = (device const half  *) (m   + i_batch*args.nbm1 + (i_stream % args.mask_ne3)*args.nbm3);
++                    device       float * pd = (device       float *) (dst + i_batch*args.nb1  + i_stream*args.nb3);
+ 
+-                pd[ik] = score + (float) pm[ik];
++                    pd[ik] = score[it] + (float) pm[ik];
++                }
+             }
+         }
+     }
+diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
+index dff1f31..7190a16 100644
+--- a/ggml/src/ggml.c
++++ b/ggml/src/ggml.c
+@@ -6680,6 +6680,40 @@ struct ggml_tensor * ggml_lightning_indexer(
+     return result;
+ }
+ 
++struct ggml_tensor * ggml_lightning_indexer_rows(
++        struct ggml_context * ctx,
++        struct ggml_tensor  * q,
++        struct ggml_tensor  * k,
++        struct ggml_tensor  * weights,
++        struct ggml_tensor  * mask,
++        struct ggml_tensor  * rows) {
++
++    GGML_ASSERT(       q->type == GGML_TYPE_F32);
++    GGML_ASSERT( weights->type == GGML_TYPE_F32);
++    GGML_ASSERT(    mask->type == GGML_TYPE_F16);
++    GGML_ASSERT(    rows->type == GGML_TYPE_I32);
++    GGML_ASSERT(ggml_is_vector(rows) && ggml_is_contiguous(rows));
++    GGML_ASSERT(      q->ne[0] == k->ne[0]);
++    GGML_ASSERT(      k->ne[1] == 1);
++    GGML_ASSERT(   mask->ne[0] == rows->ne[0]);
++    GGML_ASSERT(   mask->ne[1] == q->ne[2]);
++    GGML_ASSERT(weights->ne[0] == q->ne[1]);
++    GGML_ASSERT(weights->ne[1] == q->ne[2]);
++    GGML_ASSERT(q->ne[3] == 1 && k->ne[3] == 1 && weights->ne[2] == 1 && weights->ne[3] == 1);
++    GGML_ASSERT(mask->ne[2] == 1 && mask->ne[3] == 1);
++
++    struct ggml_tensor * result = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, rows->ne[0], q->ne[2]);
++
++    result->op   = GGML_OP_LIGHTNING_INDEXER;
++    result->src[0] = q;
++    result->src[1] = k;
++    result->src[2] = weights;
++    result->src[3] = mask;
++    result->src[4] = rows;
++
++    return result;
++}
++
+ // ggml_dsv4_hc_comb
+ 
+ struct ggml_tensor * ggml_dsv4_hc_comb(
+diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
+index 3866d59..940d6ca 100644
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -609,6 +609,10 @@ ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::gather_pooled(ggml_
+     return ggml_get_rows(ctx, pooled, idxs);
+ }
+ 
++ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::get_pooled() const {
++    return ggml_view_3d(ctx, pooled, pooled->ne[0], 1, pooled->ne[1], pooled->nb[1], pooled->nb[1], 0);
++}
++
+ llama_memory_hybrid_idx_context::kpool_access llama_memory_hybrid_idx_context::get_kpool_access(
+         ggml_context * ctx, int32_t il, int64_t n_embd) const {
+     GGML_ASSERT(mem != nullptr && mem->get_mem_idx() != nullptr);
+diff --git a/src/llama-memory-hybrid-idx.h b/src/llama-memory-hybrid-idx.h
+index ebd082a..314a467 100644
+--- a/src/llama-memory-hybrid-idx.h
++++ b/src/llama-memory-hybrid-idx.h
+@@ -139,6 +139,7 @@ public:
+         ggml_tensor * gather_key_gate(ggml_tensor * idxs) const;
+         ggml_tensor * scatter_pooled(ggml_tensor * values, ggml_tensor * idxs) const;
+         ggml_tensor * gather_pooled(ggml_tensor * idxs) const;
++        ggml_tensor * get_pooled() const; // LOCAL (qwen4): all pooled slots in place, [n_embd, 1, n_cells]
+ 
+     private:
+         friend class llama_memory_hybrid_idx_context;
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index e88a12e..97478e9 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -866,8 +866,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_qsa_sel(
+     // scatter the fresh pooled keys into their rep rows, then gather all n_pool of them by cell:
+     // the older pools come from the rows earlier ubatches wrote
+     ggml_build_forward_expand(gf, kpool_cache.scatter_pooled(pooled_new, inp_kpool->new_pool_rep));
+-    ggml_tensor * pooled = kpool_cache.gather_pooled(inp_kpool->pool_cells);
+-    pooled = ggml_reshape_3d(ctx0, pooled, idx_dim, 1, n_pool);
++    // LOCAL: the indexer reads them in place through pool_cells; LLAMA_QSA_GATHER=1 restores the f32 copy
++    static const bool qsa_gather = getenv("LLAMA_QSA_GATHER") && atoi(getenv("LLAMA_QSA_GATHER")) != 0;
++    ggml_tensor * pooled = qsa_gather
++        ? ggml_reshape_3d(ctx0, kpool_cache.gather_pooled(inp_kpool->pool_cells), idx_dim, 1, n_pool)
++        : kpool_cache.get_pooled();
+     cb(pooled, "indexer_k", il);
+ 
+     ggml_tensor * q = build_lora_mm(model.layers[il].index_q_proj, cur);
+@@ -879,7 +882,9 @@ ggml_tensor * llama_model_qwen4exp::graph::build_qsa_sel(
+     // the reference sums the rectified head scores unweighted, scaled by 1/sqrt(head_dim),
+     // which is the lightning indexer with every head weight set to that scale
+     ggml_tensor * weights = ggml_fill(ctx0, ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, n_idx_h, n_tokens), 1.0f/sqrtf((float) idx_dim));
+-    ggml_tensor * score = ggml_lightning_indexer(ctx0, q, pooled, weights, inp_kpool->pool_mask); // [n_pool, n_tokens]
++    ggml_tensor * score = qsa_gather // [n_pool, n_tokens]
++        ? ggml_lightning_indexer     (ctx0, q, pooled, weights, inp_kpool->pool_mask)
++        : ggml_lightning_indexer_rows(ctx0, q, pooled, weights, inp_kpool->pool_mask, inp_kpool->pool_cells);
+     cb(score, "indexer_score", il);
+ 
+     const int64_t n_top_pool = std::min<int64_t>(n_pool, hparams.indexer_top_k / kpool);
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 5b96be4..516ba00 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -11435,6 +11435,55 @@ struct test_lightning_indexer : public test_case {
+     }
+ };
+ 
++// LOCAL (qwen4): the indexer reading key rows in place, from a cache that interleaves raw | pooled keys.
++// gather = true is the two-op path it replaces (GET_ROWS + LIGHTNING_INDEXER)
++struct test_lightning_indexer_rows : public test_case {
++    const int64_t nh, kv, nc, nb;
++    const ggml_type type_K;
++    const bool gather;
++
++    std::string vars() override { return VARS_TO_STR6(nh, kv, nc, nb, type_K, gather); }
++    std::string op_desc(ggml_tensor * t) override { GGML_UNUSED(t); return "LIGHTNING_INDEXER_ROWS"; }
++    bool run_whole_graph() override { return true; }
++    double max_nmse_err() override { return 1e-6; }
++
++    test_lightning_indexer_rows(int64_t nh, int64_t kv, int64_t nc, int64_t nb, ggml_type type_K, bool gather)
++        : nh(nh), kv(kv), nc(nc), nb(nb), type_K(type_K), gather(gather) {}
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * q = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 128, nh, nb);   ggml_set_name(q, "q");
++        ggml_tensor * c = ggml_new_tensor_2d(ctx, type_K, 256, nc);              ggml_set_name(c, "c");
++        ggml_tensor * w = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, nh, nb);        ggml_set_name(w, "w");
++        ggml_tensor * m = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, kv, nb);        ggml_set_name(m, "m");
++        ggml_tensor * r = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, kv);            ggml_set_name(r, "r");
++        const size_t offs = ggml_row_size(type_K, 128);
++        ggml_tensor * out;
++        if (gather) {
++            ggml_tensor * k = ggml_get_rows(ctx, ggml_view_2d(ctx, c, 128, nc, c->nb[1], offs), r);
++            out = ggml_lightning_indexer(ctx, q, ggml_reshape_3d(ctx, k, 128, 1, kv), w, m);
++        } else {
++            out = ggml_lightning_indexer_rows(ctx, q, ggml_view_3d(ctx, c, 128, 1, nc, c->nb[1], c->nb[1], offs), w, m, r);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++
++    void initialize_tensors(ggml_context * ctx) override {
++        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
++            if (t->op != GGML_OP_NONE) { continue; }
++            if (strcmp(t->name, "m") == 0) {
++                init_tensor_kq_mask(t);
++            } else if (strcmp(t->name, "r") == 0) {
++                std::vector<int32_t> d(kv);
++                for (int64_t i = 0; i < kv; ++i) { d[i] = (int32_t) ((i*4 + 3 + (i % 7)*11) % nc); }
++                ggml_backend_tensor_set(t, d.data(), 0, d.size()*sizeof(int32_t));
++            } else {
++                init_tensor_uniform(t);
++            }
++        }
++    }
++};
++
+ // GGML_OP_TOP_K_MASK
+ struct test_top_k_mask : public test_case {
+     const ggml_type type;
+@@ -15942,6 +15991,10 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     test_cases.emplace_back(new test_falcon(2));
+ #endif
+ 
++    // LOCAL (qwen4)
++    for (ggml_type type_K : {GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_Q4_0, GGML_TYPE_Q8_0}) { for (int64_t nb : {1, 13}) { for (int64_t kv : {64, 250, 1088}) {
++        test_cases.emplace_back(new test_lightning_indexer_rows(4, kv, 8192, nb, type_K, false));
++    } } }
+     // lightning_indexer
+     for (int kv : { 256 }) {
+         for (int bs : { 1, 512 }) {
+@@ -16749,6 +16802,10 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+     test_cases.emplace_back(new test_gated_delta_net_replay(16, 128,   4, 1, 3, false, 4, true));
+     test_cases.emplace_back(new test_gated_delta_net_replay(16, 128, 512, 1, 3, false, 4, false));
+ 
++    // LOCAL (qwen4): QSA block search at 4k / 16k / 60k context, decode and prefill, gathered vs in place
++    for (int64_t nb : {1, 1024}) { for (int64_t kv : {1024, 4096, 15360}) { for (bool gather : {true, false}) {
++        test_cases.emplace_back(new test_lightning_indexer_rows(4, kv, 65536, nb, GGML_TYPE_Q4_0, gather));
++    } } }
+     // lightning_indexer
+     for (int kv : { 256, 4096, 65536 }) {
+         for (int bs : { 1, 512, 2048 }) {
+-- 
+2.50.1 (Apple Git-155)
+

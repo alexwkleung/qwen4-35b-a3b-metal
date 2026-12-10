@@ -1,4 +1,5 @@
 #!/bin/bash
+# INVALID RESULTS: both arms ran the new kernel (FINDINGS 2026-12-09, patch 0021). Use kd-kl2.sh.
 # Kapitsa-style IQ2_XXS decode (2026-12-09): next-token KL of the new kernel against the old, on the DECODE path.
 # llama-perplexity at -ub 1 so every token runs the mat-vec kernels (prefill batches use mul_mm, which this does not
 # touch). build-base = the tree before the change, build = with it. Served config otherwise (two-stage head, Q5_1 table).

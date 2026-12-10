@@ -1,0 +1,2364 @@
+0.00.184.142 I srv  llama_server: initializing ...
+0.00.184.149 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.185.030 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.187.075 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.01.613.372 I cmn          init: llama threadpool init, n_threads = 4
+PT UB T n=2 nodes=6864 reused=0 t=3784709.541 apply=0.007 build=3.556 inputs=0.233 submit=47.106
+0.01.968.912 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+PT GPU 0x97f0e8600 n=29 t0=3784758.791 t1=3785064.976 busy=74.119
+PT SYNC T enter=3785067.214 synced=3785067.255 done=3785069.747 rescored=1
+0.01.974.235 I common_speculative_init_result: creating MTP draft context against the target model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-mtp1207-00001-of-00002.gguf'
+0.02.036.742 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'
+PT SYNC D enter=3785144.105 synced=3785144.106 done=3785144.106 rescored=0
+PT UB D n=2 nodes=180 reused=0 t=3785193.129 apply=0.255 build=0.360 inputs=0.040 submit=8.517
+PT GPU 0x97f0e8900 n=4 t0=3785202.521 t1=3785214.446 busy=11.878
+0.02.120.549 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.02.130.723 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.02.130.859 I srv  server_run_i: model loaded
+0.02.131.218 I srv  server_on_li: listening on http://127.0.0.1:8085
+0.03.268.841 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.03.268.873 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+PT SYNC T enter=3786365.005 synced=3786365.006 done=3786365.006 rescored=0
+PT UB T n=13 nodes=6864 reused=0 t=3786420.757 apply=0.022 build=3.210 inputs=3.196 submit=16.926
+PT SRV verify a=3786364.989 b=3786444.165
+PT UB D n=13 nodes=181 reused=0 t=3786619.126 apply=0.020 build=0.672 inputs=0.012 submit=3.559
+PT SRV process a=3786444.190 b=3786623.448
+PT GPU 0x97f0e8600 n=28 t0=3786446.590 t1=3786619.113 busy=171.472
+PT GPU 0x97f0e8900 n=2 t0=3786623.560 t1=3786629.340 busy=5.668
+PT SYNC D enter=3786633.295 synced=3786633.311 done=3786633.311 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3786635.793 t1=3786635.793 busy=0.000
+PT UB T n=1024 nodes=6864 reused=0 t=3786635.773 apply=0.355 build=5.529 inputs=232.963 submit=366.824
+PT GPU 0x97f0e8600 n=27 t0=3787237.168 t1=3791050.590 busy=3812.537
+PT UB T n=1024 nodes=6864 reused=0 t=3787241.470 apply=0.273 build=3.568 inputs=178.815 submit=3641.378
+PT SRV verify a=3786633.434 b=3791065.941
+PT UB D n=1024 nodes=181 reused=0 t=3795075.307 apply=0.767 build=2.500 inputs=0.484 submit=21.581
+PT GPU 0x97f0e8900 n=1 t0=3795101.264 t1=3795298.408 busy=197.143
+PT UB D n=1024 nodes=181 reused=0 t=3795100.698 apply=0.415 build=197.670 inputs=0.347 submit=1.945
+PT SRV process a=3791066.154 b=3795301.168
+0.12.207.112 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   2061, progress = 0.25, t =   4.70 s / 438.39 tokens per second
+PT GPU 0x97f0e8600 n=29 t0=3791054.612 t1=3795520.905 busy=4019.631
+PT UB T n=1024 nodes=6864 reused=0 t=3795306.995 apply=0.449 build=8.214 inputs=144.032 submit=232.531
+PT GPU 0x97f0e8600 n=27 t0=3795686.811 t1=3799819.509 busy=4131.816
+PT UB T n=1024 nodes=6864 reused=0 t=3795692.248 apply=0.367 build=3.258 inputs=179.694 submit=3971.022
+PT SRV verify a=3795303.823 b=3799849.342
+PT GPU 0x97f0e8900 n=2 t0=3795301.528 t1=3795520.884 busy=219.230
+PT UB D n=1024 nodes=181 reused=0 t=3803988.330 apply=1.295 build=7.588 inputs=1.654 submit=9.780
+PT GPU 0x97f0e8900 n=1 t0=3804009.098 t1=3804241.180 busy=232.082
+PT UB D n=1024 nodes=181 reused=0 t=3804008.699 apply=0.542 build=232.365 inputs=0.345 submit=5.678
+PT SRV process a=3799851.258 b=3804247.706
+0.21.152.959 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   4109, progress = 0.50, t =  13.49 s / 304.68 tokens per second
+PT GPU 0x97f0e8600 n=29 t0=3799836.539 t1=3804480.107 busy=4150.749
+PT UB T n=1024 nodes=6864 reused=0 t=3804253.507 apply=0.879 build=9.807 inputs=212.193 submit=421.529
+PT GPU 0x97f0e8600 n=27 t0=3804892.141 t1=3809062.821 busy=4169.783
+PT UB T n=1024 nodes=6864 reused=0 t=3804897.954 apply=0.276 build=3.511 inputs=179.392 submit=4011.492
+PT SRV verify a=3804249.828 b=3809092.944
+PT GPU 0x97f0e8900 n=2 t0=3804247.819 t1=3804480.083 busy=232.145
+PT UB D n=1024 nodes=181 reused=0 t=3813242.587 apply=0.916 build=6.670 inputs=2.337 submit=9.589
+PT GPU 0x97f0e8900 n=1 t0=3813262.494 t1=3813495.520 busy=233.026
+PT UB D n=1024 nodes=181 reused=0 t=3813262.132 apply=0.467 build=233.336 inputs=0.473 submit=4.126
+PT SRV process a=3809093.107 b=3813500.734
+0.30.406.971 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   6157, progress = 0.75, t =  22.73 s / 270.90 tokens per second
+PT GPU 0x97f0e8600 n=29 t0=3809082.976 t1=3813735.573 busy=4158.565
+PT UB T n=995 nodes=6864 reused=0 t=3813505.977 apply=0.677 build=9.640 inputs=181.735 submit=283.177
+PT SRV verify a=3813503.824 b=3813981.306
+PT GPU 0x97f0e8900 n=2 t0=3813501.031 t1=3813735.554 busy=234.408
+PT UB D n=995 nodes=181 reused=0 t=3818094.551 apply=1.525 build=1.191 inputs=1.116 submit=5.385
+PT SRV process a=3813981.342 b=3818103.901
+0.35.008.019 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   7152, progress = 0.87, t =  27.62 s / 258.98 tokens per second
+PT GPU 0x97f0e8600 n=28 t0=3813976.302 t1=3818094.509 busy=4117.175
+PT SYNC T enter=3818104.346 synced=3818104.433 done=3818104.433 rescored=0
+PT GPU 0x97f0e8900 n=2 t0=3818104.281 t1=3818335.080 busy=230.645
+PT SYNC D enter=3818122.132 synced=3818335.514 done=3818335.521 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3818339.974 t1=3818339.975 busy=0.001
+PT UB T n=1023 nodes=6864 reused=0 t=3818339.869 apply=0.887 build=15.848 inputs=131.798 submit=225.210
+PT SRV verify a=3818335.931 b=3818713.665
+PT UB D n=1023 nodes=181 reused=0 t=3822903.800 apply=1.968 build=2.220 inputs=2.160 submit=13.977
+PT SRV process a=3818713.691 b=3822924.303
+0.39.828.714 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   8175, progress = 1.00, t =  32.35 s / 252.72 tokens per second
+PT GPU 0x97f0e8600 n=28 t0=3818706.365 t1=3822903.706 busy=4196.326
+PT SYNC T enter=3822925.293 synced=3822925.329 done=3822925.329 rescored=0
+PT GPU 0x97f0e8900 n=2 t0=3822924.597 t1=3823159.341 busy=234.606
+PT SYNC D enter=3822938.379 synced=3823159.574 done=3823159.576 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3823160.413 t1=3823160.413 busy=0.001
+PT UB T n=1 nodes=6864 reused=0 t=3823160.346 apply=0.123 build=20.589 inputs=1.012 submit=10.834
+PT SRV verify a=3823159.904 b=3823192.938
+PT UB D n=1 nodes=181 reused=0 t=3823223.028 apply=0.038 build=0.441 inputs=0.023 submit=0.958
+PT SRV process a=3823192.975 b=3823224.520
+0.40.128.517 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   8176, progress = 1.00, t =  36.83 s / 222.01 tokens per second
+PT GPU 0x97f0e8600 n=28 t0=3823186.647 t1=3823223.009 busy=35.316
+PT SYNC T enter=3823226.917 synced=3823226.948 done=3823226.948 rescored=0
+PT GPU 0x97f0e8900 n=2 t0=3823224.623 t1=3823225.869 busy=1.163
+PT SYNC D enter=3823238.469 synced=3823238.490 done=3823238.490 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3823238.585 t1=3823238.585 busy=0.000
+PT UB T n=4 nodes=6864 reused=0 t=3823238.565 apply=0.019 build=9.712 inputs=2.195 submit=9.513
+PT GPU 0x97f0e8600 n=30 t0=3823256.258 t1=3823331.933 busy=74.660
+PT SYNC T enter=3823261.974 synced=3823332.049 done=3823340.226 rescored=1
+PT SRV verify a=3823238.514 b=3823340.240
+PT UB D n=4 nodes=181 reused=0 t=3823340.352 apply=0.014 build=0.280 inputs=0.021 submit=1.378
+PT SRV process a=3823340.265 b=3823342.070
+0.40.247.466 I slot print_timing: id  0 | task 0 | prompt eval time =   36977.76 ms /  8180 tokens (    4.52 ms per token,   221.21 tokens per second)
+0.40.247.470 I slot print_timing: id  0 | task 0 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)
+0.40.247.470 I slot print_timing: id  0 | task 0 |       total time =   36977.76 ms /  8181 tokens
+0.40.247.471 I slot print_timing: id  0 | task 0 |    graphs reused =          0
+0.40.247.472 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.40.252.127 I slot      release: id  0 | task 0 | stop processing: n_tokens = 8180, truncated = 0
+0.40.311.009 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.188 (> 0.100 thold), f_keep = 0.001
+0.40.311.527 I slot launch_slot_: id  0 | task 9 | processing task, is_child = 0
+PT GPU 0x97f0e8600 n=1 t0=3823414.902 t1=3823414.902 busy=0.000
+PT UB T n=13 nodes=6864 reused=0 t=3823414.887 apply=0.010 build=3.406 inputs=3.731 submit=6.101
+PT SRV verify a=3823414.847 b=3823428.152
+PT GPU 0x97f0e8900 n=2 t0=3823342.355 t1=3823345.282 busy=2.820
+PT UB D n=13 nodes=181 reused=0 t=3823584.112 apply=0.041 build=0.337 inputs=0.008 submit=0.333
+PT SRV process a=3823428.169 b=3823584.854
+PT GPU 0x97f0e8600 n=28 t0=3823425.429 t1=3823584.091 busy=157.612
+PT SYNC T enter=3823584.900 synced=3823584.931 done=3823584.932 rescored=0
+PT GPU 0x97f0e8900 n=2 t0=3823584.968 t1=3823590.711 busy=5.618
+PT SYNC D enter=3823599.928 synced=3823599.949 done=3823599.949 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3823600.070 t1=3823600.070 busy=0.000
+PT UB T n=31 nodes=6864 reused=0 t=3823600.050 apply=0.015 build=4.610 inputs=7.110 submit=8.243
+PT SRV verify a=3823599.977 b=3823620.049
+PT UB D n=31 nodes=181 reused=0 t=3823953.718 apply=0.068 build=0.978 inputs=0.032 submit=2.328
+PT SRV process a=3823620.071 b=3823957.245
+PT GPU 0x97f0e8600 n=28 t0=3823617.194 t1=3823953.703 busy=335.487
+PT SYNC T enter=3823957.433 synced=3823957.500 done=3823957.500 rescored=0
+PT GPU 0x97f0e8900 n=2 t0=3823957.536 t1=3823971.039 busy=13.349
+PT SYNC D enter=3823984.663 synced=3823984.706 done=3823984.707 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3823984.869 t1=3823984.869 busy=0.000
+PT UB T n=4 nodes=6864 reused=0 t=3823984.828 apply=0.014 build=5.946 inputs=0.090 submit=4.835
+PT GPU 0x97f0e8600 n=30 t0=3823991.763 t1=3824061.180 busy=68.356
+PT SYNC T enter=3823996.243 synced=3824061.303 done=3824066.627 rescored=1
+PT SRV verify a=3823984.757 b=3824066.641
+PT UB D n=4 nodes=181 reused=0 t=3824066.711 apply=0.011 build=0.338 inputs=0.006 submit=0.254
+PT SRV process a=3824066.664 b=3824067.341
+PT GPU 0x97f0e8900 n=2 t0=3824067.630 t1=3824069.953 busy=2.190
+PT UB D n=1 nodes=180 reused=0 t=3824068.028 apply=0.007 build=2.085 inputs=0.007 submit=0.419
+PT GPU 0x97f0e8900 n=4 t0=3824070.660 t1=3824074.214 busy=3.504
+PT SYNC D enter=3824070.650 synced=3824074.383 done=3824074.383 rescored=0
+PT SRV draft a=3824067.775 b=3824074.400
+PT SYNC T enter=3824074.453 synced=3824074.453 done=3824074.454 rescored=0
+PT GPU 0x97f0e8600 n=1 t0=3824096.889 t1=3824096.889 busy=0.000
+PT UB T n=2 nodes=6864 reused=0 t=3824096.868 apply=0.009 build=5.131 inputs=0.302 submit=5.647
+PT GPU 0x97f0e8600 n=30 t0=3824103.605 t1=3824158.733 busy=54.082
+PT SYNC T enter=3824108.089 synced=3824158.857 done=3824192.689 rescored=2
+PT SRV verify a=3824074.429 b=3824192.701
+PT UB D n=2 nodes=181 reused=0 t=3824192.778 apply=0.015 build=0.366 inputs=0.006 submit=0.165
+PT SRV process a=3824192.717 b=3824193.348
+PT SRV accept a=3824193.652 b=3824193.972
+PT GPU 0x97f0e8900 n=2 t0=3824193.618 t1=3824195.196 busy=1.481
+PT UB D n=1 nodes=180 reused=0 t=3824194.036 apply=0.005 build=1.291 inputs=0.007 submit=0.352
+PT GPU 0x97f0e8900 n=4 t0=3824195.791 t1=3824199.335 busy=3.486
+PT SYNC D enter=3824195.764 synced=3824199.490 done=3824199.490 rescored=0
+PT SRV draft a=3824194.007 b=3824199.499
+PT GPU 0x97f0e8600 n=1 t0=3824199.548 t1=3824199.548 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824199.539 apply=0.005 build=0.002 inputs=0.240 submit=3.948
+PT GPU 0x97f0e8600 n=30 t0=3824200.671 t1=3824256.556 busy=54.805
+PT SYNC T enter=3824203.797 synced=3824256.649 done=3824265.326 rescored=2
+PT SRV verify a=3824199.519 b=3824265.335
+PT UB D n=2 nodes=181 reused=0 t=3824265.378 apply=0.006 build=0.262 inputs=0.003 submit=0.195
+PT SRV process a=3824265.352 b=3824265.857
+PT SRV accept a=3824266.106 b=3824266.480
+PT GPU 0x97f0e8900 n=2 t0=3824266.118 t1=3824267.673 busy=1.448
+PT UB D n=1 nodes=180 reused=0 t=3824266.531 apply=0.005 build=1.275 inputs=0.005 submit=0.363
+PT GPU 0x97f0e8900 n=4 t0=3824268.264 t1=3824271.833 busy=3.512
+PT SYNC D enter=3824268.237 synced=3824272.049 done=3824272.049 rescored=0
+PT SRV draft a=3824266.504 b=3824272.059
+PT GPU 0x97f0e8600 n=1 t0=3824272.107 t1=3824272.108 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824272.099 apply=0.006 build=0.002 inputs=0.241 submit=4.100
+PT GPU 0x97f0e8600 n=30 t0=3824273.164 t1=3824328.819 busy=54.638
+PT SYNC T enter=3824276.499 synced=3824328.893 done=3824336.671 rescored=2
+PT SRV verify a=3824272.077 b=3824336.679
+PT UB D n=2 nodes=181 reused=0 t=3824336.724 apply=0.007 build=0.285 inputs=0.004 submit=0.213
+PT SRV process a=3824336.696 b=3824337.247
+PT SRV accept a=3824337.354 b=3824337.719
+PT GPU 0x97f0e8900 n=2 t0=3824337.517 t1=3824339.062 busy=1.435
+PT UB D n=1 nodes=180 reused=0 t=3824337.779 apply=0.006 build=1.367 inputs=0.005 submit=0.171
+PT GPU 0x97f0e8900 n=4 t0=3824339.423 t1=3824342.952 busy=3.480
+PT SYNC D enter=3824339.395 synced=3824343.144 done=3824343.144 rescored=0
+PT SRV draft a=3824337.759 b=3824343.154
+PT GPU 0x97f0e8600 n=1 t0=3824343.209 t1=3824343.209 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824343.198 apply=0.006 build=0.002 inputs=0.193 submit=4.392
+PT GPU 0x97f0e8600 n=30 t0=3824344.265 t1=3824400.239 busy=54.915
+PT SYNC T enter=3824347.848 synced=3824400.328 done=3824409.095 rescored=2
+PT SRV verify a=3824343.175 b=3824409.103
+PT UB D n=2 nodes=181 reused=0 t=3824409.149 apply=0.007 build=0.280 inputs=0.003 submit=0.191
+PT SRV process a=3824409.122 b=3824409.646
+PT SRV accept a=3824409.782 b=3824410.210
+PT GPU 0x97f0e8900 n=2 t0=3824409.978 t1=3824411.564 busy=1.465
+PT UB D n=1 nodes=180 reused=0 t=3824410.268 apply=0.007 build=1.388 inputs=0.005 submit=0.587
+PT GPU 0x97f0e8900 n=4 t0=3824412.348 t1=3824415.879 busy=3.491
+PT SYNC D enter=3824412.320 synced=3824415.994 done=3824415.994 rescored=0
+PT SRV draft a=3824410.240 b=3824416.004
+PT GPU 0x97f0e8600 n=1 t0=3824416.067 t1=3824416.067 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824416.056 apply=0.007 build=0.002 inputs=0.298 submit=4.704
+PT GPU 0x97f0e8600 n=30 t0=3824417.505 t1=3824473.470 busy=54.826
+PT SYNC T enter=3824421.124 synced=3824473.573 done=3824478.399 rescored=2
+PT SRV verify a=3824416.029 b=3824478.409
+PT UB D n=2 nodes=181 reused=0 t=3824478.461 apply=0.007 build=0.342 inputs=0.004 submit=0.234
+PT SRV process a=3824478.432 b=3824479.069
+PT SRV accept a=3824479.207 b=3824479.470
+PT GPU 0x97f0e8900 n=2 t0=3824479.144 t1=3824480.687 busy=1.452
+PT UB D n=1 nodes=180 reused=0 t=3824479.535 apply=0.007 build=1.264 inputs=0.006 submit=0.219
+PT GPU 0x97f0e8900 n=4 t0=3824481.141 t1=3824484.657 busy=3.469
+PT SYNC D enter=3824481.096 synced=3824484.791 done=3824484.791 rescored=0
+PT SRV draft a=3824479.511 b=3824484.804
+PT GPU 0x97f0e8600 n=1 t0=3824484.868 t1=3824484.868 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824484.856 apply=0.007 build=0.001 inputs=0.427 submit=5.163
+PT GPU 0x97f0e8600 n=30 t0=3824486.100 t1=3824541.275 busy=54.179
+PT SYNC T enter=3824490.506 synced=3824541.377 done=3824545.255 rescored=2
+PT SRV verify a=3824484.827 b=3824545.272
+PT UB D n=2 nodes=181 reused=0 t=3824545.338 apply=0.009 build=0.361 inputs=0.006 submit=0.258
+PT SRV process a=3824545.296 b=3824545.994
+PT SRV accept a=3824546.124 b=3824546.583
+PT GPU 0x97f0e8900 n=2 t0=3824546.131 t1=3824547.740 busy=1.502
+PT UB D n=1 nodes=180 reused=0 t=3824546.657 apply=0.008 build=1.173 inputs=0.006 submit=0.202
+PT GPU 0x97f0e8900 n=4 t0=3824548.145 t1=3824551.724 busy=3.521
+PT SYNC D enter=3824548.116 synced=3824551.858 done=3824551.858 rescored=0
+PT SRV draft a=3824546.624 b=3824551.884
+PT GPU 0x97f0e8600 n=1 t0=3824551.954 t1=3824551.954 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824551.935 apply=0.008 build=0.002 inputs=0.025 submit=4.415
+PT GPU 0x97f0e8600 n=30 t0=3824552.378 t1=3824608.419 busy=54.957
+PT SYNC T enter=3824556.463 synced=3824608.499 done=3824613.646 rescored=2
+PT SRV verify a=3824551.906 b=3824613.657
+PT UB D n=2 nodes=181 reused=0 t=3824613.706 apply=0.010 build=0.369 inputs=0.004 submit=0.231
+PT SRV process a=3824613.675 b=3824614.339
+PT SRV accept a=3824614.487 b=3824614.989
+PT GPU 0x97f0e8900 n=2 t0=3824614.618 t1=3824616.218 busy=1.472
+PT UB D n=1 nodes=180 reused=0 t=3824615.054 apply=0.008 build=1.309 inputs=0.006 submit=0.215
+PT GPU 0x97f0e8900 n=4 t0=3824616.700 t1=3824620.237 busy=3.488
+PT SYNC D enter=3824616.662 synced=3824620.386 done=3824620.386 rescored=0
+PT SRV draft a=3824615.025 b=3824620.399
+PT GPU 0x97f0e8600 n=1 t0=3824620.463 t1=3824620.463 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824620.452 apply=0.007 build=0.002 inputs=0.338 submit=4.800
+PT GPU 0x97f0e8600 n=30 t0=3824621.376 t1=3824677.242 busy=54.816
+PT SYNC T enter=3824625.674 synced=3824677.347 done=3824680.212 rescored=2
+PT SRV verify a=3824620.423 b=3824680.221
+PT UB D n=2 nodes=181 reused=0 t=3824680.275 apply=0.008 build=0.374 inputs=0.004 submit=0.235
+PT SRV process a=3824680.240 b=3824680.912
+PT SRV accept a=3824681.025 b=3824681.512
+PT GPU 0x97f0e8900 n=2 t0=3824681.163 t1=3824682.749 busy=1.445
+PT UB D n=1 nodes=180 reused=0 t=3824681.565 apply=0.007 build=1.325 inputs=0.005 submit=0.213
+PT GPU 0x97f0e8900 n=4 t0=3824683.222 t1=3824686.770 busy=3.496
+PT SYNC D enter=3824683.188 synced=3824686.912 done=3824686.912 rescored=0
+PT SRV draft a=3824681.538 b=3824686.925
+PT GPU 0x97f0e8600 n=1 t0=3824687.475 t1=3824687.476 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3824687.463 apply=0.008 build=0.002 inputs=0.353 submit=5.800
+PT GPU 0x97f0e8600 n=30 t0=3824688.792 t1=3824744.461 busy=54.583
+PT SYNC T enter=3824693.692 synced=3824744.586 done=3824749.289 rescored=2
+PT SRV verify a=3824687.433 b=3824749.304
+PT UB D n=2 nodes=181 reused=0 t=3824749.375 apply=0.010 build=0.458 inputs=0.005 submit=0.298
+PT SRV process a=3824749.331 b=3824750.167
+PT SRV accept a=3824750.342 b=3824750.932
+PT GPU 0x97f0e8900 n=2 t0=3824750.500 t1=3824752.122 busy=1.491
+PT UB D n=1 nodes=180 reused=0 t=3824751.000 apply=0.008 build=1.252 inputs=0.007 submit=0.255
+PT GPU 0x97f0e8900 n=4 t0=3824752.628 t1=3824756.189 busy=3.505
+PT SYNC D enter=3824752.635 synced=3824756.389 done=3824756.389 rescored=0
+PT SRV draft a=3824750.972 b=3824756.404
+PT GPU 0x97f0e8600 n=1 t0=3824756.480 t1=3824756.481 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824756.461 apply=0.008 build=0.001 inputs=0.120 submit=5.898
+PT GPU 0x97f0e8600 n=30 t0=3824757.286 t1=3824813.279 busy=54.917
+PT SYNC T enter=3824762.568 synced=3824813.400 done=3824816.701 rescored=2
+PT SRV verify a=3824756.430 b=3824816.714
+PT UB D n=2 nodes=181 reused=0 t=3824816.781 apply=0.011 build=0.534 inputs=0.017 submit=0.325
+PT SRV process a=3824816.740 b=3824817.691
+PT SRV accept a=3824817.984 b=3824818.697
+PT GPU 0x97f0e8900 n=2 t0=3824818.122 t1=3824819.730 busy=1.481
+PT UB D n=1 nodes=180 reused=0 t=3824818.766 apply=0.009 build=1.147 inputs=0.007 submit=0.291
+PT GPU 0x97f0e8900 n=4 t0=3824820.333 t1=3824823.861 busy=3.472
+PT SYNC D enter=3824820.308 synced=3824824.079 done=3824824.079 rescored=0
+PT SRV draft a=3824818.733 b=3824824.095
+PT GPU 0x97f0e8600 n=1 t0=3824824.172 t1=3824824.172 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824824.159 apply=0.010 build=0.002 inputs=0.031 submit=6.505
+PT GPU 0x97f0e8600 n=30 t0=3824824.713 t1=3824880.084 busy=54.359
+PT SYNC T enter=3824830.780 synced=3824880.178 done=3824884.677 rescored=2
+PT SRV verify a=3824824.124 b=3824884.694
+PT UB D n=2 nodes=181 reused=0 t=3824884.803 apply=0.014 build=0.501 inputs=0.019 submit=0.339
+PT SRV process a=3824884.724 b=3824885.700
+PT SRV accept a=3824886.033 b=3824886.677
+PT GPU 0x97f0e8900 n=2 t0=3824886.113 t1=3824887.768 busy=1.535
+PT UB D n=1 nodes=180 reused=0 t=3824886.746 apply=0.008 build=1.157 inputs=0.008 submit=0.276
+PT GPU 0x97f0e8900 n=4 t0=3824888.307 t1=3824891.843 busy=3.482
+PT SYNC D enter=3824888.285 synced=3824892.026 done=3824892.026 rescored=0
+PT SRV draft a=3824886.715 b=3824892.040
+PT GPU 0x97f0e8600 n=1 t0=3824892.125 t1=3824892.126 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824892.114 apply=0.012 build=0.006 inputs=0.396 submit=5.948
+PT GPU 0x97f0e8600 n=30 t0=3824893.515 t1=3824949.053 busy=54.531
+PT SYNC T enter=3824898.543 synced=3824949.139 done=3824952.641 rescored=2
+PT SRV verify a=3824892.066 b=3824952.657
+PT UB D n=2 nodes=181 reused=0 t=3824952.739 apply=0.011 build=0.480 inputs=0.008 submit=0.301
+PT SRV process a=3824952.681 b=3824953.562
+PT SRV accept a=3824953.874 b=3824954.502
+PT GPU 0x97f0e8900 n=2 t0=3824953.988 t1=3824955.571 busy=1.489
+PT UB D n=1 nodes=180 reused=0 t=3824954.570 apply=0.008 build=1.160 inputs=0.006 submit=0.259
+PT GPU 0x97f0e8900 n=4 t0=3824956.116 t1=3824959.672 busy=3.499
+PT SYNC D enter=3824956.085 synced=3824959.863 done=3824959.863 rescored=0
+PT SRV draft a=3824954.538 b=3824959.877
+PT GPU 0x97f0e8600 n=1 t0=3824959.949 t1=3824959.949 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3824959.934 apply=0.009 build=0.005 inputs=0.378 submit=6.461
+PT GPU 0x97f0e8600 n=30 t0=3824961.391 t1=3825017.044 busy=54.581
+PT SYNC T enter=3824966.850 synced=3825017.151 done=3825023.996 rescored=2
+PT SRV verify a=3824959.902 b=3825024.037
+PT UB D n=2 nodes=181 reused=0 t=3825024.096 apply=0.009 build=0.425 inputs=0.004 submit=0.309
+PT SRV process a=3825024.062 b=3825024.864
+PT SRV accept a=3825024.997 b=3825025.569
+PT GPU 0x97f0e8900 n=2 t0=3825024.973 t1=3825026.525 busy=1.465
+PT UB D n=1 nodes=180 reused=0 t=3825025.630 apply=0.008 build=1.026 inputs=0.008 submit=0.277
+PT GPU 0x97f0e8900 n=4 t0=3825027.051 t1=3825030.639 busy=3.535
+PT SYNC D enter=3825027.033 synced=3825030.824 done=3825030.824 rescored=0
+PT SRV draft a=3825025.600 b=3825030.838
+PT GPU 0x97f0e8600 n=1 t0=3825030.909 t1=3825030.910 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825030.895 apply=0.009 build=0.004 inputs=0.333 submit=5.922
+PT GPU 0x97f0e8600 n=30 t0=3825032.258 t1=3825088.068 busy=54.711
+PT SYNC T enter=3825037.224 synced=3825088.178 done=3825095.967 rescored=2
+PT SRV verify a=3825030.863 b=3825095.980
+PT UB D n=2 nodes=181 reused=0 t=3825096.057 apply=0.011 build=0.462 inputs=0.005 submit=0.267
+PT SRV process a=3825096.010 b=3825096.822
+PT SRV accept a=3825096.950 b=3825097.509
+PT GPU 0x97f0e8900 n=2 t0=3825096.928 t1=3825098.498 busy=1.446
+PT UB D n=1 nodes=180 reused=0 t=3825097.565 apply=0.008 build=1.095 inputs=0.006 submit=0.457
+PT GPU 0x97f0e8900 n=4 t0=3825099.245 t1=3825102.805 busy=3.503
+PT SYNC D enter=3825099.212 synced=3825103.013 done=3825103.013 rescored=0
+PT SRV draft a=3825097.539 b=3825103.027
+PT GPU 0x97f0e8600 n=1 t0=3825103.102 t1=3825103.102 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825103.089 apply=0.008 build=0.002 inputs=0.383 submit=6.167
+PT GPU 0x97f0e8600 n=30 t0=3825104.555 t1=3825160.390 busy=54.715
+PT SYNC T enter=3825109.719 synced=3825160.505 done=3825163.140 rescored=2
+PT SRV verify a=3825103.059 b=3825163.156
+PT UB D n=2 nodes=181 reused=0 t=3825163.231 apply=0.013 build=0.511 inputs=0.004 submit=0.305
+PT SRV process a=3825163.190 b=3825164.087
+PT SRV accept a=3825164.416 b=3825165.156
+PT GPU 0x97f0e8900 n=2 t0=3825164.444 t1=3825166.138 busy=1.555
+PT UB D n=1 nodes=180 reused=0 t=3825165.213 apply=0.009 build=1.079 inputs=0.009 submit=0.323
+PT GPU 0x97f0e8900 n=4 t0=3825166.758 t1=3825170.326 busy=3.510
+PT SYNC D enter=3825166.751 synced=3825170.525 done=3825170.525 rescored=0
+PT SRV draft a=3825165.183 b=3825170.540
+PT GPU 0x97f0e8600 n=1 t0=3825170.621 t1=3825170.622 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825170.608 apply=0.010 build=0.002 inputs=0.433 submit=6.583
+PT GPU 0x97f0e8600 n=30 t0=3825171.962 t1=3825227.702 busy=54.654
+PT SYNC T enter=3825177.706 synced=3825227.790 done=3825232.835 rescored=2
+PT SRV verify a=3825170.572 b=3825232.850
+PT UB D n=2 nodes=181 reused=0 t=3825232.928 apply=0.009 build=0.374 inputs=0.006 submit=0.286
+PT SRV process a=3825232.891 b=3825233.627
+PT SRV accept a=3825233.776 b=3825234.408
+PT GPU 0x97f0e8900 n=2 t0=3825233.924 t1=3825235.576 busy=1.527
+PT UB D n=1 nodes=180 reused=0 t=3825234.503 apply=0.009 build=1.216 inputs=0.007 submit=0.527
+PT GPU 0x97f0e8900 n=4 t0=3825236.370 t1=3825239.938 busy=3.517
+PT SYNC D enter=3825236.358 synced=3825240.139 done=3825240.139 rescored=0
+PT SRV draft a=3825234.455 b=3825240.152
+PT GPU 0x97f0e8600 n=1 t0=3825240.226 t1=3825240.226 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825240.212 apply=0.008 build=0.002 inputs=0.343 submit=5.636
+PT GPU 0x97f0e8600 n=30 t0=3825241.441 t1=3825297.423 busy=54.906
+PT SYNC T enter=3825246.273 synced=3825297.549 done=3825300.989 rescored=2
+PT SRV verify a=3825240.179 b=3825301.001
+PT UB D n=2 nodes=181 reused=0 t=3825301.071 apply=0.011 build=0.514 inputs=0.015 submit=0.288
+PT SRV process a=3825301.031 b=3825301.924
+PT SRV accept a=3825302.223 b=3825302.965
+PT GPU 0x97f0e8900 n=2 t0=3825302.339 t1=3825303.978 busy=1.519
+PT UB D n=1 nodes=180 reused=0 t=3825303.052 apply=0.009 build=1.084 inputs=0.009 submit=0.533
+PT GPU 0x97f0e8900 n=4 t0=3825304.793 t1=3825308.318 busy=3.482
+PT SYNC D enter=3825304.822 synced=3825308.455 done=3825308.455 rescored=0
+PT SRV draft a=3825303.021 b=3825308.468
+PT GPU 0x97f0e8600 n=1 t0=3825308.542 t1=3825308.542 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825308.528 apply=0.008 build=0.002 inputs=0.751 submit=5.675
+PT GPU 0x97f0e8600 n=30 t0=3825309.881 t1=3825365.809 busy=54.874
+PT SYNC T enter=3825315.035 synced=3825365.924 done=3825368.665 rescored=2
+PT SRV verify a=3825308.498 b=3825368.682
+PT UB D n=2 nodes=181 reused=0 t=3825368.764 apply=0.020 build=0.508 inputs=0.005 submit=0.323
+PT SRV process a=3825368.714 b=3825369.646
+PT SRV accept a=3825369.966 b=3825370.404
+PT GPU 0x97f0e8900 n=2 t0=3825370.047 t1=3825371.736 busy=1.565
+PT UB D n=1 nodes=180 reused=0 t=3825370.500 apply=0.009 build=1.407 inputs=0.008 submit=0.450
+PT GPU 0x97f0e8900 n=4 t0=3825372.481 t1=3825376.063 busy=3.522
+PT SYNC D enter=3825372.468 synced=3825376.286 done=3825376.286 rescored=0
+PT SRV draft a=3825370.465 b=3825376.303
+PT GPU 0x97f0e8600 n=1 t0=3825376.380 t1=3825376.380 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825376.367 apply=0.010 build=0.001 inputs=0.423 submit=7.364
+PT GPU 0x97f0e8600 n=30 t0=3825377.906 t1=3825433.519 busy=54.496
+PT SYNC T enter=3825384.252 synced=3825433.618 done=3825436.123 rescored=2
+PT SRV verify a=3825376.333 b=3825436.138
+PT UB D n=2 nodes=181 reused=0 t=3825436.228 apply=0.014 build=0.572 inputs=0.006 submit=0.363
+PT SRV process a=3825436.169 b=3825437.211
+PT SRV accept a=3825437.562 b=3825437.959
+PT GPU 0x97f0e8900 n=2 t0=3825437.590 t1=3825439.247 busy=1.532
+PT UB D n=1 nodes=180 reused=0 t=3825438.046 apply=0.010 build=1.376 inputs=0.007 submit=0.518
+PT GPU 0x97f0e8900 n=4 t0=3825440.069 t1=3825443.601 busy=3.475
+PT SYNC D enter=3825440.053 synced=3825443.805 done=3825443.805 rescored=0
+PT SRV draft a=3825438.014 b=3825443.820
+PT GPU 0x97f0e8600 n=1 t0=3825443.913 t1=3825443.913 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825443.897 apply=0.010 build=0.002 inputs=0.787 submit=6.841
+PT GPU 0x97f0e8600 n=30 t0=3825445.720 t1=3825501.249 busy=54.386
+PT SYNC T enter=3825451.612 synced=3825501.369 done=3825510.957 rescored=2
+PT SRV verify a=3825443.858 b=3825510.971
+PT UB D n=2 nodes=181 reused=0 t=3825511.032 apply=0.008 build=0.338 inputs=0.005 submit=0.230
+PT SRV process a=3825510.991 b=3825511.632
+PT SRV accept a=3825511.738 b=3825512.154
+PT GPU 0x97f0e8900 n=2 t0=3825511.919 t1=3825513.448 busy=1.434
+PT UB D n=1 nodes=180 reused=0 t=3825512.234 apply=0.007 build=1.303 inputs=0.006 submit=0.373
+PT GPU 0x97f0e8900 n=4 t0=3825514.024 t1=3825517.583 busy=3.507
+PT SYNC D enter=3825513.994 synced=3825517.737 done=3825517.737 rescored=0
+PT SRV draft a=3825512.200 b=3825517.748
+PT GPU 0x97f0e8600 n=1 t0=3825517.818 t1=3825517.818 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825517.800 apply=0.007 build=0.002 inputs=0.314 submit=5.026
+PT GPU 0x97f0e8600 n=30 t0=3825519.001 t1=3825575.036 busy=54.958
+PT SYNC T enter=3825523.247 synced=3825575.139 done=3825578.401 rescored=2
+PT SRV verify a=3825517.772 b=3825578.410
+PT UB D n=2 nodes=181 reused=0 t=3825578.461 apply=0.008 build=0.366 inputs=0.004 submit=0.196
+PT SRV process a=3825578.428 b=3825579.052
+PT SRV accept a=3825579.170 b=3825579.644
+PT GPU 0x97f0e8900 n=2 t0=3825579.145 t1=3825580.690 busy=1.450
+PT UB D n=1 nodes=180 reused=0 t=3825579.702 apply=0.008 build=1.095 inputs=0.005 submit=0.421
+PT GPU 0x97f0e8900 n=4 t0=3825581.329 t1=3825584.878 busy=3.491
+PT SYNC D enter=3825581.313 synced=3825585.082 done=3825585.082 rescored=0
+PT SRV draft a=3825579.677 b=3825585.093
+PT GPU 0x97f0e8600 n=1 t0=3825585.158 t1=3825585.158 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825585.144 apply=0.007 build=0.002 inputs=0.314 submit=4.926
+PT GPU 0x97f0e8600 n=30 t0=3825586.409 t1=3825642.238 busy=54.745
+PT SYNC T enter=3825590.454 synced=3825642.340 done=3825645.317 rescored=2
+PT SRV verify a=3825585.116 b=3825645.333
+PT UB D n=2 nodes=181 reused=0 t=3825645.388 apply=0.009 build=0.443 inputs=0.005 submit=0.276
+PT SRV process a=3825645.353 b=3825646.145
+PT SRV accept a=3825646.285 b=3825646.842
+PT GPU 0x97f0e8900 n=2 t0=3825646.230 t1=3825647.791 busy=1.439
+PT UB D n=1 nodes=180 reused=0 t=3825646.924 apply=0.009 build=0.994 inputs=0.008 submit=0.456
+PT GPU 0x97f0e8900 n=4 t0=3825648.552 t1=3825652.070 busy=3.469
+PT SYNC D enter=3825648.473 synced=3825652.205 done=3825652.205 rescored=0
+PT SRV draft a=3825646.890 b=3825652.217
+PT GPU 0x97f0e8600 n=1 t0=3825652.288 t1=3825652.288 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825652.272 apply=0.008 build=0.002 inputs=0.301 submit=5.473
+PT GPU 0x97f0e8600 n=30 t0=3825653.523 t1=3825709.443 busy=54.807
+PT SYNC T enter=3825658.130 synced=3825709.548 done=3825711.663 rescored=2
+PT SRV verify a=3825652.244 b=3825711.677
+PT UB D n=2 nodes=181 reused=0 t=3825711.742 apply=0.011 build=0.508 inputs=0.005 submit=0.275
+PT SRV process a=3825711.703 b=3825712.565
+PT SRV accept a=3825712.746 b=3825713.429
+PT GPU 0x97f0e8900 n=2 t0=3825712.661 t1=3825714.210 busy=1.448
+PT UB D n=1 nodes=180 reused=0 t=3825713.502 apply=0.010 build=0.857 inputs=0.007 submit=0.281
+PT GPU 0x97f0e8900 n=4 t0=3825714.765 t1=3825718.339 busy=3.521
+PT SYNC D enter=3825714.746 synced=3825718.502 done=3825718.502 rescored=0
+PT SRV draft a=3825713.468 b=3825718.518
+PT GPU 0x97f0e8600 n=1 t0=3825718.607 t1=3825718.607 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825718.586 apply=0.010 build=0.001 inputs=0.432 submit=6.769
+PT GPU 0x97f0e8600 n=30 t0=3825720.185 t1=3825775.874 busy=54.660
+PT SYNC T enter=3825725.889 synced=3825775.987 done=3825778.185 rescored=2
+PT SRV verify a=3825718.551 b=3825778.200
+PT UB D n=2 nodes=181 reused=0 t=3825778.268 apply=0.011 build=0.519 inputs=0.005 submit=0.326
+PT SRV process a=3825778.227 b=3825779.155
+PT SRV accept a=3825779.327 b=3825779.670
+PT GPU 0x97f0e8900 n=2 t0=3825779.276 t1=3825780.854 busy=1.451
+PT UB D n=1 nodes=180 reused=0 t=3825779.744 apply=0.010 build=1.283 inputs=0.008 submit=0.294
+PT GPU 0x97f0e8900 n=4 t0=3825781.451 t1=3825785.002 busy=3.501
+PT SYNC D enter=3825781.436 synced=3825785.189 done=3825785.189 rescored=0
+PT SRV draft a=3825779.710 b=3825785.205
+PT GPU 0x97f0e8600 n=1 t0=3825785.314 t1=3825785.314 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825785.286 apply=0.011 build=0.002 inputs=0.449 submit=6.842
+PT GPU 0x97f0e8600 n=30 t0=3825786.998 t1=3825842.550 busy=54.442
+PT SYNC T enter=3825792.674 synced=3825842.681 done=3825848.984 rescored=2
+PT SRV verify a=3825785.242 b=3825848.997
+PT UB D n=2 nodes=181 reused=0 t=3825849.085 apply=0.012 build=0.515 inputs=0.021 submit=0.336
+PT SRV process a=3825849.024 b=3825849.994
+PT SRV accept a=3825850.330 b=3825850.938
+PT GPU 0x97f0e8900 n=2 t0=3825850.368 t1=3825852.051 busy=1.538
+PT UB D n=1 nodes=180 reused=0 t=3825851.002 apply=0.008 build=1.207 inputs=0.007 submit=0.489
+PT GPU 0x97f0e8900 n=4 t0=3825852.825 t1=3825856.389 busy=3.506
+PT SYNC D enter=3825852.805 synced=3825856.614 done=3825856.615 rescored=0
+PT SRV draft a=3825850.973 b=3825856.648
+PT GPU 0x97f0e8600 n=1 t0=3825856.721 t1=3825856.721 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825856.709 apply=0.010 build=0.002 inputs=0.388 submit=5.603
+PT GPU 0x97f0e8600 n=30 t0=3825857.959 t1=3825914.010 busy=54.945
+PT SYNC T enter=3825862.789 synced=3825914.116 done=3825915.799 rescored=2
+PT SRV verify a=3825856.676 b=3825915.814
+PT UB D n=2 nodes=181 reused=0 t=3825915.890 apply=0.015 build=0.517 inputs=0.007 submit=0.336
+PT SRV process a=3825915.844 b=3825916.794
+PT SRV accept a=3825917.107 b=3825917.832
+PT GPU 0x97f0e8900 n=2 t0=3825917.208 t1=3825918.846 busy=1.515
+PT UB D n=1 nodes=180 reused=0 t=3825917.899 apply=0.009 build=1.131 inputs=0.009 submit=0.288
+PT GPU 0x97f0e8900 n=4 t0=3825919.447 t1=3825922.985 busy=3.480
+PT SYNC D enter=3825919.424 synced=3825923.200 done=3825923.200 rescored=0
+PT SRV draft a=3825917.868 b=3825923.218
+PT GPU 0x97f0e8600 n=1 t0=3825923.313 t1=3825923.314 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825923.292 apply=0.011 build=0.002 inputs=0.382 submit=6.377
+PT GPU 0x97f0e8600 n=30 t0=3825924.694 t1=3825980.568 busy=54.789
+PT SYNC T enter=3825930.154 synced=3825980.749 done=3825983.439 rescored=2
+PT SRV verify a=3825923.255 b=3825983.465
+PT UB D n=2 nodes=181 reused=0 t=3825983.601 apply=0.034 build=0.589 inputs=0.015 submit=0.477
+PT SRV process a=3825983.504 b=3825984.749
+PT SRV accept a=3825985.037 b=3825985.823
+PT GPU 0x97f0e8900 n=2 t0=3825985.167 t1=3825986.872 busy=1.569
+PT UB D n=1 nodes=180 reused=0 t=3825985.894 apply=0.009 build=1.162 inputs=0.010 submit=0.541
+PT GPU 0x97f0e8900 n=4 t0=3825987.732 t1=3825991.310 busy=3.527
+PT SYNC D enter=3825987.719 synced=3825991.512 done=3825991.512 rescored=0
+PT SRV draft a=3825985.859 b=3825991.533
+PT GPU 0x97f0e8600 n=1 t0=3825991.638 t1=3825991.638 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3825991.620 apply=0.014 build=0.002 inputs=0.597 submit=8.962
+PT GPU 0x97f0e8600 n=30 t0=3825994.945 t1=3826050.802 busy=54.804
+PT SYNC T enter=3826001.276 synced=3826050.928 done=3826054.402 rescored=2
+PT SRV verify a=3825991.574 b=3826054.419
+PT UB D n=2 nodes=181 reused=0 t=3826054.515 apply=0.016 build=0.585 inputs=0.006 submit=0.311
+PT SRV process a=3826054.456 b=3826055.458
+PT SRV accept a=3826055.779 b=3826056.499
+PT GPU 0x97f0e8900 n=2 t0=3826055.862 t1=3826057.494 busy=1.504
+PT UB D n=1 nodes=180 reused=0 t=3826056.564 apply=0.009 build=1.105 inputs=0.008 submit=0.313
+PT GPU 0x97f0e8900 n=4 t0=3826058.119 t1=3826061.643 busy=3.472
+PT SYNC D enter=3826058.095 synced=3826061.814 done=3826061.814 rescored=0
+PT SRV draft a=3826056.535 b=3826061.830
+PT GPU 0x97f0e8600 n=1 t0=3826061.926 t1=3826061.926 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826061.905 apply=0.012 build=0.002 inputs=0.415 submit=7.074
+PT GPU 0x97f0e8600 n=30 t0=3826063.478 t1=3826119.247 busy=54.723
+PT SYNC T enter=3826069.481 synced=3826119.338 done=3826122.879 rescored=2
+PT SRV verify a=3826061.865 b=3826122.893
+PT UB D n=2 nodes=181 reused=0 t=3826122.981 apply=0.017 build=0.562 inputs=0.007 submit=0.339
+PT SRV process a=3826122.922 b=3826123.932
+PT SRV accept a=3826124.261 b=3826124.989
+PT GPU 0x97f0e8900 n=2 t0=3826124.347 t1=3826125.987 busy=1.516
+PT UB D n=1 nodes=180 reused=0 t=3826125.054 apply=0.009 build=1.109 inputs=0.008 submit=0.472
+PT GPU 0x97f0e8900 n=4 t0=3826126.815 t1=3826130.359 busy=3.492
+PT SYNC D enter=3826126.752 synced=3826130.558 done=3826130.558 rescored=0
+PT SRV draft a=3826125.024 b=3826130.574
+PT GPU 0x97f0e8600 n=1 t0=3826130.657 t1=3826130.658 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826130.644 apply=0.011 build=0.002 inputs=0.445 submit=6.469
+PT GPU 0x97f0e8600 n=30 t0=3826132.074 t1=3826187.816 busy=54.675
+PT SYNC T enter=3826137.643 synced=3826187.953 done=3826190.956 rescored=2
+PT SRV verify a=3826130.607 b=3826190.971
+PT UB D n=2 nodes=181 reused=0 t=3826191.053 apply=0.026 build=0.543 inputs=0.007 submit=0.354
+PT SRV process a=3826190.998 b=3826192.006
+PT SRV accept a=3826192.339 b=3826193.053
+PT GPU 0x97f0e8900 n=2 t0=3826192.398 t1=3826194.043 busy=1.519
+PT UB D n=1 nodes=180 reused=0 t=3826193.109 apply=0.009 build=1.116 inputs=0.010 submit=0.560
+PT GPU 0x97f0e8900 n=4 t0=3826194.910 t1=3826198.461 busy=3.509
+PT SYNC D enter=3826194.921 synced=3826198.580 done=3826198.580 rescored=0
+PT SRV draft a=3826193.080 b=3826198.594
+PT GPU 0x97f0e8600 n=1 t0=3826198.664 t1=3826198.664 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826198.652 apply=0.008 build=0.002 inputs=0.360 submit=6.227
+PT GPU 0x97f0e8600 n=30 t0=3826200.001 t1=3826255.950 busy=54.828
+PT SYNC T enter=3826205.332 synced=3826256.055 done=3826264.207 rescored=2
+PT SRV verify a=3826198.620 b=3826264.217
+PT UB D n=2 nodes=181 reused=0 t=3826264.272 apply=0.009 build=0.375 inputs=0.005 submit=0.235
+PT SRV process a=3826264.238 b=3826264.916
+PT SRV accept a=3826265.037 b=3826265.510
+PT GPU 0x97f0e8900 n=2 t0=3826265.026 t1=3826266.577 busy=1.455
+PT UB D n=1 nodes=180 reused=0 t=3826265.562 apply=0.006 build=1.157 inputs=0.006 submit=0.215
+PT GPU 0x97f0e8900 n=4 t0=3826267.038 t1=3826270.582 busy=3.496
+PT SYNC D enter=3826267.022 synced=3826270.763 done=3826270.763 rescored=0
+PT SRV draft a=3826265.534 b=3826270.775
+PT GPU 0x97f0e8600 n=1 t0=3826270.838 t1=3826270.838 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826270.822 apply=0.008 build=0.002 inputs=0.295 submit=5.398
+PT GPU 0x97f0e8600 n=30 t0=3826272.048 t1=3826327.833 busy=54.704
+PT SYNC T enter=3826276.591 synced=3826327.904 done=3826331.204 rescored=2
+PT SRV verify a=3826270.796 b=3826331.218
+PT UB D n=2 nodes=181 reused=0 t=3826331.278 apply=0.009 build=0.413 inputs=0.004 submit=0.237
+PT SRV process a=3826331.243 b=3826331.961
+PT SRV accept a=3826332.118 b=3826332.694
+PT GPU 0x97f0e8900 n=2 t0=3826332.070 t1=3826333.681 busy=1.469
+PT UB D n=1 nodes=180 reused=0 t=3826332.749 apply=0.007 build=1.069 inputs=0.008 submit=0.290
+PT GPU 0x97f0e8900 n=4 t0=3826334.233 t1=3826337.784 busy=3.500
+PT SYNC D enter=3826334.218 synced=3826337.952 done=3826337.952 rescored=0
+PT SRV draft a=3826332.719 b=3826337.970
+PT GPU 0x97f0e8600 n=1 t0=3826338.052 t1=3826338.052 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826338.029 apply=0.009 build=0.002 inputs=0.295 submit=6.249
+PT GPU 0x97f0e8600 n=30 t0=3826339.270 t1=3826395.133 busy=54.730
+PT SYNC T enter=3826344.652 synced=3826395.248 done=3826399.073 rescored=2
+PT SRV verify a=3826338.000 b=3826399.090
+PT UB D n=2 nodes=181 reused=0 t=3826399.183 apply=0.016 build=0.550 inputs=0.017 submit=0.321
+PT SRV process a=3826399.128 b=3826400.112
+PT SRV accept a=3826400.410 b=3826401.135
+PT GPU 0x97f0e8900 n=2 t0=3826400.474 t1=3826402.155 busy=1.534
+PT UB D n=1 nodes=180 reused=0 t=3826401.203 apply=0.009 build=1.123 inputs=0.008 submit=0.514
+PT GPU 0x97f0e8900 n=4 t0=3826402.971 t1=3826406.524 busy=3.492
+PT SYNC D enter=3826402.951 synced=3826406.755 done=3826406.756 rescored=0
+PT SRV draft a=3826401.174 b=3826406.772
+PT GPU 0x97f0e8600 n=1 t0=3826406.847 t1=3826406.848 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826406.834 apply=0.010 build=0.002 inputs=0.435 submit=6.826
+PT GPU 0x97f0e8600 n=30 t0=3826408.184 t1=3826463.401 busy=54.223
+PT SYNC T enter=3826414.178 synced=3826463.521 done=3826465.768 rescored=2
+PT SRV verify a=3826406.801 b=3826465.796
+PT UB D n=2 nodes=181 reused=0 t=3826465.880 apply=0.015 build=0.585 inputs=0.008 submit=0.358
+PT SRV process a=3826465.830 b=3826466.873
+PT SRV accept a=3826467.199 b=3826467.838
+PT GPU 0x97f0e8900 n=2 t0=3826467.283 t1=3826468.933 busy=1.520
+PT UB D n=1 nodes=180 reused=0 t=3826467.902 apply=0.007 build=1.185 inputs=0.007 submit=0.393
+PT GPU 0x97f0e8900 n=4 t0=3826469.597 t1=3826473.176 busy=3.521
+PT SYNC D enter=3826469.574 synced=3826473.376 done=3826473.376 rescored=0
+PT SRV draft a=3826467.873 b=3826473.388
+PT GPU 0x97f0e8600 n=1 t0=3826473.456 t1=3826473.456 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826473.445 apply=0.009 build=0.001 inputs=0.381 submit=6.090
+PT GPU 0x97f0e8600 n=30 t0=3826474.681 t1=3826530.614 busy=54.891
+PT SYNC T enter=3826480.000 synced=3826530.696 done=3826534.662 rescored=2
+PT SRV verify a=3826473.414 b=3826534.677
+PT UB D n=2 nodes=181 reused=0 t=3826534.735 apply=0.008 build=0.354 inputs=0.006 submit=0.244
+PT SRV process a=3826534.698 b=3826535.380
+PT SRV accept a=3826535.503 b=3826535.987
+PT GPU 0x97f0e8900 n=2 t0=3826535.468 t1=3826537.058 busy=1.479
+PT UB D n=1 nodes=180 reused=0 t=3826536.057 apply=0.008 build=1.160 inputs=0.007 submit=0.241
+PT GPU 0x97f0e8900 n=4 t0=3826537.575 t1=3826541.127 busy=3.501
+PT SYNC D enter=3826537.552 synced=3826541.304 done=3826541.304 rescored=0
+PT SRV draft a=3826536.027 b=3826541.317
+PT GPU 0x97f0e8600 n=1 t0=3826541.382 t1=3826541.382 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826541.371 apply=0.008 build=0.002 inputs=0.308 submit=5.082
+PT GPU 0x97f0e8600 n=30 t0=3826542.627 t1=3826598.637 busy=54.904
+PT SYNC T enter=3826546.833 synced=3826598.707 done=3826604.546 rescored=2
+PT SRV verify a=3826541.341 b=3826604.562
+PT UB D n=2 nodes=181 reused=0 t=3826604.618 apply=0.009 build=0.418 inputs=0.004 submit=0.245
+PT SRV process a=3826604.584 b=3826605.313
+PT SRV accept a=3826605.440 b=3826605.694
+PT GPU 0x97f0e8900 n=2 t0=3826605.577 t1=3826607.183 busy=1.474
+PT UB D n=1 nodes=180 reused=0 t=3826605.744 apply=0.007 build=1.585 inputs=0.005 submit=0.460
+PT GPU 0x97f0e8900 n=4 t0=3826607.911 t1=3826611.478 busy=3.515
+PT SYNC D enter=3826607.888 synced=3826611.651 done=3826611.651 rescored=0
+PT SRV draft a=3826605.721 b=3826611.666
+PT GPU 0x97f0e8600 n=1 t0=3826611.741 t1=3826611.741 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826611.728 apply=0.009 build=0.002 inputs=0.342 submit=5.712
+PT GPU 0x97f0e8600 n=30 t0=3826613.259 t1=3826668.786 busy=54.414
+PT SYNC T enter=3826617.853 synced=3826668.859 done=3826674.012 rescored=2
+PT SRV verify a=3826611.694 b=3826674.024
+PT UB D n=2 nodes=181 reused=0 t=3826674.088 apply=0.012 build=0.378 inputs=0.005 submit=0.216
+PT SRV process a=3826674.050 b=3826674.718
+PT SRV accept a=3826674.889 b=3826675.145
+PT GPU 0x97f0e8900 n=2 t0=3826675.068 t1=3826676.717 busy=1.519
+PT UB D n=1 nodes=180 reused=0 t=3826675.219 apply=0.007 build=1.636 inputs=0.006 submit=0.198
+PT GPU 0x97f0e8900 n=4 t0=3826677.174 t1=3826680.786 busy=3.554
+PT SYNC D enter=3826677.135 synced=3826680.990 done=3826680.990 rescored=0
+PT SRV draft a=3826675.179 b=3826681.003
+PT GPU 0x97f0e8600 n=1 t0=3826681.090 t1=3826681.090 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826681.068 apply=0.010 build=0.002 inputs=0.348 submit=5.714
+PT GPU 0x97f0e8600 n=30 t0=3826682.333 t1=3826738.034 busy=54.580
+PT SYNC T enter=3826687.222 synced=3826738.136 done=3826741.891 rescored=2
+PT SRV verify a=3826681.032 b=3826741.907
+PT UB D n=2 nodes=181 reused=0 t=3826741.968 apply=0.010 build=0.440 inputs=0.005 submit=0.313
+PT SRV process a=3826741.934 b=3826742.762
+PT SRV accept a=3826742.920 b=3826743.600
+PT GPU 0x97f0e8900 n=2 t0=3826743.061 t1=3826744.631 busy=1.465
+PT UB D n=1 nodes=180 reused=0 t=3826743.673 apply=0.011 build=1.099 inputs=0.008 submit=0.317
+PT GPU 0x97f0e8900 n=4 t0=3826745.204 t1=3826748.821 busy=3.556
+PT SYNC D enter=3826745.203 synced=3826748.992 done=3826748.992 rescored=0
+PT SRV draft a=3826743.637 b=3826749.003
+PT GPU 0x97f0e8600 n=1 t0=3826749.087 t1=3826749.087 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826749.068 apply=0.009 build=0.002 inputs=0.366 submit=6.290
+PT GPU 0x97f0e8600 n=30 t0=3826750.485 t1=3826806.204 busy=54.654
+PT SYNC T enter=3826755.819 synced=3826806.309 done=3826809.337 rescored=2
+PT SRV verify a=3826749.034 b=3826809.349
+PT UB D n=2 nodes=181 reused=0 t=3826809.431 apply=0.016 build=0.551 inputs=0.007 submit=0.347
+PT SRV process a=3826809.378 b=3826810.382
+PT SRV accept a=3826810.562 b=3826811.253
+PT GPU 0x97f0e8900 n=2 t0=3826810.740 t1=3826812.340 busy=1.482
+PT UB D n=1 nodes=180 reused=0 t=3826811.315 apply=0.009 build=1.203 inputs=0.009 submit=0.299
+PT GPU 0x97f0e8900 n=4 t0=3826812.946 t1=3826816.533 busy=3.530
+PT SYNC D enter=3826812.942 synced=3826816.743 done=3826816.743 rescored=0
+PT SRV draft a=3826811.284 b=3826816.756
+PT GPU 0x97f0e8600 n=1 t0=3826816.848 t1=3826816.848 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826816.826 apply=0.011 build=0.002 inputs=0.470 submit=7.068
+PT GPU 0x97f0e8600 n=30 t0=3826818.348 t1=3826873.714 busy=54.330
+PT SYNC T enter=3826824.465 synced=3826873.792 done=3826879.380 rescored=2
+PT SRV verify a=3826816.789 b=3826879.398
+PT UB D n=2 nodes=181 reused=0 t=3826879.492 apply=0.013 build=0.490 inputs=0.007 submit=0.285
+PT SRV process a=3826879.426 b=3826880.309
+PT SRV accept a=3826880.636 b=3826881.207
+PT GPU 0x97f0e8900 n=2 t0=3826880.758 t1=3826882.424 busy=1.560
+PT UB D n=1 nodes=180 reused=0 t=3826881.265 apply=0.007 build=1.313 inputs=0.006 submit=0.242
+PT GPU 0x97f0e8900 n=4 t0=3826882.941 t1=3826886.491 busy=3.496
+PT SYNC D enter=3826882.913 synced=3826886.674 done=3826886.674 rescored=0
+PT SRV draft a=3826881.236 b=3826886.688
+PT GPU 0x97f0e8600 n=1 t0=3826886.769 t1=3826886.769 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826886.750 apply=0.009 build=0.002 inputs=0.703 submit=5.424
+PT GPU 0x97f0e8600 n=30 t0=3826888.376 t1=3826944.480 busy=54.935
+PT SYNC T enter=3826892.964 synced=3826944.590 done=3826946.796 rescored=2
+PT SRV verify a=3826886.717 b=3826946.809
+PT UB D n=2 nodes=181 reused=0 t=3826946.870 apply=0.011 build=0.504 inputs=0.004 submit=0.290
+PT SRV process a=3826946.833 b=3826947.702
+PT SRV accept a=3826947.858 b=3826948.522
+PT GPU 0x97f0e8900 n=2 t0=3826947.785 t1=3826949.338 busy=1.444
+PT UB D n=1 nodes=180 reused=0 t=3826948.580 apply=0.009 build=0.912 inputs=0.008 submit=0.278
+PT GPU 0x97f0e8900 n=4 t0=3826949.899 t1=3826953.451 busy=3.503
+PT SYNC D enter=3826949.882 synced=3826953.628 done=3826953.628 rescored=0
+PT SRV draft a=3826948.549 b=3826953.643
+PT GPU 0x97f0e8600 n=1 t0=3826953.736 t1=3826953.736 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3826953.717 apply=0.012 build=0.002 inputs=0.713 submit=6.420
+PT GPU 0x97f0e8600 n=30 t0=3826955.406 t1=3827011.062 busy=54.592
+PT SYNC T enter=3826960.940 synced=3827011.145 done=3827013.509 rescored=2
+PT SRV verify a=3826953.675 b=3827013.525
+PT UB D n=2 nodes=181 reused=0 t=3827013.604 apply=0.012 build=0.554 inputs=0.007 submit=0.341
+PT SRV process a=3827013.554 b=3827014.544
+PT SRV accept a=3827014.707 b=3827015.051
+PT GPU 0x97f0e8900 n=2 t0=3827014.651 t1=3827016.243 busy=1.471
+PT UB D n=1 nodes=180 reused=0 t=3827015.133 apply=0.015 build=1.283 inputs=0.008 submit=0.524
+PT GPU 0x97f0e8900 n=4 t0=3827017.085 t1=3827020.660 busy=3.519
+PT SYNC D enter=3827017.063 synced=3827020.840 done=3827020.840 rescored=0
+PT SRV draft a=3827015.098 b=3827020.856
+PT GPU 0x97f0e8600 n=1 t0=3827020.939 t1=3827020.940 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827020.926 apply=0.010 build=0.002 inputs=0.450 submit=6.788
+PT GPU 0x97f0e8600 n=30 t0=3827022.603 t1=3827078.247 busy=54.595
+PT SYNC T enter=3827028.252 synced=3827078.404 done=3827079.571 rescored=2
+PT SRV verify a=3827020.888 b=3827079.602
+PT UB D n=2 nodes=181 reused=0 t=3827079.693 apply=0.015 build=0.452 inputs=0.011 submit=0.396
+PT SRV process a=3827079.637 b=3827080.601
+PT SRV accept a=3827080.839 b=3827081.626
+PT GPU 0x97f0e8900 n=2 t0=3827080.715 t1=3827082.292 busy=1.490
+PT UB D n=1 nodes=180 reused=0 t=3827081.712 apply=0.020 build=0.742 inputs=0.009 submit=0.330
+PT GPU 0x97f0e8900 n=4 t0=3827082.938 t1=3827086.552 busy=3.560
+PT SYNC D enter=3827082.922 synced=3827086.754 done=3827086.754 rescored=0
+PT SRV draft a=3827081.667 b=3827086.769
+PT GPU 0x97f0e8600 n=1 t0=3827086.892 t1=3827086.895 busy=0.003
+PT UB T n=2 nodes=6864 reused=1 t=3827086.868 apply=0.011 build=0.002 inputs=0.469 submit=7.539
+PT GPU 0x97f0e8600 n=30 t0=3827088.553 t1=3827144.396 busy=54.678
+PT SYNC T enter=3827094.990 synced=3827144.506 done=3827146.526 rescored=2
+PT SRV verify a=3827086.821 b=3827146.541
+PT UB D n=2 nodes=181 reused=0 t=3827146.628 apply=0.011 build=0.544 inputs=0.005 submit=0.313
+PT SRV process a=3827146.569 b=3827147.525
+PT SRV accept a=3827147.689 b=3827148.037
+PT GPU 0x97f0e8900 n=2 t0=3827147.633 t1=3827149.240 busy=1.479
+PT UB D n=1 nodes=180 reused=0 t=3827148.116 apply=0.009 build=1.305 inputs=0.009 submit=0.332
+PT GPU 0x97f0e8900 n=4 t0=3827149.893 t1=3827153.507 busy=3.559
+PT SYNC D enter=3827149.876 synced=3827153.707 done=3827153.707 rescored=0
+PT SRV draft a=3827148.078 b=3827153.746
+PT GPU 0x97f0e8600 n=1 t0=3827153.845 t1=3827153.846 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827153.825 apply=0.012 build=0.002 inputs=0.153 submit=7.054
+PT GPU 0x97f0e8600 n=30 t0=3827154.754 t1=3827210.388 busy=54.491
+PT SYNC T enter=3827161.118 synced=3827210.518 done=3827212.805 rescored=2
+PT SRV verify a=3827153.783 b=3827212.819
+PT UB D n=2 nodes=181 reused=0 t=3827212.890 apply=5.787 build=0.486 inputs=0.020 submit=0.304
+PT SRV process a=3827212.847 b=3827219.516
+PT SRV accept a=3827220.179 b=3827220.733
+PT GPU 0x97f0e8900 n=2 t0=3827219.862 t1=3827221.581 busy=1.572
+PT UB D n=1 nodes=180 reused=0 t=3827220.794 apply=0.008 build=0.912 inputs=0.007 submit=0.240
+PT GPU 0x97f0e8900 n=4 t0=3827222.073 t1=3827225.703 busy=3.573
+PT SYNC D enter=3827222.048 synced=3827225.907 done=3827225.907 rescored=0
+PT SRV draft a=3827220.764 b=3827225.926
+PT GPU 0x97f0e8600 n=1 t0=3827226.006 t1=3827226.007 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827225.989 apply=0.009 build=0.002 inputs=0.408 submit=6.035
+PT GPU 0x97f0e8600 n=30 t0=3827227.336 t1=3827283.651 busy=55.182
+PT SYNC T enter=3827232.514 synced=3827283.731 done=3827296.370 rescored=2
+PT SRV verify a=3827225.959 b=3827296.382
+PT UB D n=2 nodes=181 reused=0 t=3827296.442 apply=0.011 build=0.434 inputs=0.004 submit=0.227
+PT SRV process a=3827296.404 b=3827297.137
+PT SRV accept a=3827297.417 b=3827297.926
+PT GPU 0x97f0e8900 n=2 t0=3827297.670 t1=3827299.274 busy=1.483
+PT UB D n=1 nodes=180 reused=0 t=3827297.986 apply=0.007 build=1.431 inputs=0.006 submit=0.204
+PT GPU 0x97f0e8900 n=4 t0=3827299.735 t1=3827303.284 busy=3.492
+PT SYNC D enter=3827299.707 synced=3827303.461 done=3827303.461 rescored=0
+PT SRV draft a=3827297.950 b=3827303.474
+PT GPU 0x97f0e8600 n=1 t0=3827303.543 t1=3827303.543 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827303.527 apply=0.008 build=0.002 inputs=0.113 submit=5.240
+PT GPU 0x97f0e8600 n=30 t0=3827304.420 t1=3827360.111 busy=54.672
+PT SYNC T enter=3827308.957 synced=3827360.190 done=3827361.884 rescored=2
+PT SRV verify a=3827303.501 b=3827361.898
+PT UB D n=2 nodes=181 reused=0 t=3827361.958 apply=0.012 build=0.419 inputs=0.005 submit=0.267
+PT SRV process a=3827361.924 b=3827362.684
+PT SRV accept a=3827363.052 b=3827363.594
+PT GPU 0x97f0e8900 n=2 t0=3827363.069 t1=3827364.773 busy=1.590
+PT UB D n=1 nodes=180 reused=0 t=3827363.645 apply=0.007 build=1.278 inputs=0.006 submit=0.238
+PT GPU 0x97f0e8900 n=4 t0=3827365.281 t1=3827368.879 busy=3.541
+PT SYNC D enter=3827365.251 synced=3827369.094 done=3827369.094 rescored=0
+PT SRV draft a=3827363.619 b=3827369.106
+PT GPU 0x97f0e8600 n=1 t0=3827369.181 t1=3827369.181 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827369.165 apply=0.008 build=0.001 inputs=0.342 submit=5.443
+PT GPU 0x97f0e8600 n=30 t0=3827370.464 t1=3827425.968 busy=54.488
+PT SYNC T enter=3827375.022 synced=3827426.072 done=3827427.666 rescored=2
+PT SRV verify a=3827369.131 b=3827427.676
+PT UB D n=2 nodes=181 reused=0 t=3827427.740 apply=0.011 build=0.441 inputs=0.005 submit=0.296
+PT SRV process a=3827427.699 b=3827428.520
+PT SRV accept a=3827428.857 b=3827429.475
+PT GPU 0x97f0e8900 n=2 t0=3827428.961 t1=3827430.545 busy=1.520
+PT UB D n=1 nodes=180 reused=0 t=3827429.547 apply=0.008 build=1.165 inputs=0.008 submit=0.502
+PT GPU 0x97f0e8900 n=4 t0=3827431.348 t1=3827434.922 busy=3.524
+PT SYNC D enter=3827431.323 synced=3827435.089 done=3827435.089 rescored=0
+PT SRV draft a=3827429.516 b=3827435.103
+PT GPU 0x97f0e8600 n=1 t0=3827435.177 t1=3827435.178 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827435.165 apply=0.009 build=0.002 inputs=0.404 submit=6.134
+PT GPU 0x97f0e8600 n=30 t0=3827436.515 t1=3827492.329 busy=54.746
+PT SYNC T enter=3827441.808 synced=3827492.434 done=3827495.348 rescored=2
+PT SRV verify a=3827435.131 b=3827495.362
+PT UB D n=2 nodes=181 reused=0 t=3827495.426 apply=0.010 build=0.441 inputs=0.005 submit=0.265
+PT SRV process a=3827495.385 b=3827496.169
+PT SRV accept a=3827496.300 b=3827496.860
+PT GPU 0x97f0e8900 n=2 t0=3827496.453 t1=3827498.105 busy=1.556
+PT UB D n=1 nodes=180 reused=0 t=3827496.928 apply=0.009 build=1.320 inputs=0.007 submit=0.256
+PT GPU 0x97f0e8900 n=4 t0=3827498.638 t1=3827502.255 busy=3.566
+PT SYNC D enter=3827498.607 synced=3827502.438 done=3827502.438 rescored=0
+PT SRV draft a=3827496.896 b=3827502.455
+PT GPU 0x97f0e8600 n=1 t0=3827502.524 t1=3827502.524 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827502.511 apply=0.009 build=0.002 inputs=0.323 submit=5.515
+PT GPU 0x97f0e8600 n=30 t0=3827503.860 t1=3827559.298 busy=54.413
+PT SYNC T enter=3827508.427 synced=3827559.404 done=3827564.621 rescored=2
+PT SRV verify a=3827502.481 b=3827564.635
+PT UB D n=2 nodes=181 reused=0 t=3827564.697 apply=0.011 build=0.372 inputs=0.005 submit=0.240
+PT SRV process a=3827564.658 b=3827565.348
+PT SRV accept a=3827565.646 b=3827566.130
+PT GPU 0x97f0e8900 n=2 t0=3827565.422 t1=3827567.017 busy=1.461
+PT UB D n=1 nodes=180 reused=0 t=3827566.208 apply=0.008 build=0.959 inputs=0.008 submit=0.514
+PT GPU 0x97f0e8900 n=4 t0=3827567.802 t1=3827571.357 busy=3.497
+PT SYNC D enter=3827567.804 synced=3827571.567 done=3827571.567 rescored=0
+PT SRV draft a=3827566.172 b=3827571.579
+PT GPU 0x97f0e8600 n=1 t0=3827571.645 t1=3827571.646 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827571.635 apply=0.008 build=0.002 inputs=0.328 submit=5.460
+PT GPU 0x97f0e8600 n=30 t0=3827572.877 t1=3827628.697 busy=54.774
+PT SYNC T enter=3827577.507 synced=3827628.809 done=3827631.097 rescored=2
+PT SRV verify a=3827571.604 b=3827631.113
+PT UB D n=2 nodes=181 reused=0 t=3827631.193 apply=0.012 build=0.515 inputs=0.006 submit=0.319
+PT SRV process a=3827631.139 b=3827632.076
+PT SRV accept a=3827632.243 b=3827632.919
+PT GPU 0x97f0e8900 n=2 t0=3827632.358 t1=3827633.950 busy=1.475
+PT UB D n=1 nodes=180 reused=0 t=3827632.986 apply=0.008 build=1.123 inputs=0.007 submit=0.254
+PT GPU 0x97f0e8900 n=4 t0=3827634.491 t1=3827638.067 busy=3.519
+PT SYNC D enter=3827634.464 synced=3827638.257 done=3827638.257 rescored=0
+PT SRV draft a=3827632.951 b=3827638.269
+PT GPU 0x97f0e8600 n=1 t0=3827638.342 t1=3827638.342 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827638.330 apply=0.009 build=0.002 inputs=0.353 submit=6.263
+PT GPU 0x97f0e8600 n=30 t0=3827639.785 t1=3827695.543 busy=54.668
+PT SYNC T enter=3827645.033 synced=3827695.645 done=3827697.349 rescored=2
+PT SRV verify a=3827638.299 b=3827697.367
+PT UB D n=2 nodes=181 reused=0 t=3827697.433 apply=0.010 build=0.513 inputs=0.005 submit=0.281
+PT SRV process a=3827697.394 b=3827698.266
+PT SRV accept a=3827698.424 b=3827698.764
+PT GPU 0x97f0e8900 n=2 t0=3827698.385 t1=3827699.991 busy=1.465
+PT UB D n=1 nodes=180 reused=0 t=3827698.838 apply=0.009 build=1.315 inputs=0.008 submit=0.341
+PT GPU 0x97f0e8900 n=4 t0=3827700.630 t1=3827704.186 busy=3.505
+PT SYNC D enter=3827700.631 synced=3827704.335 done=3827704.335 rescored=0
+PT SRV draft a=3827698.803 b=3827704.351
+PT GPU 0x97f0e8600 n=1 t0=3827704.439 t1=3827704.439 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827704.425 apply=0.011 build=0.002 inputs=0.484 submit=6.710
+PT GPU 0x97f0e8600 n=30 t0=3827705.960 t1=3827761.704 busy=54.594
+PT SYNC T enter=3827711.704 synced=3827761.896 done=3827764.249 rescored=2
+PT SRV verify a=3827704.384 b=3827764.283
+PT UB D n=2 nodes=181 reused=0 t=3827764.378 apply=0.016 build=0.464 inputs=0.008 submit=0.394
+PT SRV process a=3827764.320 b=3827765.296
+PT SRV accept a=3827765.505 b=3827765.909
+PT GPU 0x97f0e8900 n=2 t0=3827765.407 t1=3827766.945 busy=1.442
+PT UB D n=1 nodes=180 reused=0 t=3827765.995 apply=0.012 build=1.161 inputs=0.012 submit=0.597
+PT GPU 0x97f0e8900 n=4 t0=3827767.900 t1=3827771.446 busy=3.495
+PT SYNC D enter=3827767.885 synced=3827771.640 done=3827771.640 rescored=0
+PT SRV draft a=3827765.956 b=3827771.659
+PT GPU 0x97f0e8600 n=1 t0=3827771.747 t1=3827771.747 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827771.732 apply=0.010 build=0.001 inputs=0.425 submit=7.723
+PT GPU 0x97f0e8600 n=30 t0=3827773.197 t1=3827828.855 busy=54.573
+PT SYNC T enter=3827779.988 synced=3827829.044 done=3827832.727 rescored=2
+PT SRV verify a=3827771.695 b=3827832.747
+PT UB D n=2 nodes=181 reused=0 t=3827832.853 apply=0.024 build=0.709 inputs=0.009 submit=0.433
+PT SRV process a=3827832.791 b=3827834.098
+PT SRV accept a=3827834.419 b=3827834.836
+PT GPU 0x97f0e8900 n=2 t0=3827834.422 t1=3827836.110 busy=1.561
+PT UB D n=1 nodes=180 reused=0 t=3827834.924 apply=0.010 build=1.348 inputs=0.009 submit=0.314
+PT GPU 0x97f0e8900 n=4 t0=3827836.724 t1=3827840.285 busy=3.509
+PT SYNC D enter=3827836.729 synced=3827840.484 done=3827840.484 rescored=0
+PT SRV draft a=3827834.885 b=3827840.503
+PT GPU 0x97f0e8600 n=1 t0=3827840.601 t1=3827840.601 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827840.582 apply=0.011 build=0.003 inputs=0.649 submit=6.135
+PT GPU 0x97f0e8600 n=30 t0=3827842.226 t1=3827897.993 busy=54.655
+PT SYNC T enter=3827847.468 synced=3827898.122 done=3827900.530 rescored=2
+PT SRV verify a=3827840.539 b=3827900.552
+PT UB D n=2 nodes=181 reused=0 t=3827900.633 apply=0.020 build=0.587 inputs=0.008 submit=0.374
+PT SRV process a=3827900.583 b=3827901.649
+PT SRV accept a=3827901.980 b=3827902.334
+PT GPU 0x97f0e8900 n=2 t0=3827902.038 t1=3827903.705 busy=1.525
+PT UB D n=1 nodes=180 reused=0 t=3827902.425 apply=0.008 build=1.433 inputs=0.007 submit=0.249
+PT GPU 0x97f0e8900 n=4 t0=3827904.230 t1=3827907.783 busy=3.504
+PT SYNC D enter=3827904.208 synced=3827907.952 done=3827907.952 rescored=0
+PT SRV draft a=3827902.383 b=3827907.969
+PT GPU 0x97f0e8600 n=1 t0=3827908.073 t1=3827908.073 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827908.049 apply=0.011 build=0.003 inputs=0.423 submit=6.621
+PT GPU 0x97f0e8600 n=30 t0=3827909.526 t1=3827965.351 busy=54.698
+PT SYNC T enter=3827915.194 synced=3827965.433 done=3827967.705 rescored=2
+PT SRV verify a=3827908.005 b=3827967.717
+PT UB D n=2 nodes=181 reused=0 t=3827967.784 apply=0.014 build=0.428 inputs=0.005 submit=0.261
+PT SRV process a=3827967.742 b=3827968.512
+PT SRV accept a=3827968.641 b=3827969.200
+0.44.873.151 I slot print_timing: id  0 | task 9 | n_gen =    101, tg =  25.63 t/s, tg_3s =  25.89 t/s
+PT GPU 0x97f0e8900 n=2 t0=3827968.621 t1=3827970.222 busy=1.477
+PT UB D n=1 nodes=180 reused=0 t=3827969.270 apply=0.008 build=1.098 inputs=0.007 submit=0.241
+PT GPU 0x97f0e8900 n=4 t0=3827970.730 t1=3827974.312 busy=3.523
+PT SYNC D enter=3827970.709 synced=3827974.481 done=3827974.481 rescored=0
+PT SRV draft a=3827969.241 b=3827974.497
+PT GPU 0x97f0e8600 n=1 t0=3827974.599 t1=3827974.599 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3827974.575 apply=0.012 build=0.002 inputs=0.338 submit=6.345
+PT GPU 0x97f0e8600 n=30 t0=3827975.860 t1=3828031.747 busy=54.860
+PT SYNC T enter=3827981.353 synced=3828031.827 done=3828033.799 rescored=2
+PT SRV verify a=3827974.533 b=3828033.814
+PT UB D n=2 nodes=181 reused=0 t=3828033.883 apply=0.011 build=0.526 inputs=0.007 submit=0.319
+PT SRV process a=3828033.842 b=3828034.771
+PT SRV accept a=3828035.097 b=3828035.817
+PT GPU 0x97f0e8900 n=2 t0=3828035.158 t1=3828036.775 busy=1.517
+PT UB D n=1 nodes=180 reused=0 t=3828035.888 apply=0.010 build=1.047 inputs=0.009 submit=0.775
+PT GPU 0x97f0e8900 n=4 t0=3828037.842 t1=3828041.400 busy=3.506
+PT SYNC D enter=3828037.839 synced=3828041.595 done=3828041.595 rescored=0
+PT SRV draft a=3828035.856 b=3828041.611
+PT GPU 0x97f0e8600 n=1 t0=3828041.707 t1=3828041.708 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828041.686 apply=0.012 build=0.002 inputs=0.421 submit=6.493
+PT GPU 0x97f0e8600 n=30 t0=3828042.982 t1=3828098.724 busy=54.724
+PT SYNC T enter=3828048.693 synced=3828098.819 done=3828101.446 rescored=2
+PT SRV verify a=3828041.648 b=3828101.468
+PT UB D n=2 nodes=181 reused=0 t=3828101.570 apply=0.016 build=0.645 inputs=0.018 submit=0.332
+PT SRV process a=3828101.510 b=3828102.610
+PT SRV accept a=3828102.935 b=3828103.697
+PT GPU 0x97f0e8900 n=2 t0=3828103.038 t1=3828104.709 busy=1.556
+PT UB D n=1 nodes=180 reused=0 t=3828103.763 apply=0.009 build=1.103 inputs=0.008 submit=0.310
+PT GPU 0x97f0e8900 n=4 t0=3828105.299 t1=3828108.865 busy=3.517
+PT SYNC D enter=3828105.292 synced=3828109.040 done=3828109.040 rescored=0
+PT SRV draft a=3828103.731 b=3828109.058
+PT GPU 0x97f0e8600 n=1 t0=3828109.152 t1=3828109.152 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828109.133 apply=0.011 build=0.003 inputs=0.414 submit=6.563
+PT GPU 0x97f0e8600 n=30 t0=3828110.848 t1=3828166.442 busy=54.585
+PT SYNC T enter=3828116.218 synced=3828166.534 done=3828168.447 rescored=2
+PT SRV verify a=3828109.092 b=3828168.461
+PT UB D n=2 nodes=181 reused=0 t=3828168.535 apply=0.011 build=0.538 inputs=0.010 submit=0.427
+PT SRV process a=3828168.492 b=3828169.548
+PT SRV accept a=3828169.870 b=3828170.625
+PT GPU 0x97f0e8900 n=2 t0=3828169.956 t1=3828171.616 busy=1.543
+PT UB D n=1 nodes=180 reused=0 t=3828170.696 apply=0.009 build=1.108 inputs=0.009 submit=0.351
+PT GPU 0x97f0e8900 n=4 t0=3828172.291 t1=3828175.850 busy=3.504
+PT SYNC D enter=3828172.293 synced=3828176.055 done=3828176.055 rescored=0
+PT SRV draft a=3828170.664 b=3828176.071
+PT GPU 0x97f0e8600 n=1 t0=3828176.163 t1=3828176.164 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828176.142 apply=0.011 build=0.002 inputs=0.426 submit=7.001
+PT GPU 0x97f0e8600 n=30 t0=3828177.554 t1=3828233.236 busy=54.684
+PT SYNC T enter=3828183.688 synced=3828233.397 done=3828235.254 rescored=2
+PT SRV verify a=3828176.105 b=3828235.271
+PT UB D n=2 nodes=181 reused=0 t=3828235.371 apply=0.016 build=0.486 inputs=0.006 submit=0.298
+PT SRV process a=3828235.300 b=3828236.202
+PT SRV accept a=3828236.486 b=3828237.212
+PT GPU 0x97f0e8900 n=2 t0=3828236.650 t1=3828238.311 busy=1.568
+PT UB D n=1 nodes=180 reused=0 t=3828237.272 apply=0.008 build=1.167 inputs=0.008 submit=0.430
+PT GPU 0x97f0e8900 n=4 t0=3828238.982 t1=3828242.507 busy=3.475
+PT SYNC D enter=3828238.977 synced=3828242.652 done=3828242.652 rescored=0
+PT SRV draft a=3828237.243 b=3828242.668
+PT GPU 0x97f0e8600 n=1 t0=3828242.750 t1=3828242.750 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828242.735 apply=0.010 build=0.002 inputs=0.373 submit=6.069
+PT GPU 0x97f0e8600 n=30 t0=3828244.110 t1=3828299.901 busy=54.766
+PT SYNC T enter=3828249.279 synced=3828299.974 done=3828302.777 rescored=2
+PT SRV verify a=3828242.699 b=3828302.790
+PT UB D n=2 nodes=181 reused=0 t=3828302.866 apply=0.014 build=0.463 inputs=0.007 submit=0.279
+PT SRV process a=3828302.817 b=3828303.656
+PT SRV accept a=3828303.985 b=3828304.648
+PT GPU 0x97f0e8900 n=2 t0=3828304.076 t1=3828305.728 busy=1.533
+PT UB D n=1 nodes=180 reused=0 t=3828304.710 apply=0.008 build=1.157 inputs=0.007 submit=0.468
+PT GPU 0x97f0e8900 n=4 t0=3828306.456 t1=3828309.989 busy=3.483
+PT SYNC D enter=3828306.449 synced=3828310.147 done=3828310.147 rescored=0
+PT SRV draft a=3828304.682 b=3828310.162
+PT GPU 0x97f0e8600 n=1 t0=3828310.229 t1=3828310.229 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828310.218 apply=0.008 build=0.002 inputs=0.314 submit=5.698
+PT GPU 0x97f0e8600 n=30 t0=3828311.574 t1=3828367.207 busy=54.619
+PT SYNC T enter=3828316.319 synced=3828367.275 done=3828369.612 rescored=2
+PT SRV verify a=3828310.189 b=3828369.627
+PT UB D n=2 nodes=181 reused=0 t=3828369.678 apply=0.008 build=0.243 inputs=0.004 submit=0.191
+PT SRV process a=3828369.642 b=3828370.142
+PT SRV accept a=3828370.356 b=3828370.516
+PT GPU 0x97f0e8900 n=2 t0=3828370.456 t1=3828372.004 busy=1.437
+PT UB D n=1 nodes=180 reused=0 t=3828370.575 apply=0.005 build=1.499 inputs=0.005 submit=0.284
+PT GPU 0x97f0e8900 n=4 t0=3828372.471 t1=3828376.052 busy=3.531
+PT SYNC D enter=3828372.440 synced=3828376.200 done=3828376.200 rescored=0
+PT SRV draft a=3828370.550 b=3828376.210
+PT GPU 0x97f0e8600 n=1 t0=3828376.266 t1=3828376.266 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828376.251 apply=0.005 build=0.002 inputs=0.562 submit=3.462
+PT GPU 0x97f0e8600 n=30 t0=3828377.399 t1=3828432.416 busy=54.027
+PT SYNC T enter=3828380.415 synced=3828432.605 done=3828436.220 rescored=2
+PT SRV verify a=3828376.229 b=3828436.259
+PT UB D n=2 nodes=181 reused=0 t=3828436.403 apply=0.022 build=0.720 inputs=0.010 submit=0.731
+PT SRV process a=3828436.311 b=3828437.907
+PT SRV accept a=3828438.027 b=3828438.322
+PT GPU 0x97f0e8900 n=2 t0=3828437.971 t1=3828439.529 busy=1.449
+PT UB D n=1 nodes=180 reused=0 t=3828438.378 apply=0.006 build=1.231 inputs=0.006 submit=0.144
+PT GPU 0x97f0e8900 n=4 t0=3828439.864 t1=3828443.443 busy=3.529
+PT SYNC D enter=3828439.844 synced=3828443.622 done=3828443.623 rescored=0
+PT SRV draft a=3828438.350 b=3828443.648
+PT GPU 0x97f0e8600 n=1 t0=3828443.753 t1=3828443.753 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828443.736 apply=0.014 build=0.004 inputs=0.588 submit=4.583
+PT GPU 0x97f0e8600 n=30 t0=3828445.302 t1=3828500.875 busy=54.570
+PT SYNC T enter=3828448.979 synced=3828500.927 done=3828502.752 rescored=2
+PT SRV verify a=3828443.685 b=3828502.762
+PT UB D n=2 nodes=181 reused=0 t=3828502.805 apply=0.011 build=0.233 inputs=0.004 submit=0.169
+PT SRV process a=3828502.774 b=3828503.234
+PT SRV accept a=3828503.376 b=3828504.058
+PT GPU 0x97f0e8900 n=2 t0=3828503.494 t1=3828505.038 busy=1.434
+PT UB D n=1 nodes=180 reused=0 t=3828504.138 apply=0.010 build=0.965 inputs=0.004 submit=0.297
+PT GPU 0x97f0e8900 n=4 t0=3828505.510 t1=3828509.091 busy=3.531
+PT SYNC D enter=3828505.475 synced=3828509.211 done=3828509.211 rescored=0
+PT SRV draft a=3828504.100 b=3828509.219
+PT GPU 0x97f0e8600 n=1 t0=3828509.263 t1=3828509.263 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828509.255 apply=0.005 build=0.002 inputs=0.714 submit=5.210
+PT GPU 0x97f0e8600 n=30 t0=3828510.607 t1=3828566.561 busy=54.910
+PT SYNC T enter=3828515.287 synced=3828566.651 done=3828570.143 rescored=2
+PT SRV verify a=3828509.236 b=3828570.153
+PT UB D n=2 nodes=181 reused=0 t=3828570.212 apply=0.008 build=0.329 inputs=0.005 submit=0.215
+PT SRV process a=3828570.172 b=3828570.794
+PT SRV accept a=3828570.926 b=3828571.397
+PT GPU 0x97f0e8900 n=2 t0=3828571.047 t1=3828572.598 busy=1.432
+PT UB D n=1 nodes=180 reused=0 t=3828571.447 apply=0.007 build=1.288 inputs=0.008 submit=0.284
+PT GPU 0x97f0e8900 n=4 t0=3828573.146 t1=3828576.680 busy=3.477
+PT SYNC D enter=3828573.127 synced=3828576.890 done=3828576.890 rescored=0
+PT SRV draft a=3828571.423 b=3828576.903
+PT GPU 0x97f0e8600 n=1 t0=3828576.989 t1=3828576.989 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828576.968 apply=0.009 build=0.002 inputs=0.349 submit=6.372
+PT GPU 0x97f0e8600 n=30 t0=3828578.346 t1=3828634.425 busy=54.950
+PT SYNC T enter=3828583.784 synced=3828634.545 done=3828636.712 rescored=2
+PT SRV verify a=3828576.934 b=3828636.729
+PT UB D n=2 nodes=181 reused=0 t=3828636.799 apply=0.012 build=0.520 inputs=0.006 submit=0.323
+PT SRV process a=3828636.756 b=3828637.684
+PT SRV accept a=3828637.837 b=3828638.523
+PT GPU 0x97f0e8900 n=2 t0=3828637.937 t1=3828639.513 busy=1.446
+PT UB D n=1 nodes=180 reused=0 t=3828638.590 apply=0.010 build=1.111 inputs=0.008 submit=0.527
+PT GPU 0x97f0e8900 n=4 t0=3828640.360 t1=3828643.906 busy=3.489
+PT SYNC D enter=3828640.361 synced=3828644.118 done=3828644.119 rescored=0
+PT SRV draft a=3828638.556 b=3828644.136
+PT GPU 0x97f0e8600 n=1 t0=3828644.229 t1=3828644.230 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3828644.208 apply=0.010 build=0.002 inputs=0.470 submit=6.690
+PT GPU 0x97f0e8600 n=30 t0=3828645.814 t1=3828701.665 busy=54.769
+PT SYNC T enter=3828651.465 synced=3828701.789 done=3828703.385 rescored=2
+PT SRV verify a=3828644.171 b=3828703.404
+PT UB D n=2 nodes=181 reused=0 t=3828703.488 apply=0.015 build=0.689 inputs=0.008 submit=0.416
+PT SRV process a=3828703.437 b=3828704.642
+PT SRV accept a=3828704.854 b=3828705.625
+PT GPU 0x97f0e8900 n=2 t0=3828704.952 t1=3828706.586 busy=1.539
+PT UB D n=1 nodes=180 reused=0 t=3828705.719 apply=0.012 build=1.036 inputs=0.011 submit=0.387
+PT GPU 0x97f0e8900 n=4 t0=3828707.275 t1=3828710.951 busy=3.624
+PT SYNC D enter=3828707.275 synced=3828711.124 done=3828711.124 rescored=0
+PT SRV draft a=3828705.680 b=3828711.142
+PT GPU 0x97f0e8600 n=1 t0=3828711.236 t1=3828711.237 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828711.214 apply=0.011 build=0.002 inputs=0.466 submit=7.523
+PT GPU 0x97f0e8600 n=30 t0=3828712.667 t1=3828768.309 busy=54.638
+PT SYNC T enter=3828719.306 synced=3828768.413 done=3828770.036 rescored=2
+PT SRV verify a=3828711.176 b=3828770.050
+PT UB D n=2 nodes=181 reused=0 t=3828770.120 apply=0.012 build=0.521 inputs=0.007 submit=0.309
+PT SRV process a=3828770.078 b=3828771.008
+PT SRV accept a=3828771.231 b=3828771.589
+PT GPU 0x97f0e8900 n=2 t0=3828771.241 t1=3828772.837 busy=1.481
+PT UB D n=1 nodes=180 reused=0 t=3828771.681 apply=0.010 build=1.308 inputs=0.008 submit=0.494
+PT GPU 0x97f0e8900 n=4 t0=3828773.607 t1=3828777.170 busy=3.512
+PT SYNC D enter=3828773.605 synced=3828777.376 done=3828777.377 rescored=0
+PT SRV draft a=3828771.643 b=3828777.396
+PT GPU 0x97f0e8600 n=1 t0=3828777.486 t1=3828777.486 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828777.473 apply=0.011 build=0.002 inputs=0.465 submit=6.845
+PT GPU 0x97f0e8600 n=30 t0=3828778.942 t1=3828834.434 busy=54.504
+PT SYNC T enter=3828784.865 synced=3828834.614 done=3828837.394 rescored=2
+PT SRV verify a=3828777.431 b=3828837.413
+PT UB D n=2 nodes=181 reused=0 t=3828837.484 apply=0.012 build=0.496 inputs=0.005 submit=0.326
+PT SRV process a=3828837.443 b=3828838.348
+PT SRV accept a=3828838.544 b=3828839.324
+PT GPU 0x97f0e8900 n=2 t0=3828838.718 t1=3828840.332 busy=1.500
+PT UB D n=1 nodes=180 reused=0 t=3828839.397 apply=0.011 build=1.080 inputs=0.008 submit=0.539
+PT GPU 0x97f0e8900 n=4 t0=3828841.155 t1=3828844.733 busy=3.516
+PT SYNC D enter=3828841.149 synced=3828844.927 done=3828844.927 rescored=0
+PT SRV draft a=3828839.359 b=3828844.944
+PT GPU 0x97f0e8600 n=1 t0=3828845.036 t1=3828845.037 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828845.020 apply=0.012 build=0.002 inputs=0.411 submit=6.467
+PT GPU 0x97f0e8600 n=30 t0=3828846.453 t1=3828902.096 busy=54.606
+PT SYNC T enter=3828851.991 synced=3828902.233 done=3828903.885 rescored=2
+PT SRV verify a=3828844.977 b=3828903.900
+PT UB D n=2 nodes=181 reused=0 t=3828903.977 apply=0.011 build=0.453 inputs=0.005 submit=0.311
+PT SRV process a=3828903.927 b=3828904.782
+PT SRV accept a=3828904.936 b=3828905.627
+PT GPU 0x97f0e8900 n=2 t0=3828905.039 t1=3828906.614 busy=1.448
+PT UB D n=1 nodes=180 reused=0 t=3828905.690 apply=0.009 build=1.070 inputs=0.008 submit=0.446
+PT GPU 0x97f0e8900 n=4 t0=3828907.322 t1=3828910.862 busy=3.483
+PT SYNC D enter=3828907.306 synced=3828911.075 done=3828911.075 rescored=0
+PT SRV draft a=3828905.658 b=3828911.089
+PT GPU 0x97f0e8600 n=1 t0=3828911.161 t1=3828911.161 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828911.150 apply=0.010 build=0.002 inputs=0.389 submit=6.246
+PT GPU 0x97f0e8600 n=30 t0=3828912.620 t1=3828968.681 busy=54.893
+PT SYNC T enter=3828917.889 synced=3828968.876 done=3828971.271 rescored=2
+PT SRV verify a=3828911.115 b=3828971.306
+PT UB D n=2 nodes=181 reused=0 t=3828971.425 apply=0.020 build=0.604 inputs=0.013 submit=0.365
+PT SRV process a=3828971.347 b=3828972.459
+PT SRV accept a=3828972.633 b=3828972.987
+PT GPU 0x97f0e8900 n=2 t0=3828972.803 t1=3828974.439 busy=1.521
+PT UB D n=1 nodes=180 reused=0 t=3828973.066 apply=0.010 build=1.583 inputs=0.009 submit=0.546
+PT GPU 0x97f0e8900 n=4 t0=3828975.321 t1=3828978.898 busy=3.523
+PT SYNC D enter=3828975.318 synced=3828979.169 done=3828979.169 rescored=0
+PT SRV draft a=3828973.029 b=3828979.189
+PT GPU 0x97f0e8600 n=1 t0=3828979.310 t1=3828979.311 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3828979.279 apply=0.013 build=0.004 inputs=0.894 submit=7.765
+PT GPU 0x97f0e8600 n=30 t0=3828981.036 t1=3829036.410 busy=54.355
+PT SYNC T enter=3828988.050 synced=3829036.539 done=3829038.061 rescored=2
+PT SRV verify a=3828979.224 b=3829038.079
+PT UB D n=2 nodes=181 reused=0 t=3829038.168 apply=0.015 build=0.652 inputs=0.006 submit=0.397
+PT SRV process a=3829038.113 b=3829039.270
+PT SRV accept a=3829039.609 b=3829040.022
+PT GPU 0x97f0e8900 n=2 t0=3829039.669 t1=3829041.320 busy=1.546
+PT UB D n=1 nodes=180 reused=0 t=3829040.104 apply=0.009 build=1.369 inputs=0.009 submit=0.284
+PT GPU 0x97f0e8900 n=4 t0=3829041.882 t1=3829045.436 busy=3.503
+PT SYNC D enter=3829041.878 synced=3829045.593 done=3829045.593 rescored=0
+PT SRV draft a=3829040.063 b=3829045.611
+PT GPU 0x97f0e8600 n=1 t0=3829045.698 t1=3829045.698 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829045.684 apply=0.011 build=0.002 inputs=0.456 submit=7.283
+PT GPU 0x97f0e8600 n=30 t0=3829047.095 t1=3829102.899 busy=54.785
+PT SYNC T enter=3829053.534 synced=3829103.088 done=3829105.331 rescored=2
+PT SRV verify a=3829045.648 b=3829105.366
+PT UB D n=2 nodes=181 reused=0 t=3829105.521 apply=0.026 build=0.655 inputs=0.016 submit=0.546
+PT SRV process a=3829105.423 b=3829106.813
+PT SRV accept a=3829107.318 b=3829108.240
+PT GPU 0x97f0e8900 n=2 t0=3829107.250 t1=3829108.911 busy=1.574
+PT UB D n=1 nodes=180 reused=0 t=3829108.352 apply=0.015 build=0.764 inputs=0.011 submit=0.342
+PT GPU 0x97f0e8900 n=4 t0=3829109.610 t1=3829113.128 busy=3.474
+PT SYNC D enter=3829109.591 synced=3829113.283 done=3829113.283 rescored=0
+PT SRV draft a=3829108.296 b=3829113.316
+PT GPU 0x97f0e8600 n=1 t0=3829113.423 t1=3829113.423 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829113.399 apply=0.012 build=0.007 inputs=0.463 submit=7.038
+PT GPU 0x97f0e8600 n=30 t0=3829114.852 t1=3829171.444 busy=55.568
+PT SYNC T enter=3829120.999 synced=3829171.640 done=3829172.684 rescored=2
+PT SRV verify a=3829113.358 b=3829172.697
+PT UB D n=2 nodes=181 reused=0 t=3829172.779 apply=0.018 build=0.655 inputs=0.007 submit=0.369
+PT SRV process a=3829172.716 b=3829173.902
+PT SRV accept a=3829174.163 b=3829174.830
+PT GPU 0x97f0e8900 n=2 t0=3829174.165 t1=3829175.803 busy=1.539
+PT UB D n=1 nodes=180 reused=0 t=3829175.104 apply=0.043 build=0.782 inputs=0.008 submit=0.867
+PT GPU 0x97f0e8900 n=4 t0=3829176.964 t1=3829180.655 busy=3.641
+PT SYNC D enter=3829176.934 synced=3829180.791 done=3829180.791 rescored=0
+PT SRV draft a=3829174.917 b=3829180.811
+PT GPU 0x97f0e8600 n=1 t0=3829180.882 t1=3829180.882 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829180.870 apply=0.007 build=0.003 inputs=0.250 submit=5.443
+PT GPU 0x97f0e8600 n=30 t0=3829182.120 t1=3829238.043 busy=54.903
+PT SYNC T enter=3829186.644 synced=3829238.099 done=3829239.882 rescored=2
+PT SRV verify a=3829180.839 b=3829239.892
+PT UB D n=2 nodes=181 reused=0 t=3829239.944 apply=0.006 build=0.235 inputs=0.004 submit=0.176
+PT SRV process a=3829239.907 b=3829240.381
+PT SRV accept a=3829240.489 b=3829240.762
+PT GPU 0x97f0e8900 n=2 t0=3829240.635 t1=3829242.172 busy=1.448
+PT UB D n=1 nodes=180 reused=0 t=3829240.822 apply=0.005 build=1.420 inputs=0.007 submit=0.158
+PT GPU 0x97f0e8900 n=4 t0=3829242.502 t1=3829246.103 busy=3.552
+PT SYNC D enter=3829242.482 synced=3829246.246 done=3829246.246 rescored=0
+PT SRV draft a=3829240.789 b=3829246.255
+PT GPU 0x97f0e8600 n=1 t0=3829246.302 t1=3829246.302 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829246.294 apply=0.007 build=0.003 inputs=0.215 submit=3.878
+PT GPU 0x97f0e8600 n=30 t0=3829247.680 t1=3829302.995 busy=54.287
+PT SYNC T enter=3829250.457 synced=3829303.184 done=3829304.970 rescored=2
+PT SRV verify a=3829246.271 b=3829304.999
+PT UB D n=2 nodes=181 reused=0 t=3829305.103 apply=0.017 build=0.548 inputs=0.011 submit=0.417
+PT SRV process a=3829305.036 b=3829306.129
+PT SRV accept a=3829306.353 b=3829307.226
+PT GPU 0x97f0e8900 n=2 t0=3829306.393 t1=3829307.961 busy=1.481
+PT UB D n=1 nodes=180 reused=0 t=3829307.333 apply=0.014 build=0.684 inputs=0.005 submit=0.156
+PT GPU 0x97f0e8900 n=4 t0=3829308.281 t1=3829311.811 busy=3.482
+PT SYNC D enter=3829308.258 synced=3829312.047 done=3829312.047 rescored=0
+PT SRV draft a=3829307.286 b=3829312.063
+PT GPU 0x97f0e8600 n=1 t0=3829312.148 t1=3829312.149 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829312.132 apply=0.012 build=0.003 inputs=0.383 submit=4.154
+PT GPU 0x97f0e8600 n=30 t0=3829313.512 t1=3829369.032 busy=54.557
+PT SYNC T enter=3829316.741 synced=3829369.202 done=3829371.752 rescored=2
+PT SRV verify a=3829312.089 b=3829371.785
+PT UB D n=2 nodes=181 reused=0 t=3829371.896 apply=0.017 build=0.426 inputs=0.008 submit=0.367
+PT SRV process a=3829371.822 b=3829372.748
+PT SRV accept a=3829372.950 b=3829373.695
+PT GPU 0x97f0e8900 n=2 t0=3829373.004 t1=3829374.569 busy=1.458
+PT UB D n=1 nodes=180 reused=0 t=3829373.768 apply=0.008 build=0.858 inputs=0.005 submit=0.162
+PT GPU 0x97f0e8900 n=4 t0=3829374.904 t1=3829378.435 busy=3.484
+PT SYNC D enter=3829374.870 synced=3829378.563 done=3829378.563 rescored=0
+PT SRV draft a=3829373.736 b=3829378.573
+PT GPU 0x97f0e8600 n=1 t0=3829378.631 t1=3829378.631 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829378.622 apply=0.008 build=0.007 inputs=0.467 submit=3.492
+PT GPU 0x97f0e8600 n=30 t0=3829379.534 t1=3829434.802 busy=54.246
+PT SYNC T enter=3829382.656 synced=3829435.037 done=3829438.598 rescored=2
+PT SRV verify a=3829378.592 b=3829438.632
+PT UB D n=2 nodes=181 reused=0 t=3829438.737 apply=0.016 build=0.489 inputs=0.009 submit=0.415
+PT SRV process a=3829438.679 b=3829439.707
+PT SRV accept a=3829439.912 b=3829440.889
+PT GPU 0x97f0e8900 n=2 t0=3829439.956 t1=3829441.523 busy=1.474
+PT UB D n=1 nodes=180 reused=0 t=3829441.013 apply=0.017 build=0.571 inputs=0.006 submit=0.266
+PT GPU 0x97f0e8900 n=4 t0=3829441.972 t1=3829445.527 busy=3.505
+PT SYNC D enter=3829441.930 synced=3829445.754 done=3829445.754 rescored=0
+PT SRV draft a=3829440.959 b=3829445.771
+PT GPU 0x97f0e8600 n=1 t0=3829445.862 t1=3829445.862 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829445.843 apply=0.012 build=0.006 inputs=0.528 submit=4.881
+PT GPU 0x97f0e8600 n=30 t0=3829448.419 t1=3829504.143 busy=54.715
+PT SYNC T enter=3829451.353 synced=3829504.322 done=3829507.748 rescored=2
+PT SRV verify a=3829445.799 b=3829507.778
+PT UB D n=2 nodes=181 reused=0 t=3829507.879 apply=0.017 build=0.452 inputs=0.006 submit=0.173
+PT SRV process a=3829507.813 b=3829508.547
+PT SRV accept a=3829508.655 b=3829508.797
+PT GPU 0x97f0e8900 n=2 t0=3829508.799 t1=3829510.360 busy=1.443
+PT UB D n=1 nodes=180 reused=0 t=3829508.857 apply=0.006 build=1.577 inputs=0.006 submit=0.410
+PT GPU 0x97f0e8900 n=4 t0=3829510.944 t1=3829514.517 busy=3.523
+PT SYNC D enter=3829510.929 synced=3829514.690 done=3829514.690 rescored=0
+PT SRV draft a=3829508.829 b=3829514.710
+PT GPU 0x97f0e8600 n=1 t0=3829514.822 t1=3829514.822 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829514.792 apply=0.013 build=0.004 inputs=0.521 submit=4.278
+PT GPU 0x97f0e8600 n=30 t0=3829516.456 t1=3829571.834 busy=54.365
+PT SYNC T enter=3829519.676 synced=3829571.904 done=3829575.607 rescored=2
+PT SRV verify a=3829514.747 b=3829575.622
+PT UB D n=2 nodes=181 reused=0 t=3829575.674 apply=0.007 build=0.228 inputs=0.004 submit=0.173
+PT SRV process a=3829575.638 b=3829576.101
+PT SRV accept a=3829576.206 b=3829576.468
+PT GPU 0x97f0e8900 n=2 t0=3829576.359 t1=3829577.904 busy=1.437
+PT UB D n=1 nodes=180 reused=0 t=3829576.527 apply=0.005 build=1.450 inputs=0.006 submit=0.311
+PT GPU 0x97f0e8900 n=4 t0=3829578.394 t1=3829581.949 busy=3.505
+PT SYNC D enter=3829578.370 synced=3829582.079 done=3829582.079 rescored=0
+PT SRV draft a=3829576.504 b=3829582.089
+PT GPU 0x97f0e8600 n=1 t0=3829582.152 t1=3829582.152 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829582.142 apply=0.006 build=0.002 inputs=0.197 submit=3.604
+PT GPU 0x97f0e8600 n=30 t0=3829583.278 t1=3829638.802 busy=54.538
+PT SYNC T enter=3829586.105 synced=3829639.092 done=3829641.335 rescored=2
+PT SRV verify a=3829582.118 b=3829641.375
+PT UB D n=2 nodes=181 reused=0 t=3829641.503 apply=0.023 build=0.586 inputs=0.010 submit=0.528
+PT SRV process a=3829641.425 b=3829642.698
+PT SRV accept a=3829642.913 b=3829643.357
+PT GPU 0x97f0e8900 n=2 t0=3829642.933 t1=3829644.477 busy=1.455
+PT UB D n=1 nodes=180 reused=0 t=3829643.482 apply=0.012 build=1.163 inputs=0.010 submit=0.385
+PT GPU 0x97f0e8900 n=4 t0=3829645.174 t1=3829648.737 busy=3.512
+PT SYNC D enter=3829645.236 synced=3829648.970 done=3829648.970 rescored=0
+PT SRV draft a=3829643.437 b=3829648.997
+PT GPU 0x97f0e8600 n=1 t0=3829649.136 t1=3829649.136 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829649.108 apply=0.016 build=0.004 inputs=0.985 submit=6.790
+PT GPU 0x97f0e8600 n=30 t0=3829651.124 t1=3829706.282 busy=54.172
+PT SYNC T enter=3829656.988 synced=3829706.498 done=3829709.015 rescored=2
+PT SRV verify a=3829649.052 b=3829709.062
+PT UB D n=2 nodes=181 reused=0 t=3829709.258 apply=0.019 build=0.563 inputs=0.009 submit=0.445
+PT SRV process a=3829709.140 b=3829710.331
+PT SRV accept a=3829710.779 b=3829711.709
+PT GPU 0x97f0e8900 n=2 t0=3829710.588 t1=3829712.132 busy=1.458
+PT UB D n=1 nodes=180 reused=0 t=3829711.818 apply=0.014 build=0.441 inputs=0.010 submit=0.337
+PT GPU 0x97f0e8900 n=4 t0=3829712.729 t1=3829716.253 busy=3.494
+PT SYNC D enter=3829712.763 synced=3829716.489 done=3829716.490 rescored=0
+PT SRV draft a=3829711.773 b=3829716.519
+PT GPU 0x97f0e8600 n=1 t0=3829716.652 t1=3829716.652 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829716.622 apply=0.016 build=0.004 inputs=0.439 submit=5.559
+PT GPU 0x97f0e8600 n=30 t0=3829718.215 t1=3829773.426 busy=54.217
+PT SYNC T enter=3829722.712 synced=3829773.641 done=3829775.338 rescored=2
+PT SRV verify a=3829716.567 b=3829775.380
+PT UB D n=2 nodes=181 reused=0 t=3829775.511 apply=0.028 build=0.559 inputs=0.011 submit=0.460
+PT SRV process a=3829775.430 b=3829776.611
+PT SRV accept a=3829776.873 b=3829777.355
+PT GPU 0x97f0e8900 n=2 t0=3829776.864 t1=3829778.400 busy=1.445
+PT UB D n=1 nodes=180 reused=0 t=3829777.496 apply=0.014 build=1.080 inputs=0.012 submit=0.600
+PT GPU 0x97f0e8900 n=4 t0=3829779.335 t1=3829782.918 busy=3.525
+PT SYNC D enter=3829779.399 synced=3829783.163 done=3829783.163 rescored=0
+PT SRV draft a=3829777.437 b=3829783.194
+PT GPU 0x97f0e8600 n=1 t0=3829783.370 t1=3829783.370 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829783.314 apply=0.026 build=0.006 inputs=0.551 submit=3.444
+PT GPU 0x97f0e8600 n=30 t0=3829784.627 t1=3829839.906 busy=54.298
+PT SYNC T enter=3829787.441 synced=3829840.286 done=3829841.673 rescored=2
+PT SRV verify a=3829783.246 b=3829841.685
+PT UB D n=2 nodes=181 reused=0 t=3829841.754 apply=0.016 build=0.267 inputs=0.005 submit=0.194
+PT SRV process a=3829841.717 b=3829842.266
+PT SRV accept a=3829842.457 b=3829842.754
+PT GPU 0x97f0e8900 n=2 t0=3829842.520 t1=3829844.100 busy=1.464
+PT UB D n=1 nodes=180 reused=0 t=3829842.821 apply=0.006 build=1.346 inputs=0.008 submit=0.164
+PT GPU 0x97f0e8900 n=4 t0=3829844.449 t1=3829848.084 busy=3.584
+PT SYNC D enter=3829844.453 synced=3829848.223 done=3829848.223 rescored=0
+PT SRV draft a=3829842.789 b=3829848.233
+PT GPU 0x97f0e8600 n=1 t0=3829848.284 t1=3829848.284 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829848.274 apply=0.006 build=0.002 inputs=0.161 submit=3.638
+PT GPU 0x97f0e8600 n=30 t0=3829849.324 t1=3829904.908 busy=54.615
+PT SYNC T enter=3829852.157 synced=3829905.039 done=3829906.158 rescored=2
+PT SRV verify a=3829848.250 b=3829906.170
+PT UB D n=2 nodes=181 reused=0 t=3829906.235 apply=0.007 build=0.231 inputs=0.005 submit=0.258
+PT SRV process a=3829906.187 b=3829906.755
+PT SRV accept a=3829906.881 b=3829907.226
+PT GPU 0x97f0e8900 n=2 t0=3829906.839 t1=3829908.410 busy=1.488
+PT UB D n=1 nodes=180 reused=0 t=3829907.290 apply=0.007 build=1.185 inputs=0.007 submit=0.148
+PT GPU 0x97f0e8900 n=4 t0=3829908.735 t1=3829912.306 busy=3.521
+PT SYNC D enter=3829908.708 synced=3829912.465 done=3829912.465 rescored=0
+PT SRV draft a=3829907.257 b=3829912.475
+PT GPU 0x97f0e8600 n=1 t0=3829912.526 t1=3829912.526 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829912.518 apply=0.006 build=0.002 inputs=0.119 submit=3.726
+PT GPU 0x97f0e8600 n=30 t0=3829913.595 t1=3829970.036 busy=55.468
+PT SYNC T enter=3829916.443 synced=3829970.272 done=3829972.258 rescored=2
+PT SRV verify a=3829912.495 b=3829972.288
+PT UB D n=2 nodes=181 reused=0 t=3829972.392 apply=0.022 build=0.539 inputs=0.011 submit=0.487
+PT SRV process a=3829972.321 b=3829973.519
+PT SRV accept a=3829973.890 b=3829975.003
+PT GPU 0x97f0e8900 n=2 t0=3829973.752 t1=3829975.370 busy=1.513
+PT UB D n=1 nodes=180 reused=0 t=3829975.250 apply=0.015 build=0.461 inputs=0.014 submit=0.425
+PT GPU 0x97f0e8900 n=4 t0=3829976.306 t1=3829979.900 busy=3.536
+PT SYNC D enter=3829976.348 synced=3829980.156 done=3829980.156 rescored=0
+PT SRV draft a=3829975.187 b=3829980.183
+PT GPU 0x97f0e8600 n=1 t0=3829980.311 t1=3829980.311 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3829980.287 apply=0.016 build=0.005 inputs=0.595 submit=9.379
+PT GPU 0x97f0e8600 n=30 t0=3829982.014 t1=3830037.991 busy=55.053
+PT SYNC T enter=3829990.436 synced=3830038.146 done=3830058.611 rescored=2
+PT SRV verify a=3829980.229 b=3830058.630
+PT UB D n=2 nodes=181 reused=0 t=3830058.692 apply=0.012 build=0.250 inputs=0.006 submit=0.180
+PT SRV process a=3830058.651 b=3830059.157
+PT SRV accept a=3830059.263 b=3830059.763
+PT GPU 0x97f0e8900 n=2 t0=3830059.406 t1=3830060.948 busy=1.433
+PT UB D n=1 nodes=180 reused=0 t=3830059.848 apply=0.009 build=1.171 inputs=0.006 submit=0.175
+PT GPU 0x97f0e8900 n=4 t0=3830061.297 t1=3830064.863 busy=3.525
+PT SYNC D enter=3830061.298 synced=3830064.975 done=3830064.975 rescored=0
+PT SRV draft a=3830059.813 b=3830064.987
+PT GPU 0x97f0e8600 n=1 t0=3830065.048 t1=3830065.048 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830065.038 apply=0.007 build=0.003 inputs=0.233 submit=4.053
+PT GPU 0x97f0e8600 n=30 t0=3830066.216 t1=3830121.875 busy=54.583
+PT SYNC T enter=3830069.395 synced=3830121.973 done=3830127.348 rescored=2
+PT SRV verify a=3830065.010 b=3830127.363
+PT UB D n=2 nodes=181 reused=0 t=3830127.417 apply=0.008 build=0.304 inputs=0.005 submit=0.214
+PT SRV process a=3830127.381 b=3830127.967
+PT SRV accept a=3830128.093 b=3830128.659
+PT GPU 0x97f0e8900 n=2 t0=3830128.229 t1=3830129.784 busy=1.438
+PT UB D n=1 nodes=180 reused=0 t=3830128.731 apply=0.010 build=1.157 inputs=0.006 submit=0.204
+PT GPU 0x97f0e8900 n=4 t0=3830130.205 t1=3830133.765 busy=3.519
+PT SYNC D enter=3830130.211 synced=3830133.928 done=3830133.928 rescored=0
+PT SRV draft a=3830128.695 b=3830133.946
+PT GPU 0x97f0e8600 n=1 t0=3830134.028 t1=3830134.028 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830134.014 apply=0.010 build=0.002 inputs=0.351 submit=5.748
+PT GPU 0x97f0e8600 n=30 t0=3830135.238 t1=3830190.884 busy=54.659
+PT SYNC T enter=3830140.205 synced=3830190.986 done=3830194.211 rescored=2
+PT SRV verify a=3830133.978 b=3830194.229
+PT UB D n=2 nodes=181 reused=0 t=3830194.307 apply=0.016 build=0.496 inputs=0.006 submit=0.236
+PT SRV process a=3830194.257 b=3830195.084
+PT SRV accept a=3830195.231 b=3830195.800
+PT GPU 0x97f0e8900 n=2 t0=3830195.375 t1=3830196.945 busy=1.471
+PT UB D n=1 nodes=180 reused=0 t=3830195.891 apply=0.010 build=1.176 inputs=0.007 submit=0.461
+PT GPU 0x97f0e8900 n=4 t0=3830197.652 t1=3830201.201 busy=3.499
+PT SYNC D enter=3830197.637 synced=3830201.356 done=3830201.356 rescored=0
+PT SRV draft a=3830195.854 b=3830201.374
+PT GPU 0x97f0e8600 n=1 t0=3830201.463 t1=3830201.463 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830201.448 apply=0.012 build=0.002 inputs=0.422 submit=6.237
+PT GPU 0x97f0e8600 n=30 t0=3830202.824 t1=3830258.610 busy=54.747
+PT SYNC T enter=3830208.195 synced=3830258.717 done=3830262.340 rescored=2
+PT SRV verify a=3830201.409 b=3830262.360
+PT UB D n=2 nodes=181 reused=0 t=3830262.445 apply=0.013 build=0.488 inputs=0.008 submit=0.319
+PT SRV process a=3830262.387 b=3830263.304
+PT SRV accept a=3830263.628 b=3830264.293
+PT GPU 0x97f0e8900 n=2 t0=3830263.794 t1=3830265.465 busy=1.551
+PT UB D n=1 nodes=180 reused=0 t=3830264.378 apply=0.009 build=1.197 inputs=0.008 submit=0.436
+PT GPU 0x97f0e8900 n=4 t0=3830266.124 t1=3830269.742 busy=3.560
+PT SYNC D enter=3830266.127 synced=3830269.980 done=3830269.980 rescored=0
+PT SRV draft a=3830264.343 b=3830269.994
+PT GPU 0x97f0e8600 n=1 t0=3830270.058 t1=3830270.059 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830270.048 apply=0.008 build=0.002 inputs=0.320 submit=5.662
+PT GPU 0x97f0e8600 n=30 t0=3830271.302 t1=3830326.902 busy=54.510
+PT SYNC T enter=3830276.113 synced=3830327.010 done=3830329.669 rescored=2
+PT SRV verify a=3830270.019 b=3830329.682
+PT UB D n=2 nodes=181 reused=0 t=3830329.765 apply=0.013 build=0.424 inputs=0.007 submit=0.291
+PT SRV process a=3830329.711 b=3830330.532
+PT SRV accept a=3830330.894 b=3830331.211
+PT GPU 0x97f0e8900 n=2 t0=3830330.973 t1=3830332.633 busy=1.543
+PT UB D n=1 nodes=180 reused=0 t=3830331.290 apply=0.007 build=1.458 inputs=0.007 submit=0.218
+PT GPU 0x97f0e8900 n=4 t0=3830333.080 t1=3830336.663 busy=3.526
+PT SYNC D enter=3830333.072 synced=3830336.880 done=3830336.880 rescored=0
+PT SRV draft a=3830331.252 b=3830336.893
+PT GPU 0x97f0e8600 n=1 t0=3830336.964 t1=3830336.969 busy=0.005
+PT UB T n=2 nodes=6864 reused=1 t=3830336.944 apply=0.008 build=0.001 inputs=0.332 submit=5.427
+PT GPU 0x97f0e8600 n=30 t0=3830338.184 t1=3830393.611 busy=54.412
+PT SYNC T enter=3830342.779 synced=3830393.716 done=3830396.395 rescored=2
+PT SRV verify a=3830336.915 b=3830396.412
+PT UB D n=2 nodes=181 reused=0 t=3830396.488 apply=0.012 build=0.460 inputs=0.007 submit=0.314
+PT SRV process a=3830396.437 b=3830397.305
+PT SRV accept a=3830397.528 b=3830398.171
+PT GPU 0x97f0e8900 n=2 t0=3830397.720 t1=3830399.344 busy=1.525
+PT UB D n=1 nodes=180 reused=0 t=3830398.270 apply=0.011 build=1.181 inputs=0.006 submit=0.215
+PT GPU 0x97f0e8900 n=4 t0=3830399.833 t1=3830403.431 busy=3.542
+PT SYNC D enter=3830399.775 synced=3830403.652 done=3830403.652 rescored=0
+PT SRV draft a=3830398.237 b=3830403.666
+PT GPU 0x97f0e8600 n=1 t0=3830403.736 t1=3830403.736 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830403.722 apply=0.009 build=0.002 inputs=0.323 submit=5.476
+PT GPU 0x97f0e8600 n=30 t0=3830405.036 t1=3830461.087 busy=54.981
+PT SYNC T enter=3830409.613 synced=3830461.165 done=3830462.301 rescored=2
+PT SRV verify a=3830403.691 b=3830462.315
+PT UB D n=2 nodes=181 reused=0 t=3830462.375 apply=0.010 build=0.430 inputs=0.005 submit=0.272
+PT SRV process a=3830462.340 b=3830463.115
+PT SRV accept a=3830463.249 b=3830463.527
+PT GPU 0x97f0e8900 n=2 t0=3830463.228 t1=3830464.774 busy=1.457
+PT UB D n=1 nodes=180 reused=0 t=3830463.600 apply=0.008 build=1.304 inputs=0.007 submit=0.273
+PT GPU 0x97f0e8900 n=4 t0=3830465.299 t1=3830468.924 busy=3.579
+PT SYNC D enter=3830465.287 synced=3830469.074 done=3830469.074 rescored=0
+PT SRV draft a=3830463.570 b=3830469.090
+PT GPU 0x97f0e8600 n=1 t0=3830469.172 t1=3830469.173 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830469.152 apply=0.009 build=0.001 inputs=0.407 submit=5.909
+PT GPU 0x97f0e8600 n=30 t0=3830470.584 t1=3830526.576 busy=54.938
+PT SYNC T enter=3830475.556 synced=3830526.651 done=3830528.953 rescored=2
+PT SRV verify a=3830469.120 b=3830528.968
+PT UB D n=2 nodes=181 reused=0 t=3830529.046 apply=0.013 build=0.461 inputs=0.020 submit=0.265
+PT SRV process a=3830528.995 b=3830529.830
+PT SRV accept a=3830530.000 b=3830530.571
+PT GPU 0x97f0e8900 n=2 t0=3830530.182 t1=3830531.772 busy=1.490
+PT UB D n=1 nodes=180 reused=0 t=3830530.649 apply=0.008 build=1.241 inputs=0.007 submit=0.241
+PT GPU 0x97f0e8900 n=4 t0=3830532.250 t1=3830535.822 busy=3.512
+PT SYNC D enter=3830532.234 synced=3830536.013 done=3830536.013 rescored=0
+PT SRV draft a=3830530.609 b=3830536.028
+PT GPU 0x97f0e8600 n=1 t0=3830536.105 t1=3830536.105 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830536.087 apply=0.010 build=0.002 inputs=0.402 submit=6.197
+PT GPU 0x97f0e8600 n=30 t0=3830537.445 t1=3830593.390 busy=54.874
+PT SYNC T enter=3830542.779 synced=3830593.467 done=3830597.221 rescored=2
+PT SRV verify a=3830536.058 b=3830597.243
+PT UB D n=2 nodes=181 reused=0 t=3830597.326 apply=0.015 build=0.457 inputs=0.005 submit=0.274
+PT SRV process a=3830597.271 b=3830598.102
+PT SRV accept a=3830598.440 b=3830599.069
+PT GPU 0x97f0e8900 n=2 t0=3830598.562 t1=3830600.177 busy=1.539
+PT UB D n=1 nodes=180 reused=0 t=3830599.152 apply=0.008 build=1.176 inputs=0.007 submit=0.236
+PT GPU 0x97f0e8900 n=4 t0=3830600.681 t1=3830604.231 busy=3.493
+PT SYNC D enter=3830600.661 synced=3830604.439 done=3830604.439 rescored=0
+PT SRV draft a=3830599.123 b=3830604.457
+PT GPU 0x97f0e8600 n=1 t0=3830604.547 t1=3830604.547 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830604.526 apply=0.011 build=0.002 inputs=0.382 submit=6.310
+PT GPU 0x97f0e8600 n=30 t0=3830606.049 t1=3830661.851 busy=54.777
+PT SYNC T enter=3830611.316 synced=3830661.934 done=3830664.729 rescored=2
+PT SRV verify a=3830604.489 b=3830664.748
+PT UB D n=2 nodes=181 reused=0 t=3830664.884 apply=0.030 build=0.830 inputs=0.015 submit=0.320
+PT SRV process a=3830664.783 b=3830666.107
+PT SRV accept a=3830666.479 b=3830667.234
+PT GPU 0x97f0e8900 n=2 t0=3830666.585 t1=3830668.247 busy=1.548
+PT UB D n=1 nodes=180 reused=0 t=3830667.322 apply=0.012 build=1.103 inputs=0.012 submit=0.307
+PT GPU 0x97f0e8900 n=4 t0=3830668.866 t1=3830672.395 busy=3.478
+PT SYNC D enter=3830668.857 synced=3830672.571 done=3830672.571 rescored=0
+PT SRV draft a=3830667.282 b=3830672.590
+PT GPU 0x97f0e8600 n=1 t0=3830672.676 t1=3830672.677 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830672.663 apply=0.011 build=0.001 inputs=0.426 submit=6.423
+PT GPU 0x97f0e8600 n=30 t0=3830674.058 t1=3830729.986 busy=54.835
+PT SYNC T enter=3830679.600 synced=3830730.196 done=3830731.845 rescored=2
+PT SRV verify a=3830672.626 b=3830731.878
+PT UB D n=2 nodes=181 reused=0 t=3830731.975 apply=0.028 build=0.565 inputs=0.009 submit=0.298
+PT SRV process a=3830731.912 b=3830732.916
+PT SRV accept a=3830733.224 b=3830733.939
+PT GPU 0x97f0e8900 n=2 t0=3830733.220 t1=3830734.836 busy=1.512
+PT UB D n=1 nodes=180 reused=0 t=3830734.017 apply=0.013 build=0.969 inputs=0.008 submit=0.278
+PT GPU 0x97f0e8900 n=4 t0=3830735.404 t1=3830738.972 busy=3.510
+PT SYNC D enter=3830735.398 synced=3830739.215 done=3830739.215 rescored=0
+PT SRV draft a=3830733.981 b=3830739.236
+PT GPU 0x97f0e8600 n=1 t0=3830739.363 t1=3830739.363 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830739.337 apply=0.015 build=0.002 inputs=0.629 submit=7.335
+PT GPU 0x97f0e8600 n=30 t0=3830740.992 t1=3830796.923 busy=54.800
+PT SYNC T enter=3830747.417 synced=3830797.024 done=3830798.670 rescored=2
+PT SRV verify a=3830739.286 b=3830798.686
+PT UB D n=2 nodes=181 reused=0 t=3830798.760 apply=0.012 build=0.502 inputs=0.007 submit=0.345
+PT SRV process a=3830798.717 b=3830799.663
+PT SRV accept a=3830799.852 b=3830800.563
+PT GPU 0x97f0e8900 n=2 t0=3830800.087 t1=3830801.718 busy=1.523
+PT UB D n=1 nodes=180 reused=0 t=3830800.617 apply=0.008 build=1.264 inputs=0.007 submit=0.253
+PT GPU 0x97f0e8900 n=4 t0=3830802.256 t1=3830805.819 busy=3.506
+PT SYNC D enter=3830802.232 synced=3830806.038 done=3830806.038 rescored=0
+PT SRV draft a=3830800.590 b=3830806.058
+PT GPU 0x97f0e8600 n=1 t0=3830806.142 t1=3830806.143 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830806.129 apply=0.012 build=0.002 inputs=0.665 submit=6.515
+PT GPU 0x97f0e8600 n=30 t0=3830807.900 t1=3830863.908 busy=55.023
+PT SYNC T enter=3830813.396 synced=3830863.989 done=3830865.477 rescored=2
+PT SRV verify a=3830806.091 b=3830865.488
+PT UB D n=2 nodes=181 reused=0 t=3830865.557 apply=0.010 build=0.284 inputs=0.005 submit=0.254
+PT SRV process a=3830865.511 b=3830866.131
+PT SRV accept a=3830866.323 b=3830866.920
+PT GPU 0x97f0e8900 n=2 t0=3830866.490 t1=3830868.202 busy=1.629
+PT UB D n=1 nodes=180 reused=0 t=3830867.078 apply=0.009 build=1.219 inputs=0.007 submit=0.384
+PT GPU 0x97f0e8900 n=4 t0=3830868.803 t1=3830872.395 busy=3.542
+PT SYNC D enter=3830868.783 synced=3830872.534 done=3830872.534 rescored=0
+PT SRV draft a=3830867.035 b=3830872.546
+PT GPU 0x97f0e8600 n=1 t0=3830872.606 t1=3830872.606 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830872.594 apply=0.007 build=0.002 inputs=0.284 submit=4.717
+PT GPU 0x97f0e8600 n=30 t0=3830874.004 t1=3830930.103 busy=55.061
+PT SYNC T enter=3830877.665 synced=3830930.207 done=3830932.267 rescored=2
+PT SRV verify a=3830872.567 b=3830932.278
+PT UB D n=2 nodes=181 reused=0 t=3830932.335 apply=0.008 build=0.363 inputs=0.005 submit=0.230
+PT SRV process a=3830932.299 b=3830932.962
+PT SRV accept a=3830933.124 b=3830933.371
+PT GPU 0x97f0e8900 n=2 t0=3830933.128 t1=3830934.698 busy=1.473
+PT UB D n=1 nodes=180 reused=0 t=3830933.439 apply=0.007 build=1.373 inputs=0.007 submit=0.403
+PT GPU 0x97f0e8900 n=4 t0=3830935.326 t1=3830938.867 busy=3.484
+PT SYNC D enter=3830935.304 synced=3830939.085 done=3830939.085 rescored=0
+PT SRV draft a=3830933.414 b=3830939.098
+PT GPU 0x97f0e8600 n=1 t0=3830939.167 t1=3830939.167 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3830939.157 apply=0.010 build=0.002 inputs=0.320 submit=5.529
+PT GPU 0x97f0e8600 n=30 t0=3830940.472 t1=3830996.283 busy=54.677
+PT SYNC T enter=3830945.080 synced=3830996.418 done=3830998.534 rescored=2
+PT SRV verify a=3830939.122 b=3830998.550
+PT UB D n=2 nodes=181 reused=0 t=3830998.611 apply=0.009 build=0.395 inputs=0.006 submit=0.339
+PT SRV process a=3830998.577 b=3830999.385
+PT SRV accept a=3830999.575 b=3831000.201
+0.47.904.213 I slot print_timing: id  0 | task 9 | n_gen =    180, tg =  25.82 t/s, tg_3s =  26.06 t/s
+PT GPU 0x97f0e8900 n=2 t0=3830999.733 t1=3831001.449 busy=1.583
+PT UB D n=1 nodes=180 reused=0 t=3831000.356 apply=0.009 build=1.231 inputs=0.007 submit=0.499
+PT GPU 0x97f0e8900 n=4 t0=3831002.211 t1=3831005.776 busy=3.512
+PT SYNC D enter=3831002.233 synced=3831005.935 done=3831005.935 rescored=0
+PT SRV draft a=3831000.326 b=3831005.952
+PT GPU 0x97f0e8600 n=1 t0=3831006.037 t1=3831006.038 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831006.020 apply=0.018 build=0.009 inputs=0.375 submit=5.991
+PT GPU 0x97f0e8600 n=30 t0=3831007.531 t1=3831063.697 busy=55.072
+PT SYNC T enter=3831012.479 synced=3831063.809 done=3831066.186 rescored=2
+PT SRV verify a=3831005.988 b=3831066.204
+PT UB D n=2 nodes=181 reused=0 t=3831066.288 apply=0.013 build=0.527 inputs=0.004 submit=0.273
+PT SRV process a=3831066.238 b=3831067.126
+PT SRV accept a=3831067.262 b=3831067.839
+PT GPU 0x97f0e8900 n=2 t0=3831067.226 t1=3831068.820 busy=1.469
+PT UB D n=1 nodes=180 reused=0 t=3831067.892 apply=0.008 build=1.059 inputs=0.007 submit=0.254
+PT GPU 0x97f0e8900 n=4 t0=3831069.331 t1=3831072.891 busy=3.505
+PT SYNC D enter=3831069.309 synced=3831073.113 done=3831073.114 rescored=0
+PT SRV draft a=3831067.867 b=3831073.132
+PT GPU 0x97f0e8600 n=1 t0=3831073.232 t1=3831073.232 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3831073.210 apply=0.011 build=0.002 inputs=0.459 submit=6.901
+PT GPU 0x97f0e8600 n=30 t0=3831074.865 t1=3831130.989 busy=55.033
+PT SYNC T enter=3831080.670 synced=3831131.118 done=3831132.403 rescored=2
+PT SRV verify a=3831073.172 b=3831132.419
+PT UB D n=2 nodes=181 reused=0 t=3831132.498 apply=0.018 build=0.518 inputs=0.006 submit=0.305
+PT SRV process a=3831132.449 b=3831133.372
+PT SRV accept a=3831133.535 b=3831134.212
+PT GPU 0x97f0e8900 n=2 t0=3831133.477 t1=3831135.056 busy=1.484
+PT UB D n=1 nodes=180 reused=0 t=3831134.288 apply=0.010 build=0.950 inputs=0.008 submit=0.290
+PT GPU 0x97f0e8900 n=4 t0=3831135.658 t1=3831139.191 busy=3.476
+PT SYNC D enter=3831135.654 synced=3831139.371 done=3831139.371 rescored=0
+PT SRV draft a=3831134.252 b=3831139.390
+PT GPU 0x97f0e8600 n=1 t0=3831139.500 t1=3831139.501 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831139.479 apply=0.016 build=0.004 inputs=0.368 submit=7.270
+PT GPU 0x97f0e8600 n=30 t0=3831140.750 t1=3831196.814 busy=54.948
+PT SYNC T enter=3831147.216 synced=3831197.022 done=3831198.243 rescored=2
+PT SRV verify a=3831139.433 b=3831198.278
+PT UB D n=2 nodes=181 reused=0 t=3831198.389 apply=0.019 build=0.561 inputs=0.010 submit=0.586
+PT SRV process a=3831198.311 b=3831199.639
+PT SRV accept a=3831200.185 b=3831201.201
+PT GPU 0x97f0e8900 n=2 t0=3831199.998 t1=3831201.711 busy=1.621
+PT UB D n=1 nodes=180 reused=0 t=3831201.351 apply=0.016 build=0.568 inputs=0.016 submit=0.809
+PT GPU 0x97f0e8900 n=4 t0=3831202.883 t1=3831206.428 busy=3.484
+PT SYNC D enter=3831202.914 synced=3831206.667 done=3831206.667 rescored=0
+PT SRV draft a=3831201.287 b=3831206.690
+PT GPU 0x97f0e8600 n=1 t0=3831206.788 t1=3831206.788 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831206.775 apply=0.013 build=0.003 inputs=0.549 submit=8.065
+PT GPU 0x97f0e8600 n=30 t0=3831208.660 t1=3831264.474 busy=54.779
+PT SYNC T enter=3831215.496 synced=3831264.589 done=3831266.607 rescored=2
+PT SRV verify a=3831206.727 b=3831266.621
+PT UB D n=2 nodes=181 reused=0 t=3831266.693 apply=0.012 build=0.463 inputs=0.029 submit=0.323
+PT SRV process a=3831266.647 b=3831267.550
+PT SRV accept a=3831267.677 b=3831267.915
+PT GPU 0x97f0e8900 n=2 t0=3831267.667 t1=3831269.257 busy=1.472
+PT UB D n=1 nodes=180 reused=0 t=3831267.989 apply=0.008 build=1.417 inputs=0.010 submit=0.445
+PT GPU 0x97f0e8900 n=4 t0=3831269.975 t1=3831273.532 busy=3.505
+PT SYNC D enter=3831269.960 synced=3831273.711 done=3831273.711 rescored=0
+PT SRV draft a=3831267.957 b=3831273.725
+PT GPU 0x97f0e8600 n=1 t0=3831273.795 t1=3831273.795 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831273.785 apply=0.008 build=0.002 inputs=0.349 submit=5.775
+PT GPU 0x97f0e8600 n=30 t0=3831275.326 t1=3831331.450 busy=54.936
+PT SYNC T enter=3831279.986 synced=3831331.529 done=3831334.523 rescored=2
+PT SRV verify a=3831273.753 b=3831334.540
+PT UB D n=2 nodes=181 reused=0 t=3831334.620 apply=0.010 build=0.505 inputs=0.004 submit=0.267
+PT SRV process a=3831334.570 b=3831335.432
+PT SRV accept a=3831335.589 b=3831335.947
+PT GPU 0x97f0e8900 n=2 t0=3831335.734 t1=3831337.431 busy=1.573
+PT UB D n=1 nodes=180 reused=0 t=3831336.062 apply=0.009 build=1.535 inputs=0.009 submit=0.473
+PT GPU 0x97f0e8900 n=4 t0=3831338.195 t1=3831341.721 busy=3.475
+PT SYNC D enter=3831338.184 synced=3831341.880 done=3831341.880 rescored=0
+PT SRV draft a=3831336.014 b=3831341.895
+PT GPU 0x97f0e8600 n=1 t0=3831341.962 t1=3831341.963 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831341.950 apply=0.008 build=0.001 inputs=0.338 submit=5.909
+PT GPU 0x97f0e8600 n=30 t0=3831343.273 t1=3831399.093 busy=54.745
+PT SYNC T enter=3831348.272 synced=3831399.173 done=3831401.178 rescored=2
+PT SRV verify a=3831341.921 b=3831401.195
+PT UB D n=2 nodes=181 reused=0 t=3831401.263 apply=0.014 build=0.432 inputs=0.004 submit=0.243
+PT SRV process a=3831401.227 b=3831401.975
+PT SRV accept a=3831402.111 b=3831402.666
+PT GPU 0x97f0e8900 n=2 t0=3831402.079 t1=3831403.654 busy=1.481
+PT UB D n=1 nodes=180 reused=0 t=3831402.734 apply=0.009 build=1.044 inputs=0.007 submit=0.232
+PT GPU 0x97f0e8900 n=4 t0=3831404.132 t1=3831407.653 busy=3.472
+PT SYNC D enter=3831404.100 synced=3831407.802 done=3831407.803 rescored=0
+PT SRV draft a=3831402.704 b=3831407.819
+PT GPU 0x97f0e8600 n=1 t0=3831407.901 t1=3831407.901 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831407.886 apply=0.010 build=0.002 inputs=0.283 submit=6.042
+PT GPU 0x97f0e8600 n=30 t0=3831408.947 t1=3831465.012 busy=54.992
+PT SYNC T enter=3831414.306 synced=3831465.217 done=3831469.969 rescored=2
+PT SRV verify a=3831407.850 b=3831469.992
+PT UB D n=2 nodes=181 reused=0 t=3831470.068 apply=0.012 build=0.492 inputs=0.008 submit=0.366
+PT SRV process a=3831470.023 b=3831470.982
+PT SRV accept a=3831471.303 b=3831472.043
+PT GPU 0x97f0e8900 n=2 t0=3831471.357 t1=3831473.095 busy=1.551
+PT UB D n=1 nodes=180 reused=0 t=3831472.118 apply=0.010 build=1.196 inputs=0.007 submit=0.530
+PT GPU 0x97f0e8900 n=4 t0=3831473.973 t1=3831477.500 busy=3.471
+PT SYNC D enter=3831473.956 synced=3831477.716 done=3831477.716 rescored=0
+PT SRV draft a=3831472.084 b=3831477.735
+PT GPU 0x97f0e8600 n=1 t0=3831477.827 t1=3831477.827 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831477.809 apply=0.011 build=0.002 inputs=0.379 submit=6.768
+PT GPU 0x97f0e8600 n=30 t0=3831479.434 t1=3831535.795 busy=55.255
+PT SYNC T enter=3831485.078 synced=3831535.908 done=3831538.589 rescored=2
+PT SRV verify a=3831477.769 b=3831538.605
+PT UB D n=2 nodes=181 reused=0 t=3831538.694 apply=0.019 build=0.543 inputs=0.007 submit=0.338
+PT SRV process a=3831538.643 b=3831539.633
+PT SRV accept a=3831539.820 b=3831540.416
+PT GPU 0x97f0e8900 n=2 t0=3831539.975 t1=3831541.609 busy=1.529
+PT UB D n=1 nodes=180 reused=0 t=3831540.479 apply=0.008 build=1.263 inputs=0.008 submit=0.256
+PT GPU 0x97f0e8900 n=4 t0=3831542.127 t1=3831545.693 busy=3.517
+PT SYNC D enter=3831542.099 synced=3831545.847 done=3831545.847 rescored=0
+PT SRV draft a=3831540.450 b=3831545.862
+PT GPU 0x97f0e8600 n=1 t0=3831545.954 t1=3831545.955 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831545.934 apply=0.010 build=0.002 inputs=0.444 submit=5.768
+PT GPU 0x97f0e8600 n=30 t0=3831547.519 t1=3831603.334 busy=54.757
+PT SYNC T enter=3831552.236 synced=3831603.443 done=3831604.979 rescored=2
+PT SRV verify a=3831545.898 b=3831604.992
+PT UB D n=2 nodes=181 reused=0 t=3831605.054 apply=0.010 build=0.439 inputs=0.005 submit=0.255
+PT SRV process a=3831605.015 b=3831605.790
+PT SRV accept a=3831605.926 b=3831606.208
+PT GPU 0x97f0e8900 n=2 t0=3831606.054 t1=3831607.637 busy=1.472
+PT UB D n=1 nodes=180 reused=0 t=3831606.312 apply=0.009 build=1.467 inputs=0.009 submit=0.294
+PT GPU 0x97f0e8900 n=4 t0=3831608.196 t1=3831611.723 busy=3.478
+PT SYNC D enter=3831608.196 synced=3831611.885 done=3831611.885 rescored=0
+PT SRV draft a=3831606.277 b=3831611.899
+PT GPU 0x97f0e8600 n=1 t0=3831611.980 t1=3831611.980 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831611.964 apply=0.008 build=0.002 inputs=0.278 submit=5.300
+PT GPU 0x97f0e8600 n=30 t0=3831613.083 t1=3831669.173 busy=55.004
+PT SYNC T enter=3831617.623 synced=3831669.283 done=3831671.507 rescored=2
+PT SRV verify a=3831611.931 b=3831671.525
+PT UB D n=2 nodes=181 reused=0 t=3831671.607 apply=0.011 build=0.502 inputs=0.006 submit=0.295
+PT SRV process a=3831671.555 b=3831672.446
+PT SRV accept a=3831672.601 b=3831672.924
+PT GPU 0x97f0e8900 n=2 t0=3831672.707 t1=3831674.316 busy=1.494
+PT UB D n=1 nodes=180 reused=0 t=3831672.992 apply=0.008 build=1.461 inputs=0.007 submit=0.276
+PT GPU 0x97f0e8900 n=4 t0=3831674.855 t1=3831678.423 busy=3.510
+PT SYNC D enter=3831674.833 synced=3831678.642 done=3831678.642 rescored=0
+PT SRV draft a=3831672.960 b=3831678.656
+PT GPU 0x97f0e8600 n=1 t0=3831678.727 t1=3831678.728 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831678.716 apply=0.009 build=0.002 inputs=0.359 submit=6.451
+PT GPU 0x97f0e8600 n=30 t0=3831680.312 t1=3831736.282 busy=54.877
+PT SYNC T enter=3831685.613 synced=3831736.417 done=3831738.080 rescored=2
+PT SRV verify a=3831678.685 b=3831738.118
+PT UB D n=2 nodes=181 reused=0 t=3831738.225 apply=0.017 build=0.509 inputs=0.011 submit=0.338
+PT SRV process a=3831738.159 b=3831739.136
+PT SRV accept a=3831739.309 b=3831740.022
+PT GPU 0x97f0e8900 n=2 t0=3831739.478 t1=3831741.107 busy=1.524
+PT UB D n=1 nodes=180 reused=0 t=3831740.094 apply=0.011 build=1.196 inputs=0.009 submit=0.279
+PT GPU 0x97f0e8900 n=4 t0=3831741.697 t1=3831745.246 busy=3.493
+PT SYNC D enter=3831741.682 synced=3831745.433 done=3831745.433 rescored=0
+PT SRV draft a=3831740.058 b=3831745.452
+PT GPU 0x97f0e8600 n=1 t0=3831745.546 t1=3831745.547 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831745.526 apply=0.011 build=0.002 inputs=0.511 submit=6.977
+PT GPU 0x97f0e8600 n=30 t0=3831746.952 t1=3831803.105 busy=55.083
+PT SYNC T enter=3831753.119 synced=3831803.224 done=3831807.368 rescored=2
+PT SRV verify a=3831745.490 b=3831807.386
+PT UB D n=2 nodes=181 reused=0 t=3831807.475 apply=0.012 build=0.605 inputs=0.006 submit=0.356
+PT SRV process a=3831807.419 b=3831808.481
+PT SRV accept a=3831808.822 b=3831809.280
+PT GPU 0x97f0e8900 n=2 t0=3831808.887 t1=3831810.570 busy=1.567
+PT UB D n=1 nodes=180 reused=0 t=3831809.370 apply=0.010 build=1.369 inputs=0.009 submit=0.369
+PT GPU 0x97f0e8900 n=4 t0=3831811.235 t1=3831814.766 busy=3.474
+PT SYNC D enter=3831811.227 synced=3831815.002 done=3831815.003 rescored=0
+PT SRV draft a=3831809.332 b=3831815.022
+PT GPU 0x97f0e8600 n=1 t0=3831815.117 t1=3831815.118 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831815.101 apply=0.011 build=0.002 inputs=0.414 submit=6.226
+PT GPU 0x97f0e8600 n=30 t0=3831816.470 t1=3831872.162 busy=54.610
+PT SYNC T enter=3831821.829 synced=3831872.240 done=3831873.930 rescored=2
+PT SRV verify a=3831815.061 b=3831873.946
+PT UB D n=2 nodes=181 reused=0 t=3831874.015 apply=0.014 build=0.427 inputs=0.005 submit=0.290
+PT SRV process a=3831873.972 b=3831874.780
+PT SRV accept a=3831875.113 b=3831875.721
+PT GPU 0x97f0e8900 n=2 t0=3831875.148 t1=3831876.832 busy=1.556
+PT UB D n=1 nodes=180 reused=0 t=3831875.780 apply=0.008 build=1.219 inputs=0.008 submit=0.249
+PT GPU 0x97f0e8900 n=4 t0=3831877.388 t1=3831880.921 busy=3.474
+PT SYNC D enter=3831877.346 synced=3831881.133 done=3831881.133 rescored=0
+PT SRV draft a=3831875.751 b=3831881.148
+PT GPU 0x97f0e8600 n=1 t0=3831881.236 t1=3831881.237 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831881.218 apply=0.010 build=0.002 inputs=0.419 submit=6.426
+PT GPU 0x97f0e8600 n=30 t0=3831882.806 t1=3831938.963 busy=55.058
+PT SYNC T enter=3831888.166 synced=3831939.071 done=3831942.327 rescored=2
+PT SRV verify a=3831881.184 b=3831942.345
+PT UB D n=2 nodes=181 reused=0 t=3831942.422 apply=0.012 build=0.533 inputs=0.008 submit=0.378
+PT SRV process a=3831942.375 b=3831943.382
+PT SRV accept a=3831943.704 b=3831944.093
+PT GPU 0x97f0e8900 n=2 t0=3831943.828 t1=3831945.555 busy=1.589
+PT UB D n=1 nodes=180 reused=0 t=3831944.215 apply=0.009 build=1.503 inputs=0.008 submit=0.492
+PT GPU 0x97f0e8900 n=4 t0=3831946.343 t1=3831949.877 busy=3.480
+PT SYNC D enter=3831946.315 synced=3831950.068 done=3831950.068 rescored=0
+PT SRV draft a=3831944.173 b=3831950.086
+PT GPU 0x97f0e8600 n=1 t0=3831950.171 t1=3831950.171 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3831950.157 apply=0.010 build=0.002 inputs=0.374 submit=6.358
+PT GPU 0x97f0e8600 n=30 t0=3831951.436 t1=3832007.535 busy=54.978
+PT SYNC T enter=3831956.979 synced=3832007.617 done=3832009.477 rescored=2
+PT SRV verify a=3831950.118 b=3832009.523
+PT UB D n=2 nodes=181 reused=0 t=3832009.631 apply=0.017 build=0.638 inputs=0.008 submit=0.312
+PT SRV process a=3832009.560 b=3832010.643
+PT SRV accept a=3832010.906 b=3832011.667
+PT GPU 0x97f0e8900 n=2 t0=3832011.028 t1=3832012.749 busy=1.577
+PT UB D n=1 nodes=180 reused=0 t=3832011.738 apply=0.010 build=1.189 inputs=0.008 submit=0.487
+PT GPU 0x97f0e8900 n=4 t0=3832013.552 t1=3832017.073 busy=3.473
+PT SYNC D enter=3832013.520 synced=3832017.235 done=3832017.235 rescored=0
+PT SRV draft a=3832011.704 b=3832017.254
+PT GPU 0x97f0e8600 n=1 t0=3832017.340 t1=3832017.341 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832017.326 apply=0.012 build=0.002 inputs=0.418 submit=6.989
+PT GPU 0x97f0e8600 n=30 t0=3832018.784 t1=3832074.825 busy=54.978
+PT SYNC T enter=3832024.839 synced=3832074.934 done=3832076.892 rescored=2
+PT SRV verify a=3832017.288 b=3832076.911
+PT UB D n=2 nodes=181 reused=0 t=3832076.987 apply=0.012 build=0.528 inputs=0.007 submit=0.356
+PT SRV process a=3832076.943 b=3832077.919
+PT SRV accept a=3832078.258 b=3832078.997
+PT GPU 0x97f0e8900 n=2 t0=3832078.323 t1=3832079.987 busy=1.556
+PT UB D n=1 nodes=180 reused=0 t=3832079.130 apply=0.012 build=1.002 inputs=0.009 submit=0.629
+PT GPU 0x97f0e8900 n=4 t0=3832080.895 t1=3832084.430 busy=3.486
+PT SYNC D enter=3832080.892 synced=3832084.594 done=3832084.594 rescored=0
+PT SRV draft a=3832079.091 b=3832084.612
+PT GPU 0x97f0e8600 n=1 t0=3832084.702 t1=3832084.702 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3832084.686 apply=0.011 build=0.002 inputs=0.407 submit=7.255
+PT GPU 0x97f0e8600 n=30 t0=3832086.475 t1=3832142.722 busy=55.180
+PT SYNC T enter=3832092.438 synced=3832142.809 done=3832144.935 rescored=2
+PT SRV verify a=3832084.648 b=3832144.955
+PT UB D n=2 nodes=181 reused=0 t=3832145.025 apply=0.012 build=0.550 inputs=0.008 submit=0.356
+PT SRV process a=3832144.983 b=3832145.983
+PT SRV accept a=3832146.303 b=3832146.692
+PT GPU 0x97f0e8900 n=2 t0=3832146.388 t1=3832148.093 busy=1.572
+PT UB D n=1 nodes=180 reused=0 t=3832146.778 apply=0.010 build=1.442 inputs=0.007 submit=0.244
+PT GPU 0x97f0e8900 n=4 t0=3832148.589 t1=3832152.138 busy=3.496
+PT SYNC D enter=3832148.566 synced=3832152.327 done=3832152.327 rescored=0
+PT SRV draft a=3832146.743 b=3832152.347
+PT GPU 0x97f0e8600 n=1 t0=3832152.457 t1=3832152.457 busy=0.000
+PT UB T n=2 nodes=6864 reused=0 t=3832152.434 apply=0.012 build=9.226 inputs=0.474 submit=5.336
+PT GPU 0x97f0e8600 n=30 t0=3832163.238 t1=3832219.467 busy=55.145
+PT SYNC T enter=3832167.554 synced=3832219.547 done=3832221.498 rescored=2
+PT SRV verify a=3832152.397 b=3832221.510
+PT UB D n=2 nodes=181 reused=0 t=3832221.574 apply=0.011 build=0.375 inputs=0.006 submit=0.244
+PT SRV process a=3832221.536 b=3832222.234
+PT SRV accept a=3832222.395 b=3832222.949
+PT GPU 0x97f0e8900 n=2 t0=3832222.486 t1=3832224.214 busy=1.554
+PT UB D n=1 nodes=180 reused=0 t=3832223.017 apply=0.008 build=1.292 inputs=0.043 submit=0.187
+PT GPU 0x97f0e8900 n=4 t0=3832224.644 t1=3832228.180 busy=3.481
+PT SYNC D enter=3832224.616 synced=3832228.360 done=3832228.361 rescored=0
+PT SRV draft a=3832222.986 b=3832228.372
+PT GPU 0x97f0e8600 n=1 t0=3832228.440 t1=3832228.440 busy=0.000
+PT UB T n=2 nodes=6864 reused=0 t=3832228.418 apply=0.007 build=5.065 inputs=0.173 submit=4.527
+PT GPU 0x97f0e8600 n=30 t0=3832234.758 t1=3832291.370 busy=55.548
+PT SYNC T enter=3832238.260 synced=3832291.468 done=3832293.264 rescored=2
+PT SRV verify a=3832228.394 b=3832293.280
+PT UB D n=2 nodes=181 reused=0 t=3832293.334 apply=0.009 build=0.357 inputs=0.013 submit=0.218
+PT SRV process a=3832293.302 b=3832293.953
+PT SRV accept a=3832294.070 b=3832294.541
+PT GPU 0x97f0e8900 n=2 t0=3832294.215 t1=3832295.841 busy=1.495
+PT UB D n=1 nodes=180 reused=0 t=3832294.603 apply=0.008 build=1.383 inputs=0.006 submit=0.198
+PT GPU 0x97f0e8900 n=4 t0=3832296.305 t1=3832299.898 busy=3.536
+PT SYNC D enter=3832296.271 synced=3832300.085 done=3832300.085 rescored=0
+PT SRV draft a=3832294.574 b=3832300.098
+PT GPU 0x97f0e8600 n=1 t0=3832300.180 t1=3832300.180 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832300.160 apply=0.018 build=0.002 inputs=0.178 submit=5.342
+PT GPU 0x97f0e8600 n=30 t0=3832301.219 t1=3832357.473 busy=55.126
+PT SYNC T enter=3832305.785 synced=3832357.578 done=3832363.671 rescored=2
+PT SRV verify a=3832300.127 b=3832363.686
+PT UB D n=2 nodes=181 reused=0 t=3832363.745 apply=0.009 build=0.388 inputs=0.006 submit=0.271
+PT SRV process a=3832363.710 b=3832364.445
+PT SRV accept a=3832364.583 b=3832365.063
+PT GPU 0x97f0e8900 n=2 t0=3832364.706 t1=3832366.314 busy=1.528
+PT UB D n=1 nodes=180 reused=0 t=3832365.127 apply=0.008 build=1.310 inputs=0.008 submit=0.245
+PT GPU 0x97f0e8900 n=4 t0=3832366.791 t1=3832370.434 busy=3.592
+PT SYNC D enter=3832366.783 synced=3832370.576 done=3832370.576 rescored=0
+PT SRV draft a=3832365.097 b=3832370.591
+PT GPU 0x97f0e8600 n=1 t0=3832370.660 t1=3832370.660 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832370.649 apply=0.009 build=0.002 inputs=0.332 submit=5.719
+PT GPU 0x97f0e8600 n=30 t0=3832372.014 t1=3832428.438 busy=55.295
+PT SYNC T enter=3832376.780 synced=3832428.548 done=3832430.551 rescored=2
+PT SRV verify a=3832370.619 b=3832430.570
+PT UB D n=2 nodes=181 reused=0 t=3832430.639 apply=0.015 build=0.532 inputs=0.006 submit=0.312
+PT SRV process a=3832430.599 b=3832431.532
+PT SRV accept a=3832431.724 b=3832432.077
+PT GPU 0x97f0e8900 n=2 t0=3832431.824 t1=3832433.427 busy=1.504
+PT UB D n=1 nodes=180 reused=0 t=3832432.161 apply=0.011 build=1.448 inputs=0.008 submit=0.499
+PT GPU 0x97f0e8900 n=4 t0=3832434.236 t1=3832437.797 busy=3.507
+PT SYNC D enter=3832434.219 synced=3832438.004 done=3832438.004 rescored=0
+PT SRV draft a=3832432.128 b=3832438.021
+PT GPU 0x97f0e8600 n=1 t0=3832438.105 t1=3832438.105 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832438.092 apply=0.011 build=0.002 inputs=0.411 submit=6.816
+PT GPU 0x97f0e8600 n=30 t0=3832439.460 t1=3832495.330 busy=54.871
+PT SYNC T enter=3832445.402 synced=3832495.406 done=3832496.771 rescored=2
+PT SRV verify a=3832438.054 b=3832496.785
+PT UB D n=2 nodes=181 reused=0 t=3832496.842 apply=0.009 build=0.363 inputs=0.005 submit=0.205
+PT SRV process a=3832496.808 b=3832497.444
+PT SRV accept a=3832497.579 b=3832497.931
+PT GPU 0x97f0e8900 n=2 t0=3832497.754 t1=3832499.519 busy=1.678
+PT UB D n=1 nodes=180 reused=0 t=3832498.092 apply=0.007 build=1.543 inputs=0.007 submit=0.476
+PT GPU 0x97f0e8900 n=4 t0=3832500.219 t1=3832503.933 busy=3.661
+PT SYNC D enter=3832500.210 synced=3832504.116 done=3832504.116 rescored=0
+PT SRV draft a=3832498.026 b=3832504.131
+PT GPU 0x97f0e8600 n=1 t0=3832504.197 t1=3832504.197 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832504.185 apply=0.008 build=0.002 inputs=0.313 submit=5.531
+PT GPU 0x97f0e8600 n=30 t0=3832505.497 t1=3832561.727 busy=55.132
+PT SYNC T enter=3832510.107 synced=3832561.811 done=3832564.133 rescored=2
+PT SRV verify a=3832504.157 b=3832564.146
+PT UB D n=2 nodes=181 reused=0 t=3832564.234 apply=0.021 build=0.570 inputs=0.007 submit=0.292
+PT SRV process a=3832564.176 b=3832565.153
+PT SRV accept a=3832565.899 b=3832566.483
+PT GPU 0x97f0e8900 n=2 t0=3832565.522 t1=3832567.265 busy=1.628
+PT UB D n=1 nodes=180 reused=0 t=3832566.539 apply=0.008 build=0.855 inputs=0.007 submit=0.227
+PT GPU 0x97f0e8900 n=4 t0=3832567.739 t1=3832571.301 busy=3.512
+PT SYNC D enter=3832567.716 synced=3832571.473 done=3832571.473 rescored=0
+PT SRV draft a=3832566.511 b=3832571.490
+PT GPU 0x97f0e8600 n=1 t0=3832571.574 t1=3832571.574 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832571.553 apply=0.010 build=0.002 inputs=0.403 submit=6.343
+PT GPU 0x97f0e8600 n=30 t0=3832573.037 t1=3832629.436 busy=55.261
+PT SYNC T enter=3832578.396 synced=3832629.548 done=3832632.367 rescored=2
+PT SRV verify a=3832571.521 b=3832632.387
+PT UB D n=2 nodes=181 reused=0 t=3832632.461 apply=0.019 build=0.491 inputs=0.007 submit=0.348
+PT SRV process a=3832632.420 b=3832633.356
+PT SRV accept a=3832633.514 b=3832634.189
+PT GPU 0x97f0e8900 n=2 t0=3832633.634 t1=3832635.279 busy=1.533
+PT UB D n=1 nodes=180 reused=0 t=3832634.270 apply=0.009 build=1.169 inputs=0.008 submit=0.271
+PT GPU 0x97f0e8900 n=4 t0=3832635.843 t1=3832639.419 busy=3.517
+PT SYNC D enter=3832635.816 synced=3832639.633 done=3832639.633 rescored=0
+PT SRV draft a=3832634.235 b=3832639.648
+PT GPU 0x97f0e8600 n=1 t0=3832639.731 t1=3832639.731 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832639.717 apply=0.010 build=0.005 inputs=0.387 submit=6.154
+PT GPU 0x97f0e8600 n=30 t0=3832641.002 t1=3832697.420 busy=55.313
+PT SYNC T enter=3832646.355 synced=3832697.579 done=3832699.659 rescored=2
+PT SRV verify a=3832639.681 b=3832699.706
+PT UB D n=2 nodes=181 reused=0 t=3832699.861 apply=0.022 build=0.720 inputs=0.007 submit=0.374
+PT SRV process a=3832699.767 b=3832701.024
+PT SRV accept a=3832701.228 b=3832702.116
+PT GPU 0x97f0e8900 n=2 t0=3832701.377 t1=3832703.016 busy=1.545
+PT UB D n=1 nodes=180 reused=0 t=3832702.189 apply=0.010 build=0.991 inputs=0.009 submit=0.314
+PT GPU 0x97f0e8900 n=4 t0=3832703.639 t1=3832707.171 busy=3.491
+PT SYNC D enter=3832703.633 synced=3832707.317 done=3832707.317 rescored=0
+PT SRV draft a=3832702.155 b=3832707.337
+PT GPU 0x97f0e8600 n=1 t0=3832707.464 t1=3832707.464 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832707.436 apply=0.012 build=0.002 inputs=0.723 submit=6.940
+PT GPU 0x97f0e8600 n=30 t0=3832709.267 t1=3832765.634 busy=55.276
+PT SYNC T enter=3832715.193 synced=3832765.794 done=3832767.263 rescored=2
+PT SRV verify a=3832707.391 b=3832767.300
+PT UB D n=2 nodes=181 reused=0 t=3832767.418 apply=0.019 build=0.717 inputs=0.009 submit=0.419
+PT SRV process a=3832767.345 b=3832768.624
+PT SRV accept a=3832768.826 b=3832769.710
+PT GPU 0x97f0e8900 n=2 t0=3832768.722 t1=3832770.342 busy=1.502
+PT UB D n=1 nodes=180 reused=0 t=3832769.813 apply=0.014 build=0.679 inputs=0.008 submit=0.295
+PT GPU 0x97f0e8900 n=4 t0=3832770.917 t1=3832774.455 busy=3.484
+PT SYNC D enter=3832770.913 synced=3832774.628 done=3832774.628 rescored=0
+PT SRV draft a=3832769.761 b=3832774.652
+PT GPU 0x97f0e8600 n=1 t0=3832774.752 t1=3832774.752 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832774.731 apply=0.012 build=0.002 inputs=0.437 submit=7.201
+PT GPU 0x97f0e8600 n=30 t0=3832776.077 t1=3832832.023 busy=54.935
+PT SYNC T enter=3832782.478 synced=3832832.117 done=3832833.677 rescored=2
+PT SRV verify a=3832774.692 b=3832833.693
+PT UB D n=2 nodes=181 reused=0 t=3832833.774 apply=0.013 build=0.529 inputs=0.006 submit=0.315
+PT SRV process a=3832833.727 b=3832834.663
+PT SRV accept a=3832834.799 b=3832835.076
+PT GPU 0x97f0e8900 n=2 t0=3832834.752 t1=3832836.363 busy=1.485
+PT UB D n=1 nodes=180 reused=0 t=3832835.147 apply=0.008 build=1.346 inputs=0.006 submit=0.243
+PT GPU 0x97f0e8900 n=4 t0=3832836.854 t1=3832840.445 busy=3.540
+PT SYNC D enter=3832836.842 synced=3832840.641 done=3832840.641 rescored=0
+PT SRV draft a=3832835.116 b=3832840.663
+PT GPU 0x97f0e8600 n=1 t0=3832840.776 t1=3832840.777 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3832840.748 apply=0.012 build=0.002 inputs=0.451 submit=6.574
+PT GPU 0x97f0e8600 n=30 t0=3832842.430 t1=3832898.714 busy=55.159
+PT SYNC T enter=3832847.884 synced=3832898.831 done=3832900.975 rescored=2
+PT SRV verify a=3832840.702 b=3832900.991
+PT UB D n=2 nodes=181 reused=0 t=3832901.068 apply=0.016 build=0.528 inputs=0.005 submit=0.320
+PT SRV process a=3832901.025 b=3832901.975
+PT SRV accept a=3832902.224 b=3832902.561
+PT GPU 0x97f0e8900 n=2 t0=3832902.047 t1=3832903.672 busy=1.491
+PT UB D n=1 nodes=180 reused=0 t=3832902.652 apply=0.010 build=1.210 inputs=0.009 submit=0.517
+PT GPU 0x97f0e8900 n=4 t0=3832904.512 t1=3832908.110 busy=3.546
+PT SYNC D enter=3832904.506 synced=3832908.260 done=3832908.260 rescored=0
+PT SRV draft a=3832902.614 b=3832908.277
+PT GPU 0x97f0e8600 n=1 t0=3832908.368 t1=3832908.368 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832908.352 apply=0.012 build=0.002 inputs=0.423 submit=6.792
+PT GPU 0x97f0e8600 n=30 t0=3832909.694 t1=3832965.748 busy=55.031
+PT SYNC T enter=3832915.670 synced=3832965.913 done=3832967.854 rescored=2
+PT SRV verify a=3832908.311 b=3832967.898
+PT UB D n=2 nodes=181 reused=0 t=3832968.010 apply=0.019 build=0.748 inputs=0.015 submit=0.376
+PT SRV process a=3832967.941 b=3832969.212
+PT SRV accept a=3832969.419 b=3832970.307
+PT GPU 0x97f0e8900 n=2 t0=3832969.312 t1=3832970.926 busy=1.484
+PT UB D n=1 nodes=180 reused=0 t=3832970.407 apply=0.013 build=0.667 inputs=0.009 submit=0.283
+PT GPU 0x97f0e8900 n=4 t0=3832971.493 t1=3832975.084 busy=3.540
+PT SYNC D enter=3832971.484 synced=3832975.289 done=3832975.289 rescored=0
+PT SRV draft a=3832970.358 b=3832975.308
+PT GPU 0x97f0e8600 n=1 t0=3832975.414 t1=3832975.414 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3832975.393 apply=0.013 build=0.002 inputs=0.467 submit=7.346
+PT GPU 0x97f0e8600 n=30 t0=3832976.945 t1=3833033.339 busy=55.287
+PT SYNC T enter=3832983.319 synced=3833033.527 done=3833034.683 rescored=2
+PT SRV verify a=3832975.350 b=3833034.703
+PT UB D n=2 nodes=181 reused=0 t=3833034.788 apply=0.014 build=0.599 inputs=0.007 submit=0.430
+PT SRV process a=3833034.743 b=3833035.876
+PT SRV accept a=3833036.088 b=3833036.815
+PT GPU 0x97f0e8900 n=2 t0=3833035.976 t1=3833037.601 busy=1.494
+PT UB D n=1 nodes=180 reused=0 t=3833036.892 apply=0.011 build=0.865 inputs=0.008 submit=0.309
+PT GPU 0x97f0e8900 n=4 t0=3833038.216 t1=3833041.786 busy=3.524
+PT SYNC D enter=3833038.188 synced=3833041.961 done=3833041.961 rescored=0
+PT SRV draft a=3833036.855 b=3833041.980
+PT GPU 0x97f0e8600 n=1 t0=3833042.074 t1=3833042.074 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833042.058 apply=0.012 build=0.001 inputs=0.338 submit=6.797
+PT GPU 0x97f0e8600 n=30 t0=3833043.285 t1=3833099.369 busy=54.978
+PT SYNC T enter=3833049.313 synced=3833099.493 done=3833101.777 rescored=2
+PT SRV verify a=3833042.018 b=3833101.793
+PT UB D n=2 nodes=181 reused=0 t=3833101.881 apply=0.011 build=0.438 inputs=0.006 submit=0.291
+PT SRV process a=3833101.816 b=3833102.649
+PT SRV accept a=3833102.783 b=3833103.339
+PT GPU 0x97f0e8900 n=2 t0=3833102.761 t1=3833104.380 busy=1.498
+PT UB D n=1 nodes=180 reused=0 t=3833103.406 apply=0.009 build=1.142 inputs=0.008 submit=0.295
+PT GPU 0x97f0e8900 n=4 t0=3833104.964 t1=3833108.522 busy=3.508
+PT SYNC D enter=3833104.955 synced=3833108.670 done=3833108.670 rescored=0
+PT SRV draft a=3833103.377 b=3833108.687
+PT GPU 0x97f0e8600 n=1 t0=3833108.765 t1=3833108.765 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833108.750 apply=0.010 build=0.002 inputs=0.357 submit=6.056
+PT GPU 0x97f0e8600 n=30 t0=3833110.014 t1=3833166.119 busy=55.093
+PT SYNC T enter=3833115.277 synced=3833166.200 done=3833169.266 rescored=2
+PT SRV verify a=3833108.716 b=3833169.282
+PT UB D n=2 nodes=181 reused=0 t=3833169.343 apply=0.012 build=0.353 inputs=0.005 submit=0.208
+PT SRV process a=3833169.305 b=3833169.941
+PT SRV accept a=3833170.058 b=3833170.536
+PT GPU 0x97f0e8900 n=2 t0=3833170.038 t1=3833171.651 busy=1.489
+PT UB D n=1 nodes=180 reused=0 t=3833170.612 apply=0.010 build=1.156 inputs=0.009 submit=0.425
+PT GPU 0x97f0e8900 n=4 t0=3833172.314 t1=3833175.910 busy=3.541
+PT SYNC D enter=3833172.292 synced=3833176.087 done=3833176.087 rescored=0
+PT SRV draft a=3833170.580 b=3833176.104
+PT GPU 0x97f0e8600 n=1 t0=3833176.171 t1=3833176.171 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833176.161 apply=0.009 build=0.002 inputs=0.330 submit=5.278
+PT GPU 0x97f0e8600 n=30 t0=3833177.648 t1=3833233.975 busy=55.247
+PT SYNC T enter=3833181.847 synced=3833234.054 done=3833236.283 rescored=2
+PT SRV verify a=3833176.130 b=3833236.304
+PT UB D n=2 nodes=181 reused=0 t=3833236.370 apply=0.010 build=0.431 inputs=0.006 submit=0.241
+PT SRV process a=3833236.330 b=3833237.080
+PT SRV accept a=3833237.215 b=3833237.493
+PT GPU 0x97f0e8900 n=2 t0=3833237.178 t1=3833238.800 busy=1.491
+PT UB D n=1 nodes=180 reused=0 t=3833237.567 apply=0.009 build=1.375 inputs=0.006 submit=0.322
+PT GPU 0x97f0e8900 n=4 t0=3833239.382 t1=3833242.986 busy=3.547
+PT SYNC D enter=3833239.367 synced=3833243.193 done=3833243.193 rescored=0
+PT SRV draft a=3833237.537 b=3833243.206
+PT GPU 0x97f0e8600 n=1 t0=3833243.267 t1=3833243.268 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833243.256 apply=0.008 build=0.002 inputs=0.669 submit=5.311
+PT GPU 0x97f0e8600 n=30 t0=3833244.477 t1=3833300.521 busy=55.013
+PT SYNC T enter=3833249.319 synced=3833300.623 done=3833303.122 rescored=2
+PT SRV verify a=3833243.229 b=3833303.134
+PT UB D n=2 nodes=181 reused=0 t=3833303.206 apply=0.011 build=0.445 inputs=0.007 submit=0.290
+PT SRV process a=3833303.160 b=3833303.991
+PT SRV accept a=3833304.132 b=3833304.693
+PT GPU 0x97f0e8900 n=2 t0=3833304.234 t1=3833305.868 busy=1.502
+PT UB D n=1 nodes=180 reused=0 t=3833304.763 apply=0.009 build=1.263 inputs=0.007 submit=0.480
+PT GPU 0x97f0e8900 n=4 t0=3833306.628 t1=3833310.231 busy=3.547
+PT SYNC D enter=3833306.616 synced=3833310.467 done=3833310.467 rescored=0
+PT SRV draft a=3833304.734 b=3833310.481
+PT GPU 0x97f0e8600 n=1 t0=3833310.560 t1=3833310.561 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833310.544 apply=0.009 build=0.001 inputs=0.882 submit=5.848
+PT GPU 0x97f0e8600 n=30 t0=3833312.150 t1=3833368.506 busy=55.257
+PT SYNC T enter=3833317.358 synced=3833368.619 done=3833370.513 rescored=2
+PT SRV verify a=3833310.512 b=3833370.527
+PT UB D n=2 nodes=181 reused=0 t=3833370.597 apply=0.010 build=0.444 inputs=0.005 submit=0.324
+PT SRV process a=3833370.554 b=3833371.409
+PT SRV accept a=3833371.594 b=3833372.344
+PT GPU 0x97f0e8900 n=2 t0=3833371.737 t1=3833373.523 busy=1.632
+PT UB D n=1 nodes=180 reused=0 t=3833372.409 apply=0.011 build=1.272 inputs=0.009 submit=0.444
+PT GPU 0x97f0e8900 n=4 t0=3833374.256 t1=3833377.902 busy=3.604
+PT SYNC D enter=3833374.260 synced=3833378.076 done=3833378.076 rescored=0
+PT SRV draft a=3833372.375 b=3833378.095
+PT GPU 0x97f0e8600 n=1 t0=3833378.184 t1=3833378.184 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833378.168 apply=0.011 build=0.003 inputs=0.453 submit=6.654
+PT GPU 0x97f0e8600 n=30 t0=3833380.041 t1=3833436.235 busy=55.146
+PT SYNC T enter=3833385.367 synced=3833436.330 done=3833438.201 rescored=2
+PT SRV verify a=3833378.130 b=3833438.218
+PT UB D n=2 nodes=181 reused=0 t=3833438.297 apply=0.013 build=0.531 inputs=0.008 submit=0.346
+PT SRV process a=3833438.248 b=3833439.230
+PT SRV accept a=3833439.414 b=3833440.112
+PT GPU 0x97f0e8900 n=2 t0=3833439.579 t1=3833441.213 busy=1.532
+PT UB D n=1 nodes=180 reused=0 t=3833440.183 apply=0.008 build=1.195 inputs=0.007 submit=0.472
+PT GPU 0x97f0e8900 n=4 t0=3833441.970 t1=3833445.528 busy=3.501
+PT SYNC D enter=3833441.948 synced=3833445.759 done=3833445.759 rescored=0
+PT SRV draft a=3833440.157 b=3833445.774
+PT GPU 0x97f0e8600 n=1 t0=3833445.846 t1=3833445.847 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833445.835 apply=0.010 build=0.002 inputs=0.379 submit=6.399
+PT GPU 0x97f0e8600 n=30 t0=3833447.131 t1=3833503.425 busy=55.254
+PT SYNC T enter=3833452.700 synced=3833503.530 done=3833505.900 rescored=2
+PT SRV verify a=3833445.804 b=3833505.921
+PT UB D n=2 nodes=181 reused=0 t=3833506.012 apply=0.014 build=0.429 inputs=0.006 submit=0.333
+PT SRV process a=3833505.951 b=3833506.820
+PT SRV accept a=3833507.148 b=3833507.710
+PT GPU 0x97f0e8900 n=2 t0=3833507.198 t1=3833508.882 busy=1.571
+PT UB D n=1 nodes=180 reused=0 t=3833507.764 apply=0.007 build=1.258 inputs=0.008 submit=0.230
+PT GPU 0x97f0e8900 n=4 t0=3833509.369 t1=3833512.923 busy=3.504
+PT SYNC D enter=3833509.356 synced=3833513.071 done=3833513.071 rescored=0
+PT SRV draft a=3833507.738 b=3833513.086
+PT GPU 0x97f0e8600 n=1 t0=3833513.160 t1=3833513.161 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833513.141 apply=0.008 build=0.002 inputs=0.110 submit=5.160
+PT GPU 0x97f0e8600 n=30 t0=3833513.928 t1=3833570.312 busy=55.281
+PT SYNC T enter=3833518.488 synced=3833570.393 done=3833572.630 rescored=2
+PT SRV verify a=3833513.113 b=3833572.644
+PT UB D n=2 nodes=181 reused=0 t=3833572.706 apply=0.011 build=0.417 inputs=0.008 submit=0.286
+PT SRV process a=3833572.670 b=3833573.458
+PT SRV accept a=3833574.014 b=3833574.574
+PT GPU 0x97f0e8900 n=2 t0=3833573.835 t1=3833575.646 busy=1.689
+PT UB D n=1 nodes=180 reused=0 t=3833574.645 apply=0.008 build=1.123 inputs=0.007 submit=0.234
+PT GPU 0x97f0e8900 n=4 t0=3833576.120 t1=3833579.707 busy=3.529
+PT SYNC D enter=3833576.109 synced=3833579.917 done=3833579.917 rescored=0
+PT SRV draft a=3833574.613 b=3833579.932
+PT GPU 0x97f0e8600 n=1 t0=3833580.014 t1=3833580.014 busy=0.001
+PT UB T n=2 nodes=6864 reused=1 t=3833579.996 apply=0.009 build=0.002 inputs=0.221 submit=5.567
+PT GPU 0x97f0e8600 n=30 t0=3833580.936 t1=3833637.148 busy=55.165
+PT SYNC T enter=3833585.866 synced=3833637.228 done=3833642.244 rescored=2
+PT SRV verify a=3833579.964 b=3833642.262
+PT UB D n=2 nodes=181 reused=0 t=3833642.321 apply=0.010 build=0.377 inputs=0.005 submit=0.241
+PT SRV process a=3833642.285 b=3833642.978
+PT SRV accept a=3833643.118 b=3833643.597
+PT GPU 0x97f0e8900 n=2 t0=3833643.277 t1=3833644.905 busy=1.508
+PT UB D n=1 nodes=180 reused=0 t=3833643.654 apply=0.007 build=1.401 inputs=0.007 submit=0.236
+PT GPU 0x97f0e8900 n=4 t0=3833645.411 t1=3833648.971 busy=3.506
+PT SYNC D enter=3833645.383 synced=3833649.185 done=3833649.185 rescored=0
+PT SRV draft a=3833643.626 b=3833649.198
+PT GPU 0x97f0e8600 n=1 t0=3833649.270 t1=3833649.271 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833649.254 apply=0.009 build=0.002 inputs=0.664 submit=5.476
+PT GPU 0x97f0e8600 n=30 t0=3833650.858 t1=3833707.201 busy=55.229
+PT SYNC T enter=3833655.471 synced=3833707.305 done=3833709.499 rescored=2
+PT SRV verify a=3833649.226 b=3833709.514
+PT UB D n=2 nodes=181 reused=0 t=3833709.591 apply=0.010 build=0.447 inputs=0.008 submit=0.295
+PT SRV process a=3833709.541 b=3833710.374
+PT SRV accept a=3833710.689 b=3833711.345
+PT GPU 0x97f0e8900 n=2 t0=3833710.807 t1=3833712.499 busy=1.571
+PT UB D n=1 nodes=180 reused=0 t=3833711.410 apply=0.008 build=1.242 inputs=0.007 submit=0.248
+PT GPU 0x97f0e8900 n=4 t0=3833713.028 t1=3833716.630 busy=3.542
+PT SYNC D enter=3833713.007 synced=3833716.887 done=3833716.887 rescored=0
+PT SRV draft a=3833711.382 b=3833716.902
+PT GPU 0x97f0e8600 n=1 t0=3833716.990 t1=3833716.990 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833716.970 apply=0.010 build=0.002 inputs=0.399 submit=6.143
+PT GPU 0x97f0e8600 n=30 t0=3833718.508 t1=3833774.980 busy=55.341
+PT SYNC T enter=3833723.600 synced=3833775.107 done=3833777.397 rescored=2
+PT SRV verify a=3833716.934 b=3833777.418
+PT UB D n=2 nodes=181 reused=0 t=3833777.502 apply=0.013 build=0.570 inputs=0.005 submit=0.310
+PT SRV process a=3833777.453 b=3833778.426
+PT SRV accept a=3833778.712 b=3833779.435
+PT GPU 0x97f0e8900 n=2 t0=3833778.840 t1=3833780.528 busy=1.544
+PT UB D n=1 nodes=180 reused=0 t=3833779.516 apply=0.010 build=1.195 inputs=0.009 submit=0.296
+PT GPU 0x97f0e8900 n=4 t0=3833781.149 t1=3833784.732 busy=3.529
+PT SYNC D enter=3833781.125 synced=3833784.917 done=3833784.917 rescored=0
+PT SRV draft a=3833779.483 b=3833784.933
+PT GPU 0x97f0e8600 n=1 t0=3833785.026 t1=3833785.027 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833785.005 apply=0.012 build=0.001 inputs=0.322 submit=7.218
+PT GPU 0x97f0e8600 n=30 t0=3833786.250 t1=3833842.541 busy=55.183
+PT SYNC T enter=3833792.646 synced=3833842.616 done=3833843.713 rescored=2
+PT SRV verify a=3833784.968 b=3833843.731
+PT UB D n=2 nodes=181 reused=0 t=3833843.811 apply=0.013 build=0.544 inputs=0.007 submit=0.340
+PT SRV process a=3833843.759 b=3833844.752
+PT SRV accept a=3833844.964 b=3833845.771
+PT GPU 0x97f0e8900 n=2 t0=3833845.181 t1=3833846.855 busy=1.551
+PT UB D n=1 nodes=180 reused=0 t=3833845.857 apply=0.014 build=1.135 inputs=0.008 submit=0.272
+PT GPU 0x97f0e8900 n=4 t0=3833847.406 t1=3833850.967 busy=3.508
+PT SYNC D enter=3833847.378 synced=3833851.104 done=3833851.104 rescored=0
+PT SRV draft a=3833845.817 b=3833851.120
+PT GPU 0x97f0e8600 n=1 t0=3833851.198 t1=3833851.198 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833851.184 apply=0.010 build=0.002 inputs=0.131 submit=5.521
+PT GPU 0x97f0e8600 n=30 t0=3833852.054 t1=3833908.133 busy=55.093
+PT SYNC T enter=3833856.924 synced=3833908.246 done=3833909.654 rescored=2
+PT SRV verify a=3833851.150 b=3833909.670
+PT UB D n=2 nodes=181 reused=0 t=3833909.738 apply=0.011 build=0.498 inputs=0.004 submit=0.230
+PT SRV process a=3833909.698 b=3833910.519
+PT SRV accept a=3833910.655 b=3833911.225
+PT GPU 0x97f0e8900 n=2 t0=3833910.768 t1=3833912.400 busy=1.480
+PT UB D n=1 nodes=180 reused=0 t=3833911.282 apply=0.009 build=1.249 inputs=0.007 submit=0.274
+PT GPU 0x97f0e8900 n=4 t0=3833912.935 t1=3833916.485 busy=3.491
+PT SYNC D enter=3833912.916 synced=3833916.693 done=3833916.693 rescored=0
+PT SRV draft a=3833911.254 b=3833916.710
+PT GPU 0x97f0e8600 n=1 t0=3833916.809 t1=3833916.809 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833916.785 apply=0.011 build=0.002 inputs=0.040 submit=6.090
+PT GPU 0x97f0e8600 n=30 t0=3833917.448 t1=3833973.682 busy=55.176
+PT SYNC T enter=3833923.002 synced=3833973.787 done=3833976.381 rescored=2
+PT SRV verify a=3833916.748 b=3833976.395
+PT UB D n=2 nodes=181 reused=0 t=3833976.463 apply=0.012 build=0.498 inputs=0.007 submit=0.276
+PT SRV process a=3833976.421 b=3833977.278
+PT SRV accept a=3833977.462 b=3833977.812
+PT GPU 0x97f0e8900 n=2 t0=3833977.627 t1=3833979.295 busy=1.562
+PT UB D n=1 nodes=180 reused=0 t=3833977.894 apply=0.009 build=1.573 inputs=0.008 submit=0.275
+PT GPU 0x97f0e8900 n=4 t0=3833979.873 t1=3833983.427 busy=3.498
+PT SYNC D enter=3833979.855 synced=3833983.644 done=3833983.644 rescored=0
+PT SRV draft a=3833977.862 b=3833983.663
+PT GPU 0x97f0e8600 n=1 t0=3833983.741 t1=3833983.741 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3833983.728 apply=0.010 build=0.002 inputs=0.152 submit=6.705
+PT GPU 0x97f0e8600 n=30 t0=3833984.722 t1=3834040.778 busy=54.973
+PT SYNC T enter=3833990.663 synced=3834040.960 done=3834041.988 rescored=2
+PT SRV verify a=3833983.694 b=3834042.004
+PT UB D n=2 nodes=181 reused=0 t=3834042.073 apply=0.012 build=0.515 inputs=0.006 submit=0.323
+PT SRV process a=3834042.032 b=3834042.954
+PT SRV accept a=3834043.109 b=3834043.819
+0.50.947.752 I slot print_timing: id  0 | task 9 | n_gen =    257, tg =  25.66 t/s, tg_3s =  25.30 t/s
+PT GPU 0x97f0e8900 n=2 t0=3834043.268 t1=3834044.953 busy=1.543
+PT UB D n=1 nodes=180 reused=0 t=3834043.923 apply=0.010 build=1.185 inputs=0.009 submit=0.300
+PT GPU 0x97f0e8900 n=4 t0=3834045.544 t1=3834049.100 busy=3.499
+PT SYNC D enter=3834045.536 synced=3834049.313 done=3834049.313 rescored=0
+PT SRV draft a=3834043.887 b=3834049.331
+PT GPU 0x97f0e8600 n=1 t0=3834049.417 t1=3834049.417 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834049.400 apply=0.011 build=0.001 inputs=0.232 submit=6.669
+PT GPU 0x97f0e8600 n=30 t0=3834050.402 t1=3834106.927 busy=55.385
+PT SYNC T enter=3834056.403 synced=3834107.137 done=3834111.356 rescored=2
+PT SRV verify a=3834049.363 b=3834111.381
+PT UB D n=2 nodes=181 reused=0 t=3834111.470 apply=0.019 build=0.643 inputs=0.007 submit=0.384
+PT SRV process a=3834111.422 b=3834112.554
+PT SRV accept a=3834112.831 b=3834113.664
+PT GPU 0x97f0e8900 n=2 t0=3834112.979 t1=3834114.669 busy=1.574
+PT UB D n=1 nodes=180 reused=0 t=3834113.729 apply=0.009 build=1.109 inputs=0.009 submit=0.510
+PT GPU 0x97f0e8900 n=4 t0=3834115.484 t1=3834119.031 busy=3.499
+PT SYNC D enter=3834115.456 synced=3834119.204 done=3834119.204 rescored=0
+PT SRV draft a=3834113.699 b=3834119.224
+PT GPU 0x97f0e8600 n=1 t0=3834119.311 t1=3834119.311 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834119.296 apply=0.011 build=0.002 inputs=0.384 submit=6.325
+PT GPU 0x97f0e8600 n=30 t0=3834120.705 t1=3834176.651 busy=54.938
+PT SYNC T enter=3834126.108 synced=3834176.768 done=3834179.194 rescored=2
+PT SRV verify a=3834119.257 b=3834179.213
+PT UB D n=2 nodes=181 reused=0 t=3834179.287 apply=0.013 build=0.430 inputs=0.005 submit=0.298
+PT SRV process a=3834179.238 b=3834180.056
+PT SRV accept a=3834180.186 b=3834180.755
+PT GPU 0x97f0e8900 n=2 t0=3834180.319 t1=3834181.986 busy=1.525
+PT UB D n=1 nodes=180 reused=0 t=3834180.845 apply=0.009 build=1.298 inputs=0.009 submit=0.523
+PT GPU 0x97f0e8900 n=4 t0=3834182.792 t1=3834186.365 busy=3.541
+PT SYNC D enter=3834182.794 synced=3834186.532 done=3834186.532 rescored=0
+PT SRV draft a=3834180.814 b=3834186.547
+PT GPU 0x97f0e8600 n=1 t0=3834186.620 t1=3834186.621 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834186.608 apply=0.009 build=0.002 inputs=0.524 submit=5.835
+PT GPU 0x97f0e8600 n=30 t0=3834187.969 t1=3834244.240 busy=55.202
+PT SYNC T enter=3834193.054 synced=3834244.320 done=3834246.385 rescored=2
+PT SRV verify a=3834186.576 b=3834246.404
+PT UB D n=2 nodes=181 reused=0 t=3834246.467 apply=0.010 build=0.447 inputs=0.008 submit=0.270
+PT SRV process a=3834246.428 b=3834247.223
+PT SRV accept a=3834247.399 b=3834247.978
+PT GPU 0x97f0e8900 n=2 t0=3834247.586 t1=3834249.255 busy=1.540
+PT UB D n=1 nodes=180 reused=0 t=3834248.042 apply=0.008 build=1.371 inputs=0.007 submit=0.233
+PT GPU 0x97f0e8900 n=4 t0=3834249.770 t1=3834253.375 busy=3.554
+PT SYNC D enter=3834249.739 synced=3834253.570 done=3834253.570 rescored=0
+PT SRV draft a=3834248.013 b=3834253.585
+PT GPU 0x97f0e8600 n=1 t0=3834253.678 t1=3834253.678 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834253.657 apply=0.010 build=0.002 inputs=0.381 submit=6.167
+PT GPU 0x97f0e8600 n=30 t0=3834255.053 t1=3834311.348 busy=55.275
+PT SYNC T enter=3834260.311 synced=3834311.456 done=3834312.928 rescored=2
+PT SRV verify a=3834253.619 b=3834312.943
+PT UB D n=2 nodes=181 reused=0 t=3834313.016 apply=0.012 build=0.529 inputs=0.006 submit=0.330
+PT SRV process a=3834312.972 b=3834313.938
+PT SRV accept a=3834314.288 b=3834314.994
+PT GPU 0x97f0e8900 n=2 t0=3834314.319 t1=3834316.008 busy=1.566
+PT UB D n=1 nodes=180 reused=0 t=3834315.057 apply=0.010 build=1.104 inputs=0.009 submit=0.296
+PT GPU 0x97f0e8900 n=4 t0=3834316.586 t1=3834320.177 busy=3.538
+PT SYNC D enter=3834316.578 synced=3834320.357 done=3834320.357 rescored=0
+PT SRV draft a=3834315.026 b=3834320.376
+PT GPU 0x97f0e8600 n=1 t0=3834320.473 t1=3834320.473 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834320.458 apply=0.011 build=0.002 inputs=0.430 submit=6.254
+PT GPU 0x97f0e8600 n=30 t0=3834321.832 t1=3834378.214 busy=55.318
+PT SYNC T enter=3834327.228 synced=3834378.335 done=3834379.460 rescored=2
+PT SRV verify a=3834320.420 b=3834379.477
+PT UB D n=2 nodes=181 reused=0 t=3834379.548 apply=0.012 build=0.503 inputs=0.006 submit=0.302
+PT SRV process a=3834379.509 b=3834380.404
+PT SRV accept a=3834380.564 b=3834381.289
+PT GPU 0x97f0e8900 n=2 t0=3834380.724 t1=3834382.452 busy=1.606
+PT UB D n=1 nodes=180 reused=0 t=3834381.368 apply=0.009 build=1.259 inputs=0.008 submit=0.286
+PT GPU 0x97f0e8900 n=4 t0=3834383.039 t1=3834386.624 busy=3.533
+PT SYNC D enter=3834383.032 synced=3834386.803 done=3834386.804 rescored=0
+PT SRV draft a=3834381.337 b=3834386.823
+PT GPU 0x97f0e8600 n=1 t0=3834386.928 t1=3834386.928 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834386.903 apply=0.012 build=0.002 inputs=0.501 submit=6.744
+PT GPU 0x97f0e8600 n=30 t0=3834388.466 t1=3834444.980 busy=55.411
+PT SYNC T enter=3834394.236 synced=3834445.194 done=3834450.581 rescored=2
+PT SRV verify a=3834386.862 b=3834450.607
+PT UB D n=2 nodes=181 reused=0 t=3834450.695 apply=0.011 build=0.531 inputs=0.005 submit=0.326
+PT SRV process a=3834450.648 b=3834451.598
+PT SRV accept a=3834451.884 b=3834452.613
+PT GPU 0x97f0e8900 n=2 t0=3834452.047 t1=3834453.686 busy=1.534
+PT UB D n=1 nodes=180 reused=0 t=3834452.689 apply=0.009 build=1.198 inputs=0.009 submit=0.512
+PT GPU 0x97f0e8900 n=4 t0=3834454.532 t1=3834458.125 busy=3.533
+PT SYNC D enter=3834454.518 synced=3834458.322 done=3834458.322 rescored=0
+PT SRV draft a=3834452.657 b=3834458.339
+PT GPU 0x97f0e8600 n=1 t0=3834458.418 t1=3834458.419 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834458.405 apply=0.011 build=0.001 inputs=0.829 submit=6.972
+PT GPU 0x97f0e8600 n=30 t0=3834460.637 t1=3834517.040 busy=55.330
+PT SYNC T enter=3834466.297 synced=3834517.148 done=3834519.682 rescored=2
+PT SRV verify a=3834458.371 b=3834519.699
+PT UB D n=2 nodes=181 reused=0 t=3834519.768 apply=0.011 build=0.433 inputs=0.006 submit=0.261
+PT SRV process a=3834519.727 b=3834520.507
+PT SRV accept a=3834520.646 b=3834521.202
+PT GPU 0x97f0e8900 n=2 t0=3834520.614 t1=3834522.233 busy=1.491
+PT UB D n=1 nodes=180 reused=0 t=3834521.262 apply=0.008 build=1.128 inputs=0.007 submit=0.243
+PT GPU 0x97f0e8900 n=4 t0=3834522.763 t1=3834526.323 busy=3.503
+PT SYNC D enter=3834522.733 synced=3834526.523 done=3834526.523 rescored=0
+PT SRV draft a=3834521.235 b=3834526.537
+PT GPU 0x97f0e8600 n=1 t0=3834526.635 t1=3834526.635 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834526.614 apply=0.010 build=0.002 inputs=0.409 submit=5.969
+PT GPU 0x97f0e8600 n=30 t0=3834527.961 t1=3834584.580 busy=55.461
+PT SYNC T enter=3834533.085 synced=3834584.682 done=3834587.404 rescored=2
+PT SRV verify a=3834526.574 b=3834587.418
+PT UB D n=2 nodes=181 reused=0 t=3834587.486 apply=0.011 build=0.513 inputs=0.006 submit=0.310
+PT SRV process a=3834587.445 b=3834588.356
+PT SRV accept a=3834588.652 b=3834589.365
+PT GPU 0x97f0e8900 n=2 t0=3834588.719 t1=3834590.418 busy=1.556
+PT UB D n=1 nodes=180 reused=0 t=3834589.438 apply=0.010 build=1.142 inputs=0.008 submit=0.292
+PT GPU 0x97f0e8900 n=4 t0=3834591.003 t1=3834594.573 busy=3.513
+PT SYNC D enter=3834591.000 synced=3834594.751 done=3834594.751 rescored=0
+PT SRV draft a=3834589.405 b=3834594.769
+PT GPU 0x97f0e8600 n=1 t0=3834594.869 t1=3834594.870 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834594.843 apply=0.011 build=0.002 inputs=0.971 submit=7.012
+PT GPU 0x97f0e8600 n=30 t0=3834596.769 t1=3834653.010 busy=55.278
+PT SYNC T enter=3834602.921 synced=3834653.107 done=3834655.738 rescored=2
+PT SRV verify a=3834594.808 b=3834655.759
+PT UB D n=2 nodes=181 reused=0 t=3834655.873 apply=0.015 build=0.587 inputs=0.022 submit=0.319
+PT SRV process a=3834655.799 b=3834656.845
+PT SRV accept a=3834657.188 b=3834657.797
+PT GPU 0x97f0e8900 n=2 t0=3834657.248 t1=3834658.946 busy=1.575
+PT UB D n=1 nodes=180 reused=0 t=3834657.864 apply=0.009 build=1.243 inputs=0.007 submit=0.252
+PT GPU 0x97f0e8900 n=4 t0=3834659.487 t1=3834663.077 busy=3.534
+PT SYNC D enter=3834659.468 synced=3834663.298 done=3834663.298 rescored=0
+PT SRV draft a=3834657.834 b=3834663.316
+PT GPU 0x97f0e8600 n=1 t0=3834663.424 t1=3834663.425 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834663.398 apply=0.012 build=0.002 inputs=0.149 submit=6.604
+PT GPU 0x97f0e8600 n=30 t0=3834664.299 t1=3834720.790 busy=55.411
+PT SYNC T enter=3834670.252 synced=3834720.907 done=3834726.966 rescored=2
+PT SRV verify a=3834663.354 b=3834726.982
+PT UB D n=2 nodes=181 reused=0 t=3834727.073 apply=0.015 build=0.508 inputs=0.007 submit=0.358
+PT SRV process a=3834727.015 b=3834727.985
+PT SRV accept a=3834728.338 b=3834729.001
+PT GPU 0x97f0e8900 n=2 t0=3834728.424 t1=3834730.119 busy=1.579
+PT UB D n=1 nodes=180 reused=0 t=3834729.062 apply=0.008 build=1.208 inputs=0.008 submit=0.257
+PT GPU 0x97f0e8900 n=4 t0=3834730.647 t1=3834734.188 busy=3.496
+PT SYNC D enter=3834730.628 synced=3834734.361 done=3834734.361 rescored=0
+PT SRV draft a=3834729.035 b=3834734.377
+PT GPU 0x97f0e8600 n=1 t0=3834734.464 t1=3834734.469 busy=0.005
+PT UB T n=2 nodes=6864 reused=1 t=3834734.443 apply=0.009 build=0.002 inputs=0.366 submit=6.229
+PT GPU 0x97f0e8600 n=30 t0=3834735.750 t1=3834792.314 busy=55.421
+PT SYNC T enter=3834741.140 synced=3834792.505 done=3834794.753 rescored=2
+PT SRV verify a=3834734.410 b=3834794.788
+PT UB D n=2 nodes=181 reused=0 t=3834794.930 apply=0.033 build=0.643 inputs=0.013 submit=0.327
+PT SRV process a=3834794.828 b=3834795.982
+PT SRV accept a=3834796.250 b=3834796.997
+PT GPU 0x97f0e8900 n=2 t0=3834796.390 t1=3834798.110 busy=1.573
+PT UB D n=1 nodes=180 reused=0 t=3834797.078 apply=0.010 build=1.202 inputs=0.008 submit=0.287
+PT GPU 0x97f0e8900 n=4 t0=3834798.711 t1=3834802.277 busy=3.507
+PT SYNC D enter=3834798.684 synced=3834802.484 done=3834802.484 rescored=0
+PT SRV draft a=3834797.044 b=3834802.502
+PT GPU 0x97f0e8600 n=1 t0=3834802.595 t1=3834802.596 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834802.575 apply=0.011 build=0.002 inputs=0.329 submit=6.897
+PT GPU 0x97f0e8600 n=30 t0=3834803.841 t1=3834859.838 busy=55.006
+PT SYNC T enter=3834809.890 synced=3834859.953 done=3834861.225 rescored=2
+PT SRV verify a=3834802.538 b=3834861.241
+PT UB D n=2 nodes=181 reused=0 t=3834861.310 apply=0.011 build=0.437 inputs=0.006 submit=0.288
+PT SRV process a=3834861.265 b=3834862.075
+PT SRV accept a=3834862.239 b=3834862.914
+PT GPU 0x97f0e8900 n=2 t0=3834862.428 t1=3834864.163 busy=1.618
+PT UB D n=1 nodes=180 reused=0 t=3834862.997 apply=0.011 build=1.284 inputs=0.008 submit=0.251
+PT GPU 0x97f0e8900 n=4 t0=3834864.666 t1=3834868.204 busy=3.487
+PT SYNC D enter=3834864.643 synced=3834868.373 done=3834868.373 rescored=0
+PT SRV draft a=3834862.954 b=3834868.389
+PT GPU 0x97f0e8600 n=1 t0=3834868.471 t1=3834868.471 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834868.456 apply=0.010 build=0.002 inputs=0.877 submit=5.673
+PT GPU 0x97f0e8600 n=30 t0=3834870.307 t1=3834926.827 busy=55.354
+PT SYNC T enter=3834875.094 synced=3834926.936 done=3834928.817 rescored=2
+PT SRV verify a=3834868.419 b=3834928.832
+PT UB D n=2 nodes=181 reused=0 t=3834928.895 apply=0.010 build=0.536 inputs=0.008 submit=0.296
+PT SRV process a=3834928.858 b=3834929.772
+PT SRV accept a=3834930.053 b=3834930.439
+PT GPU 0x97f0e8900 n=2 t0=3834930.184 t1=3834931.911 busy=1.589
+PT UB D n=1 nodes=180 reused=0 t=3834930.507 apply=0.009 build=1.583 inputs=0.008 submit=0.271
+PT GPU 0x97f0e8900 n=4 t0=3834932.495 t1=3834936.068 busy=3.522
+PT SYNC D enter=3834932.464 synced=3834936.234 done=3834936.234 rescored=0
+PT SRV draft a=3834930.478 b=3834936.251
+PT GPU 0x97f0e8600 n=1 t0=3834936.343 t1=3834936.344 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3834936.323 apply=0.010 build=0.001 inputs=0.319 submit=6.806
+PT GPU 0x97f0e8600 n=30 t0=3834937.655 t1=3834993.964 busy=55.196
+PT SYNC T enter=3834943.543 synced=3834994.157 done=3834995.718 rescored=2
+PT SRV verify a=3834936.286 b=3834995.756
+PT UB D n=2 nodes=181 reused=0 t=3834995.862 apply=0.022 build=0.512 inputs=0.015 submit=0.461
+PT SRV process a=3834995.796 b=3834996.919
+PT SRV accept a=3834997.195 b=3834998.109
+PT GPU 0x97f0e8900 n=2 t0=3834997.261 t1=3834998.930 busy=1.567
+PT UB D n=1 nodes=180 reused=0 t=3834998.273 apply=0.013 build=0.817 inputs=0.008 submit=0.281
+PT GPU 0x97f0e8900 n=4 t0=3834999.524 t1=3835003.070 busy=3.493
+PT SYNC D enter=3834999.486 synced=3835003.242 done=3835003.242 rescored=0
+PT SRV draft a=3834998.182 b=3835003.263
+PT GPU 0x97f0e8600 n=1 t0=3835003.358 t1=3835003.358 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835003.336 apply=0.011 build=0.001 inputs=0.320 submit=6.955
+PT GPU 0x97f0e8600 n=30 t0=3835004.476 t1=3835060.725 busy=55.210
+PT SYNC T enter=3835010.700 synced=3835060.882 done=3835063.205 rescored=2
+PT SRV verify a=3835003.300 b=3835063.257
+PT UB D n=2 nodes=181 reused=0 t=3835063.397 apply=0.025 build=0.613 inputs=0.015 submit=0.552
+PT SRV process a=3835063.301 b=3835064.655
+PT SRV accept a=3835064.962 b=3835065.412
+PT GPU 0x97f0e8900 n=2 t0=3835065.067 t1=3835066.881 busy=1.666
+PT UB D n=1 nodes=180 reused=0 t=3835065.493 apply=0.010 build=1.578 inputs=0.013 submit=0.564
+PT GPU 0x97f0e8900 n=4 t0=3835067.774 t1=3835071.418 busy=3.585
+PT SYNC D enter=3835067.766 synced=3835071.627 done=3835071.627 rescored=0
+PT SRV draft a=3835065.460 b=3835071.651
+PT GPU 0x97f0e8600 n=1 t0=3835071.763 t1=3835071.763 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835071.741 apply=0.014 build=0.002 inputs=0.668 submit=7.707
+PT GPU 0x97f0e8600 n=30 t0=3835073.351 t1=3835129.138 busy=54.733
+PT SYNC T enter=3835080.213 synced=3835129.257 done=3835130.604 rescored=2
+PT SRV verify a=3835071.694 b=3835130.623
+PT UB D n=2 nodes=181 reused=0 t=3835130.696 apply=0.013 build=0.526 inputs=0.007 submit=0.342
+PT SRV process a=3835130.650 b=3835131.614
+PT SRV accept a=3835131.923 b=3835132.328
+PT GPU 0x97f0e8900 n=2 t0=3835132.019 t1=3835133.704 busy=1.571
+PT UB D n=1 nodes=180 reused=0 t=3835132.412 apply=0.009 build=1.484 inputs=0.009 submit=0.537
+PT GPU 0x97f0e8900 n=4 t0=3835134.571 t1=3835138.125 busy=3.506
+PT SYNC D enter=3835134.556 synced=3835138.289 done=3835138.289 rescored=0
+PT SRV draft a=3835132.380 b=3835138.308
+PT GPU 0x97f0e8600 n=1 t0=3835138.411 t1=3835138.412 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835138.394 apply=0.011 build=0.002 inputs=0.490 submit=6.825
+PT GPU 0x97f0e8600 n=30 t0=3835140.023 t1=3835196.095 busy=55.038
+PT SYNC T enter=3835145.819 synced=3835196.205 done=3835199.620 rescored=2
+PT SRV verify a=3835138.356 b=3835199.635
+PT UB D n=2 nodes=181 reused=0 t=3835199.705 apply=0.015 build=0.435 inputs=0.007 submit=0.275
+PT SRV process a=3835199.661 b=3835200.461
+PT SRV accept a=3835200.596 b=3835201.155
+PT GPU 0x97f0e8900 n=2 t0=3835200.714 t1=3835202.293 busy=1.493
+PT UB D n=1 nodes=180 reused=0 t=3835201.218 apply=0.009 build=1.192 inputs=0.007 submit=0.246
+PT GPU 0x97f0e8900 n=4 t0=3835202.905 t1=3835206.437 busy=3.476
+PT SYNC D enter=3835202.764 synced=3835206.652 done=3835206.652 rescored=0
+PT SRV draft a=3835201.189 b=3835206.671
+PT GPU 0x97f0e8600 n=1 t0=3835206.769 t1=3835206.769 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835206.742 apply=0.010 build=0.002 inputs=0.421 submit=5.582
+PT GPU 0x97f0e8600 n=30 t0=3835208.015 t1=3835264.546 busy=55.436
+PT SYNC T enter=3835212.828 synced=3835264.680 done=3835267.424 rescored=2
+PT SRV verify a=3835206.704 b=3835267.439
+PT UB D n=2 nodes=181 reused=0 t=3835267.500 apply=0.010 build=0.383 inputs=0.006 submit=0.248
+PT SRV process a=3835267.461 b=3835268.167
+PT SRV accept a=3835268.317 b=3835268.824
+PT GPU 0x97f0e8900 n=2 t0=3835268.495 t1=3835270.094 busy=1.500
+PT UB D n=1 nodes=180 reused=0 t=3835268.970 apply=0.008 build=1.235 inputs=0.007 submit=0.453
+PT GPU 0x97f0e8900 n=4 t0=3835270.780 t1=3835274.397 busy=3.562
+PT SYNC D enter=3835270.751 synced=3835274.574 done=3835274.575 rescored=0
+PT SRV draft a=3835268.940 b=3835274.588
+PT GPU 0x97f0e8600 n=1 t0=3835274.656 t1=3835274.656 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835274.642 apply=0.008 build=0.001 inputs=0.307 submit=5.546
+PT GPU 0x97f0e8600 n=30 t0=3835276.024 t1=3835332.459 busy=55.343
+PT SYNC T enter=3835280.575 synced=3835332.552 done=3835336.762 rescored=2
+PT SRV verify a=3835274.614 b=3835336.777
+PT UB D n=2 nodes=181 reused=0 t=3835336.837 apply=0.009 build=0.437 inputs=0.005 submit=0.238
+PT SRV process a=3835336.803 b=3835337.548
+PT SRV accept a=3835337.677 b=3835338.244
+PT GPU 0x97f0e8900 n=2 t0=3835337.659 t1=3835339.286 busy=1.499
+PT UB D n=1 nodes=180 reused=0 t=3835338.304 apply=0.009 build=1.132 inputs=0.006 submit=0.229
+PT GPU 0x97f0e8900 n=4 t0=3835339.789 t1=3835343.365 busy=3.527
+PT SYNC D enter=3835339.761 synced=3835343.520 done=3835343.520 rescored=0
+PT SRV draft a=3835338.278 b=3835343.536
+PT GPU 0x97f0e8600 n=1 t0=3835343.614 t1=3835343.615 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835343.600 apply=0.010 build=0.002 inputs=0.402 submit=6.197
+PT GPU 0x97f0e8600 n=30 t0=3835345.253 t1=3835401.785 busy=55.396
+PT SYNC T enter=3835350.276 synced=3835401.871 done=3835403.927 rescored=2
+PT SRV verify a=3835343.567 b=3835403.942
+PT UB D n=2 nodes=181 reused=0 t=3835404.022 apply=0.013 build=0.505 inputs=0.006 submit=0.320
+PT SRV process a=3835403.974 b=3835404.891
+PT SRV accept a=3835405.060 b=3835405.403
+PT GPU 0x97f0e8900 n=2 t0=3835405.006 t1=3835406.614 busy=1.505
+PT UB D n=1 nodes=180 reused=0 t=3835405.504 apply=0.010 build=1.258 inputs=0.008 submit=0.779
+PT GPU 0x97f0e8900 n=4 t0=3835407.670 t1=3835411.235 busy=3.517
+PT SYNC D enter=3835407.679 synced=3835411.410 done=3835411.410 rescored=0
+PT SRV draft a=3835405.469 b=3835411.430
+PT GPU 0x97f0e8600 n=1 t0=3835411.521 t1=3835411.521 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835411.506 apply=0.012 build=0.002 inputs=0.443 submit=6.865
+PT GPU 0x97f0e8600 n=30 t0=3835413.346 t1=3835469.458 busy=55.077
+PT SYNC T enter=3835418.910 synced=3835469.558 done=3835471.193 rescored=2
+PT SRV verify a=3835411.466 b=3835471.209
+PT UB D n=2 nodes=181 reused=0 t=3835471.279 apply=0.016 build=0.482 inputs=0.006 submit=0.289
+PT SRV process a=3835471.236 b=3835472.096
+PT SRV accept a=3835472.265 b=3835472.959
+PT GPU 0x97f0e8900 n=2 t0=3835472.207 t1=3835473.793 busy=1.496
+PT UB D n=1 nodes=180 reused=0 t=3835473.039 apply=0.011 build=0.903 inputs=0.008 submit=0.270
+PT GPU 0x97f0e8900 n=4 t0=3835474.343 t1=3835477.885 busy=3.502
+PT SYNC D enter=3835474.337 synced=3835478.027 done=3835478.027 rescored=0
+PT SRV draft a=3835473.002 b=3835478.043
+PT GPU 0x97f0e8600 n=1 t0=3835478.130 t1=3835478.130 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835478.110 apply=0.010 build=0.002 inputs=0.405 submit=5.979
+PT GPU 0x97f0e8600 n=30 t0=3835479.387 t1=3835535.667 busy=55.284
+PT SYNC T enter=3835484.583 synced=3835535.781 done=3835538.708 rescored=2
+PT SRV verify a=3835478.077 b=3835538.723
+PT UB D n=2 nodes=181 reused=0 t=3835538.788 apply=0.010 build=0.419 inputs=0.005 submit=0.303
+PT SRV process a=3835538.747 b=3835539.549
+PT SRV accept a=3835539.877 b=3835540.199
+PT GPU 0x97f0e8900 n=2 t0=3835539.911 t1=3835541.606 busy=1.580
+PT UB D n=1 nodes=180 reused=0 t=3835540.286 apply=0.008 build=1.477 inputs=0.006 submit=0.492
+PT GPU 0x97f0e8900 n=4 t0=3835542.376 t1=3835545.962 busy=3.528
+PT SYNC D enter=3835542.360 synced=3835546.188 done=3835546.188 rescored=0
+PT SRV draft a=3835540.244 b=3835546.203
+PT GPU 0x97f0e8600 n=1 t0=3835546.276 t1=3835546.276 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835546.264 apply=0.008 build=0.002 inputs=0.356 submit=6.204
+PT GPU 0x97f0e8600 n=30 t0=3835547.766 t1=3835603.728 busy=54.969
+PT SYNC T enter=3835552.906 synced=3835603.812 done=3835605.591 rescored=2
+PT SRV verify a=3835546.234 b=3835605.608
+PT UB D n=2 nodes=181 reused=0 t=3835605.679 apply=0.009 build=0.423 inputs=0.004 submit=0.258
+PT SRV process a=3835605.634 b=3835606.396
+PT SRV accept a=3835606.532 b=3835607.101
+PT GPU 0x97f0e8900 n=2 t0=3835606.510 t1=3835608.144 busy=1.500
+PT UB D n=1 nodes=180 reused=0 t=3835607.158 apply=0.008 build=1.135 inputs=0.010 submit=0.524
+PT GPU 0x97f0e8900 n=4 t0=3835608.954 t1=3835612.533 busy=3.525
+PT SYNC D enter=3835608.936 synced=3835612.751 done=3835612.751 rescored=0
+PT SRV draft a=3835607.130 b=3835612.766
+PT GPU 0x97f0e8600 n=1 t0=3835612.838 t1=3835612.839 busy=0.000
+PT UB T n=2 nodes=6864 reused=1 t=3835612.825 apply=0.009 build=0.002 inputs=0.377 submit=5.897
+PT GPU 0x97f0e8600 n=30 t0=3835614.259 t1=3835670.574 busy=55.268
+PT SYNC T enter=3835619.178 synced=3835670.663 done=3835672.743 rescored=2
+PT SRV verify a=3835612.794 b=3835672.764
+PT UB D n=2 nodes=181 reused=0 t=3835672.830 apply=0.014 build=0.502 inputs=0.006 submit=0.338
+PT SRV process a=3835672.793 b=3835673.725
+PT SRV accept a=3835674.058 b=3835674.410
+PT GPU 0x97f0e8600 n=1 t0=3835675.855 t1=3835675.855 busy=0.000
+PT UB T n=1 nodes=6864 reused=0 t=3835674.491 apply=0.009 build=6.908 inputs=0.286 submit=5.213
+PT GPU 0x97f0e8600 n=30 t0=3835682.828 t1=3835720.167 busy=36.250
+PT SYNC T enter=3835686.991 synced=3835720.226 done=3835720.946 rescored=1
+PT SRV verify a=3835674.452 b=3835720.964
+PT GPU 0x97f0e8900 n=2 t0=3835674.145 t1=3835675.825 busy=1.575
+PT UB D n=1 nodes=181 reused=0 t=3835721.012 apply=0.007 build=0.263 inputs=0.004 submit=0.214
+PT SRV process a=3835720.986 b=3835721.516
+0.52.625.649 I slot print_timing: id  0 | task 9 | prompt eval time =     660.17 ms /    48 tokens (   13.75 ms per token,    72.71 tokens per second)
+0.52.625.654 I slot print_timing: id  0 | task 9 |        eval time =   11653.94 ms /   300 tokens (   38.98 ms per token,    25.66 tokens per second)
+0.52.625.655 I slot print_timing: id  0 | task 9 |       total time =   12314.11 ms /   348 tokens
+0.52.625.655 I slot print_timing: id  0 | task 9 |    graphs reused =        167
+0.52.625.656 I slot print_timing: id  0 | task 9 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.52.625.659 I slot print_timing: id  0 | task 9 | draft acceptance = 0.75294 (  128 accepted /   170 generated), mean len =  1.75
+0.52.626.287 I slot      release: id  0 | task 9 | stop processing: n_tokens = 347, truncated = 0
+0.52.666.447 I srv    operator(): operator(): cleaning up before exit...
+PT GPU 0x97f0e8900 n=2 t0=3835721.604 t1=3835722.623 busy=0.910
+PT SYNC D enter=3835766.190 synced=3835766.202 done=3835766.203 rescored=0

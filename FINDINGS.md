@@ -956,7 +956,12 @@ cache line) beats a separate scale section. Fusing gate+up claws back ~3%, not e
 worst variant (divergent indices serialize), matching 2026-12-04's threadgroup-table result. Kapitsa's speed is not its
 layout; it is more likely its requantized always-on path and engine structure. **Expert kernels: closed** (fourth try).
 
-## 2026-12-09: Kapitsa's IQ2_XXS sign/subnormal decode -- 28% faster kernel, no end-to-end change (closed)
+## 2026-12-09: Kapitsa's IQ2_XXS sign/subnormal decode -- 28% faster kernel (end-to-end and KL results below are INVALID)
+
+**CORRECTED the same day, see "patch 0021" below.** `build-base` was rebuilt for llama-perplexity and llama-server after the
+new kernel had been restored to the source tree, so both arms of kd-kl.sh and kd-ab.sh ran the NEW kernel (both arms' text
+hash is the new IQ2_XXS kernel's, not the old one's). The harness and op-level numbers are right; "decode unchanged", "KL
+identical" and the bandwidth-bound explanation are withdrawn.
 
 Kapitsa's decode (src/kernels/iq.h `nh_x2_*`): a grid byte (8/25/43) read as fp16 bits is the subnormal m * 2^-24,
 exactly; the 8 signs (7 stored + parity) are spread into the halves' sign bits with one multiply per 4 values; the
@@ -975,8 +980,8 @@ the byte + sign-table decode, fewer ALU ops per weight. On STOCK's layout (only 
 
 The op-level saving (~0.8 ms/token predicted for 48 calls) does not reach the token. In the graph the routed-expert
 mat-vecs run concurrently with the shared expert's and the group is bandwidth-bound, so cheaper decode arithmetic does
-not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** Lesson
-for this stack: an isolated-kernel win has to be confirmed in the graph before porting it to more types.
+not shorten the critical path; the op benchmarks run one kernel alone, where it is ALU-bound. **Not adopted.** (WITHDRAWN,
+see the correction at the top of this section.)
 
 ## 2026-12-09: CPU-side gaps per decode token -- ~3 ms exists, made of sub-ms pieces (closed)
 
@@ -1001,3 +1006,132 @@ trace net -0.3 ms/token (in-token gaps -0.57, idle before +0.32); wall medians 3
 +-1 ms spread; greedy text identical. **Not adopted**: ~1% and below the end-to-end floor. Every remaining piece is
 under 1 ms (re-score 0.7-0.9, `HEAD_RESIDENT=1` already cuts its disk-fault part), so further work buys <= 2-3%
 that cannot be verified end to end here.
+
+## 2026-12-09: MTP n_max 1 and where an MTP pass really goes (bench/mtp-n1.sh, mtp-profile.sh, kext-ops.py)
+
+**n_max 1, probabilistic, served config** (64k, ub 1024, 8 checkpoints; palindrome, two 600-token sampled answers per arm;
+NOT a fresh boot: 3.2-3.8 GB swap, browser open). n1kv = n1 + draft KV q4_0:
+
+| arm | prefill 8k | decode btree | decode edit | accepted | wired | min level |
+|---|---|---|---|---|---|---|
+| base | 252.9 / 256.9 | 26.25 / 26.83 | 26.34 / 25.97 | | 12.6 GiB | 7-8 |
+| n1 | 212.5 / 217.0 | 25.72 / 26.31 | 26.65 / 26.68 | 76% / 83% | 13.6-13.8 | 4 |
+| n1kv | 215.4 / 218.8 | 26.23 / 26.67 | 25.61 / 26.45 | 76% / 77% | 13.6 | 4 |
+
+Decode is a wash at ~1.8 tokens per pass; prefill -15%, +1.0 GiB. Not adopted.
+
+**Pass timeline** (PTRACE build = bench/mtp-ptrace.diff; 16k ctx because 64k tripped the memory watchdog; medians, ms):
+pass 37.7 base vs 66.6 n1; target GPU busy 34.4 vs **54.3**; both draft-context calls 5.0 GPU; head re-score 0.6 vs 2.2.
+- **The cost is the 2-token verify (+20 ms), not the draft calls.** This contradicts batch-cost.sh (2026-12-08), whose
+  "2nd token +0.9 ms" does not hold in the decode loop (its n=1 pass was 67 ms, not a ~40 ms step; cause not checked).
+  Its "verify cost is not the obstacle" conclusion is withdrawn.
+- **Why**: ggml-metal reads the weights once for 2-3 rows only for Q8_0/BF16/Q4_0-like types; K-quants need >= 4 rows and
+  otherwise run one mat-vec per row. Op times 1 -> 2 rows: qkvz Q4_K 157 -> 276 us (x30), ssm_out Q6_K 63 -> 111 (x30),
+  hc_gate Q4_K 14.6 -> 27.2 (x80), head Q2_K 2257 -> 4437; Q8_0 at the ssm_out shape 95.6 -> 96.0. About 8 ms per pass
+  of repeated reads; routed experts add ~8 ms more (the two tokens mostly pick different experts).
+- **Upstream's shared-read kernels do not fix it** (GGML_METAL_KEXT_MIN=2): Q4_K and Q2_K get SLOWER (qkvz 276-307 -> 368-397,
+  head 4437 -> 6436-6880), Q6_K unchanged. They unpack 16 weights at a time and re-decode block headers.
+- Open: a 2-row version of the plain K-quant kernels (unpack once, two accumulators). Ceiling if all ~8 ms goes: pass
+  ~58 ms, ~+14-18% decode. Unknown: at 1 row Q4_K is bandwidth-bound, at 2 rows the arithmetic may become the limit.
+- **The +1 GiB**: blk.40 weights 463 MiB + draft compute buffer 330 + draft KV 45. **Prefill**, first 1024-token ubatch: target
+  GPU 3562 -> 3796 ms (graph 5510 -> 6864 nodes; cause not isolated), draft layer ~197 ms.
+
+## 2026-12-09: 2-row Q4_K mat-vec (GGML_METAL_Q4K_R2=1, in bench/mtp-ptrace.diff) -- works, too small to rescue MTP (closed)
+
+`kernel_mul_mv_q4_K_f32_r2`: the stock Q4_K arithmetic with each block read and unpacked once for 2 src1 rows (float2
+accumulators). MUL_MAT q4_K tests pass against the CPU for all three variants. Op times, us, 25 s cooldowns, repeats within ~1%:
+
+| 2 rows | qkvz 2048 -> 12288 | hc_gate 256 -> 8192 | 4096 -> 2048 |
+|---|---|---|---|
+| stock (one mat-vec per row) | 272.5 / 271.2 | 27.5 / 27.4 | 89.6 / 88.9 |
+| **shared read (V=0, nr0 2)** | **224.6 / 225.5** | 20.6 / 20.4 | 73.2 / 73.9 |
+| 16 weights of 2 subblocks per lane (V=2) | 291.7 / 291.3 | 19.5 / 19.3 | 94.0 / 94.1 |
+| (one row, stock) | 154.8 | 15.3 | 46.4 |
+
+Vectorised nibble unpacking (V=1) and other nr0 were slower on the large shapes. The shared read recovers ~40% of the repeated-read cost.
+
+**In the graph** (mtp-profile.sh, n_max 1, 16k ctx, stock / r2 / r2 / stock, 300 tokens, same 128/170 drafts accepted): target GPU
+54.78 / **52.50 / 52.58** / 54.88 ms per pass, decode 25.83 / **26.67 / 26.48** / 25.66 t/s: +3% over stock MTP, ~+2% over
+no speculation (26.05, n=1, earlier the same day). Extending it to Q6_K and Q2_K at the same efficiency would save ~1.5 ms more,
+i.e. ~+4% over base in total (estimate). Against that MTP costs -15% prefill (~0.7 ms per prompt token) and +1 GiB wired, so a turn
+would need roughly one generated token per two prompt tokens processed just to break even. **MTP closed at the served config**;
+the kernel is kept as a diff, not a patch: without speculation nothing runs 2-row batches.
+
+## 2026-12-09: patch 0021 -- cheaper IQ2_XXS / IQ2_XS decode arithmetic: +3.2% decode cool, +2.4% hot (ADOPTED)
+
+The decode above plus its IQ2_XS port, now built. Same weight values; the order of the float operations differs, so output is
+equal up to rounding, not bit-identical. `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1` restores the old kernels at run time.
+
+- **Op level** (`Q4_PERF=1`, 8 of 256 experts, us, two rounds): IQ2_XXS 2048 -> 512 56-57 -> 41-42, 512 -> 2048 71-72 -> 57;
+  IQ2_XS 65 -> 47 and 77 -> 63. test-backend-ops MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209.
+- **Cool** (`bench/fresh-ab.sh`, 60 s idle before each run, 256 greedy tokens, 6 interleaved runs per arm), median (range) ms/token:
+  old 35.92 (35.85-36.80), IQ2_XXS only 35.48 (35.28-35.58), **both 34.80 (34.75-35.37)**. No overlap between old and both.
+- **Hot** (`bench/hot-ab.sh`, 8 min of continuous decode, then arms alternated without cooling, 768 tokens, 6 per arm): old
+  45.90, **both 44.82**; faster in 6 of 6 neighbouring pairs.
+- **Rounding check.** Control = the old kernels with each grid entry's 8 products summed in reverse. Fixed text through the decode
+  path (`bench/kd-kl2.sh`, -ub 1, q4_0 KV, 6 x 1024-token chunks, KL vs the old kernels):
+
+| | wiki KL | wiki same top | wiki PPL | code KL | code same top | code PPL |
+|---|---|---|---|---|---|---|
+| control | 0.00319 +- 0.00019 | 97.62% | +0.23 +- 0.16% | 0.00106 +- 0.00006 | 99.54% | +0.06 +- 0.09% |
+| **patch 0021** | 0.00313 +- 0.00017 | 97.75% | +0.28 +- 0.16% | 0.00100 +- 0.00007 | 99.48% | +0.13 +- 0.09% |
+
+  At the rounding floor. Not tested at long context. Greedy text (`bench/kd-diverge.sh`, 3 prompts x 768): the old kernel reproduces
+  itself bit for bit; the control splits from it on 3 of 3 prompts, patch 0021 on 2 of 3, at close calls between the top two words.
+- Rebuilt engine at the served config through the launcher: text matches the tested arm, the switch gives the old text, 3 of 3
+  tool-call round trips clean.
+
+**Method lessons.** (1) Hash the binaries of an A/B and check each arm contains the code it should; KL at the .kld resolution
+(max 5e-5) with 100% same top means the arms are the same program, because on this model any rounding change shows ~1e-3.
+(2) `make` compares timestamps: three source swaps within a second built one binary three times (first kd-kl2 run, discarded).
+
+**Soak curve** (same run, old kernels, depth 0): 36.2 ms/token (27.6 t/s) for ~150 s of continuous decode, then falling to a plateau of
+~44-45 ms (22.3 t/s) from ~265 s, -19%. Server CPU is bimodal (~4.7 or ~11 ms/token) in both arms, cause unknown, no clear speed link.
+
+## 2026-12-09: ub 2048, concurrency reordering, cold reads (nothing adopted)
+
+- **ub 2048 vs 1024** (`bench/ub2048.sh`, fresh boot, ABBA, 16k prefill): 261.5 / 261.7 -> 265.1 / 264.8 t/s (+1.3%) for ~0.25 GiB more
+  wired; output identical. Stays 1024.
+- **Reordering** (`bench/overlap.diff`, `overlap.sh`, `overlap.py`): a decode token is 2,219 kernels in 1,415 barrier groups; true
+  dependencies need at least 1,291. Lifting ggml's reorder limits gives ~1,340 groups and 36.91 -> 36.79 ms/token (8 runs per arm): nothing.
+  A first 4-run round had suggested 3%; it was noise. Concurrency off: 37.5 ms in both runs, inside that round's spread.
+- **Dependent cold reads** (`bench/coldread`, no arithmetic): 128 KB 40 GB/s, 576 KB 75, 1.1 MB 81, 2.2 MB 87-91, 14 MB 96. Repeating one
+  block reads up to 367 GB/s from cache, so the op table flatters small tensors.
+- **Private async-copy instructions** (`air.simdgroup_async_copy`): the macOS 26 runtime compiler rejects them.
+
+**Open leads, unmeasured** (estimates; the QSA indexer lead became patch 0022, below): CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
+in mtp-profile's log); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
+
+## 2026-12-09: patch 0022 -- QSA block search in place, 2 tokens per tile (ADOPTED, bit-identical)
+
+Each QSA layer scores every 4-cell block against the query (LIGHTNING_INDEXER, linear in context). Two changes:
+- **No copy**: the graph gathered all pooled keys q4_0 -> f32 (GET_ROWS) per layer and ubatch; `ggml_lightning_indexer_rows` reads the
+  cache rows through the cell list. `LLAMA_QSA_GATHER=1` restores the copy.
+- **Tile**: the kernel multiplies 8 x 8 tiles with one token per tile, but this model has 4 indexer heads, so half of every tile was zeros.
+  It now packs 2 tokens. Threadgroup shape swept (simdgroups x tokens): 8x8 17.3, 8x16 15.9, 8x32 15.1, 4x16 15.1, **4x32 14.5**, 2x32 19.7 ms.
+
+| per layer (`test-backend-ops perf -o LIGHTNING_INDEXER_ROWS`) | 16k context | 60k context |
+|---|---|---|
+| prefill, 1024 tokens | 7.3 -> **3.9 ms** | 27.3 -> **14.5 ms** |
+| decode, 1 token | 17 -> **15 us** | 79 -> **47 us** |
+
+**End to end** (`bench/deep-ab.sh`, served config, 60k prefill from empty, 90 s idle, 256 greedy tokens; old = patches through 0021):
+
+| run | idle before | prefill | first 24,576 tokens | decode at 60k |
+|---|---|---|---|---|
+| 1 old | 7 min | 238.8 t/s | 89.98 s | 41.71 ms |
+| 2 new | 2 min | 227.9 | 89.37 | 40.02 |
+| 3 new | 2 min | 225.0 | 89.33 | 40.40 |
+| 4 old | 2 min | 217.8 | 89.96 | 41.61 |
+
+- The pre-set rule (both new prefills beat both old) FAILED: run 1 had a longer cooldown and throttled from ~41k tokens instead of ~27-31k.
+  Before throttling the repeats agree within 0.04 s: -0.7% time over 24.6k tokens, -1.2% per step at 24k. On the hot plateau (~50-57k) the new runs
+  are ~4% faster than run 4, which may have started warmer.
+- Decode at 60k -3.4%, ranges apart but n = 2, and more than the op benchmark predicts (~0.3 ms); the copy probably costs more in the graph,
+  where the keys are not already cached (not confirmed).
+- **Bit-identical**: 256 of 256 tokens with top-5 logprob differences of exactly 0 at 16k and at 60k. Rebuilt engine: LIGHTNING_INDEXER 240/240, the new rows
+  test 24/24, MUL_MAT_ID 1209/1209, 3 of 3 tool-call round trips clean.
+- **Method**: a 60k prefill A/B measures cooldown unless every run starts equally cool. The server's per-2048-token progress lines before the first
+  slowdown are far more precise than the total.
+- Not ours: `test-backend-ops -o FLASH_ATTN_EXT` aborts after 5,360 passing cases, before and after this patch, on an assert that plain upstream
+  contains (K/V row lists of unpadded length); this model's graph does not use row lists.

@@ -1,0 +1,26 @@
+The user wants an explanation of B-tree insertion, including node splits, and then a short Python implementation. This is a technical/educational request. I should be thorough but well-organized. Let me write a clear explanation.
+
+B-tree fundamentals:
+- B-tree of order (degree) m (or t = minimum degree, B+tree variants differ). Let me use the classic Knuth definition or CLRS. I'll use the common "order m" formulation where each node holds at most m-1 keys and has at most m children. Or use the "t" min-degree formulation from CLRS where a node has between t-1 and 2t-1 keys and t or 2t children. I'll pick order m = 2t formulation... Actually simplest to implement: order `m`, max keys = m-1, max children = m. Split when node has m keys (i.e., after insertion it overflows to m keys, then split into two nodes of m-1... hmm let's be careful).
+
+Let me define: order m (also called "m-way"). Each node can hold at most m−1 keys and at most m children. A node (except root and leaves) must contain at least ⌈m/2⌉−1 keys. Root may contain 0 keys (empty tree).
+
+Insertion algorithm (top-down recursive):
+1. Start at root. Descend: find child index via binary search among keys — find the largest i such that key <= keys[i] (or the first key >= key, depending on convention). Recurse into that child.
+2. Base case: reach a leaf. If key already exists, either reject or update (depending on policy). Otherwise insert key in sorted position, increase size.
+3. If node is not full → done.
+4. If node is full (has m−1 keys, so now m keys after insertion) → split: middle index mid = m//2 (or floor). New node gets keys[mid:] and children[mid:]. Promote keys[mid] up to the parent. Parent inserts that key.
+
+Actually since we go top-down and split bottom-up, we need to handle the "find the parent" carefully. Standard implementations: either
+(a) recursive descent returning whether the child split, then insert the promoted key into the current node before descending; or
+(b) two-pass: find path, descend inserting, split as recursion unwinds.
+
+The clean way (used in most textbooks/CLRS): recursive function that descends; when it reaches a full leaf, split it and return the promoted key + the split node; the parent then inserts the promoted key and its other child accordingly. Let me write this carefully.
+
+A clean implementation:
+
+```python
+class Node:
+    def __init__(self, leaf):
+        self.leaf = leaf
+=====
