@@ -1203,7 +1203,7 @@ slower, plateau from ~270 s: the same shape as the decode soak. Medians, cool = 
      ~0.7 ms if it matched.
   The experts (10.8 ms hot) have the largest gap to memory speed, but patch 0021 already took the cheap part.
 
-## 2026-12-09: Q2_K head kernel without integer conversion (bench/q2k-kernel.diff) -- faster head, FAILED the end-to-end A/B, not adopted; repeat pending
+## 2026-12-09: Q2_K head kernel without integer conversion (bench/q2k-kernel.diff) -- faster head, FAILED the end-to-end A/B twice, not adopted
 
 A masked 2-bit field read as a half is a subnormal, q x 2^(bit - 24) exactly, so one 32-bit AND unpacks two weights and the int -> float conversion goes away.
 `GGML_METAL_PREP=Q2K_INT_DECODE=1` restores the old kernel. 8 or 16 rows per simdgroup are slower than 4.
@@ -1223,3 +1223,9 @@ A masked 2-bit field read as a half is a subnormal, q x 2^(bit - 24) exactly, so
   Other matmuls +0.09, se 0.38: no sign that a faster head slows the rest, but a loss of up to ~0.8 ms is not excluded. Total -1.32, se 0.44, 6 of 6.
 - **The two hot results contradict each other** (+0.78 vs -1.32 ms) and this is unexplained. Real decode also runs the small ops, the CPU re-score and at ~3x the
   memory. Not adopted until `bench/q2k-repeat.sh` (fresh boot, 12 hot pairs, same rules) settles it; report it together with the failed run.
+- **Fresh-boot repeat (`q2k-repeat.sh`, `bench/results/q2k-repeat-2026-12-09-2128`; 0 swap throughout, level 13-14, same binaries and rules): failed again.** Cool 35.52 (34.91-35.94) ->
+  35.08 (34.30-35.37), ranges overlap. Hot: new faster in 6 of 12 pairs (rule: 10), mean -0.34 ms, se 0.25. All 18 hot pairs of both runs: mean +0.03 ms.
+  The cool medians agree (-0.62, -0.44 ms, close to the -0.47 of the head alone); the 1.4 ms the op mix saves hot does not show up in real decode. Cause unknown.
+  **Dropped.** An op-mix saving when hot is not evidence of a decode saving; the other kernel targets above need an in-situ measurement first.
+- **Limits of this hot A/B**: each arm restarts the server, neighbouring runs of one arm differ by up to ~1.5 ms, and speed still drifts 43 -> 46 ms after the 8 min soak.
+- **Server CPU per token is not a throttle stage**: this run shows 9-10 ms at thermal 0 and 4.6 ms at thermal 1, switching between requests of one server.
