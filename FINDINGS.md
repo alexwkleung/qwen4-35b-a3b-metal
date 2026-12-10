@@ -1276,4 +1276,17 @@ Corrects "no clear speed link" above. Hypothesis, untested: macOS places the dec
 
 Served engine and config, 45,000 tokens + checkpoints: 501 MiB, save 1.24 s, restore 0.13-0.34 s (file still in the page cache), against 234 s to process them. Memory level 12 -> min 11, 0 swap.
 Top-20 logprobs of 16 greedy tokens bit-identical to the live state for an append, a rewind through a saved checkpoint, and after a 5k side conversation. Ceiling 4.2% of model time.
-Not built: the server would save when a request shares almost no prefix with the slot, and restore when a later one matches the saved tokens better.
+The automatic version is the next section.
+
+## 2026-12-10: automatic slot swap passes (bench/slot-swap.diff, `LLAMA_SLOT_SWAP=<dir>`; not yet in the served engine)
+
+Saves the slot when a request shares < 1,024 tokens with a conversation of >= 8,192; restores the saved conversation that a request continues. 4 files, oldest dropped first, mode 0600, deleted after
+a restore and at a normal stop, stale ones at startup; no save under 10 GiB free disk. Skipped with mtmd, LoRA or `cache_prompt: false`.
+
+- `bench/swap-replay.sh`, 44k main conversation, 3 subagents (3 requests each) in a row, then the next turn: **44,704 -> 1,042 prompt tokens, 264.6 -> 10.1 s**. Save 3.1 s (870 MiB with 8 checkpoints),
+  restore 0.8 s. cache_n and top-20 logprobs equal an uninterrupted run on all 4 main requests (32/32 steps), a shed included; re-reading from 0 instead differs on 16 of 24 (batch split).
+  Min memory level 6 in all three arms (the machine was already ~3.3 GB into swap).
+- `bench/swap-edge.sh`: 4 subagents taking turns all restore, and so does the main conversation; a file cut in the state or in the checkpoints is detected, the prompt processed again, logprobs equal to
+  a fresh server's; files of a `kill -9` are gone once the next server is up. Run 1 failed one check: a subagent of 8,068 tokens is under the save minimum (test error; sizes raised, all rerun).
+- Limits: 5+ long subagents without a main turn push the main conversation out (one full re-read, as before). No checksum: a file altered without changing its length would not be noticed.
+  Ceiling from real logs 4.2% of model time.

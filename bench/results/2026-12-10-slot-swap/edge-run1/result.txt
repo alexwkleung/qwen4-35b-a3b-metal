@@ -1,0 +1,65 @@
+30ea661da3f00b43a96b19e0333469b734e96880  /Users/alex/git/llama.cpp-q4ovl/arms/server-swap2
+  main                         cache_n      0  prompt_n   9144    36.7 s
+  sub0 first                   cache_n      0  prompt_n   8061    41.0 s
+  sub1 first                   cache_n      0  prompt_n   8600    53.7 s
+  sub2 first                   cache_n      0  prompt_n   9537    55.9 s
+  sub3 first                   cache_n      0  prompt_n   9670    55.7 s
+  sub0 round 0                 cache_n      0  prompt_n   8788    49.9 s
+  sub1 round 0                 cache_n   8596  prompt_n    779     6.5 s
+  sub2 round 0                 cache_n   9533  prompt_n    673     5.7 s
+  sub3 round 0                 cache_n   9666  prompt_n    722     5.7 s
+  sub0 round 1                 cache_n   8784  prompt_n    819     6.3 s
+  sub1 round 1                 cache_n   9371  prompt_n    800     6.4 s
+  sub2 round 1                 cache_n  10202  prompt_n    753     6.3 s
+  sub3 round 1                 cache_n  10384  prompt_n    707     5.9 s
+FAIL 4 interleaved subagents all restored
+  main return                  cache_n   9129  prompt_n    835     6.7 s
+PASS main restored after them
+PASS at most 4 files (4)
+  sub0                         cache_n   9599  prompt_n    861     6.7 s
+  main, state cut in half      cache_n      0  prompt_n  10794    69.1 s
+    447 MiB -> 20 MiB
+PASS state cut in half: processed again
+  sub0                         cache_n  10456  prompt_n    807     7.1 s
+  main, checkpoints cut off    cache_n      0  prompt_n  11574    70.3 s
+    453 MiB -> 443 MiB
+PASS checkpoints cut off: processed again
+  sub0                         cache_n  11259  prompt_n    784     7.4 s
+PASS kill -9 leaves files (4)
+  fresh server                 cache_n      0  prompt_n  10794    63.3 s
+PASS case 0: logprobs identical to a fresh server, 8/8
+PASS leftover files cleared at the first request
+  fresh server                 cache_n      0  prompt_n  11574    70.9 s
+PASS case 1: logprobs identical to a fresh server, 8/8
+PASS leftover files cleared at the first request
+FAILED
+slot swap: saved 9151 tokens, 379 MiB in 1030 ms
+slot swap: saved 8607 tokens, 312 MiB in 716 ms
+slot swap: saved 9544 tokens, 318 MiB in 740 ms
+slot swap: saved 9677 tokens, 319 MiB in 677 ms
+slot swap: saved 8795 tokens, 439 MiB in 1222 ms
+slot swap: restored 8607 tokens in 228 ms
+slot swap: saved 9382 tokens, 443 MiB in 921 ms
+slot swap: restored 9544 tokens in 230 ms
+slot swap: saved 10213 tokens, 449 MiB in 691 ms
+slot swap: restored 9677 tokens in 234 ms
+slot swap: saved 10395 tokens, 450 MiB in 716 ms
+slot swap: restored 8795 tokens in 310 ms
+slot swap: saved 9610 tokens, 571 MiB in 951 ms
+slot swap: restored 9382 tokens in 315 ms
+slot swap: saved 10178 tokens, 575 MiB in 824 ms
+slot swap: restored 10213 tokens in 340 ms
+slot swap: saved 10962 tokens, 581 MiB in 948 ms
+slot swap: restored 10395 tokens in 322 ms
+slot swap: saved 11098 tokens, 582 MiB in 862 ms
+slot swap: restored 9151 tokens in 276 ms
+slot swap: saved 9971 tokens, 448 MiB in 708 ms
+slot swap: restored 9610 tokens in 465 ms
+slot swap: saved 10467 tokens, 577 MiB in 980 ms
+slot swap: restore failed (cannot read the saved state), processing the prompt again
+slot swap: saved 10801 tokens, 453 MiB in 1132 ms
+slot swap: restored 10467 tokens in 446 ms
+slot swap: saved 11270 tokens, 583 MiB in 1028 ms
+slot swap: restored 10801 tokens in 267 ms
+slot swap: saved 11581 tokens, 522 MiB in 1094 ms
+slot swap: restored 11270 tokens in 418 ms
