@@ -1278,7 +1278,7 @@ Served engine and config, 45,000 tokens + checkpoints: 501 MiB, save 1.24 s, res
 Top-20 logprobs of 16 greedy tokens bit-identical to the live state for an append, a rewind through a saved checkpoint, and after a 5k side conversation. Ceiling 4.2% of model time.
 The automatic version is the next section.
 
-## 2026-12-10: automatic slot swap passes (bench/slot-swap.diff, `LLAMA_SLOT_SWAP=<dir>`; not yet in the served engine)
+## 2026-12-10: automatic slot swap passes (patch 0024, `LLAMA_SLOT_SWAP=<dir>`, served since 2026-12-10)
 
 Saves the slot when a request shares < 1,024 tokens with a conversation of >= 8,192; restores the saved conversation that a request continues. 4 files, oldest dropped first, mode 0600, deleted after
 a restore and at a normal stop, stale ones at startup; no save under 10 GiB free disk. Skipped with mtmd, LoRA or `cache_prompt: false`.
@@ -1290,3 +1290,4 @@ a restore and at a normal stop, stale ones at startup; no save under 10 GiB free
   a fresh server's; files of a `kill -9` are gone once the next server is up. Run 1 failed one check: a subagent of 8,068 tokens is under the save minimum (test error; sizes raised, all rerun).
 - Limits: 5+ long subagents without a main turn push the main conversation out (one full re-read, as before). No checksum: a file altered without changing its length would not be noticed.
   Ceiling from real logs 4.2% of model time.
+- Served build (patch series 0001-0024) re-run: launcher smoke test (`bench/swap-launcher.sh`), the 44k replay (main turns 32/32 steps identical) and all edge cases pass; `edge/result.txt` is that run.

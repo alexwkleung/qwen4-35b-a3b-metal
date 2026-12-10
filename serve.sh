@@ -21,6 +21,8 @@
 #   CKPT=1     checkpoints at tool/assistant message starts (patch 0002): fewer re-prefilled tokens when an agent
 #              harness drops older tool results. CKPT_N of them (default 8, 63 MiB each: a 42-turn replay re-prefills
 #              10.2% fewer prompt tokens than 4, 12 only 1.4% more). Default on.
+#   SLOT_SWAP=0  do not save a long conversation to the SSD when an unrelated request (e.g. a subagent) replaces it (patch
+#              0024). Up to 4 files, ~0.3-0.9 GiB each, in the macOS per-user temp folder; deleted when the server stops.
 #   THINK=0    reasoning off (reasoning_effort=off) + the card's non-thinking sampler.
 #   EFFORT     low|high|xhigh (template default: high). Anything else makes the template raise.
 #   FA_MMA=0   QSA prefill attention on the vec kernel instead of patch 0009's simdgroup-matrix kernel.
@@ -48,6 +50,9 @@ KVQ="${KVQ:-q4_0}"; KV=(); case "$KVQ" in 0) ;; 1) KV=(-ctk q8_0 -ctv q8_0) ;; *
 if [ "${CKPT:-1}" = 1 ]; then
   export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS="${CKPT_N:-8}"
   export LLAMA_CKPT_PIN="${LLAMA_CKPT_PIN:-1}"   # patch 0023: cheaper harness sheds; 0 = off
+fi
+if [ "${SLOT_SWAP:-1}" = 1 ]; then
+  SWAPD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-slot-swap"; mkdir -p -m 700 "$SWAPD" && export LLAMA_SLOT_SWAP="$SWAPD"
 fi
 if [ "${THINK:-1}" = 0 ]; then
   EFF=(--chat-template-kwargs '{"reasoning_effort":"off","enable_thinking":false}')

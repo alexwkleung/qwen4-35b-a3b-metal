@@ -1,6 +1,23 @@
+From 357785679fde569941d5acfb8965cc00eea12249 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Thu, 10 Dec 2026 01:40:14 -0700
+Subject: [PATCH] server : LLAMA_SLOT_SWAP=<dir> saves a long conversation
+ before an unrelated request replaces it
+
+With one slot, a harness subagent overwrites the main conversation, which is then processed again from 0. Save it (state, checkpoints) to a file
+first and restore it when a request continues it. 4 files, oldest dropped first, owner-only, deleted after a restore, at exit, and at startup if stale;
+no save under 10 GiB free disk. Return to a 44k conversation after 3 subagents: 265 -> 10 s, logprobs identical to an uninterrupted run.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tools/server/server-context.cpp | 150 ++++++++++++++++++++++++++++++++
+ 1 file changed, 150 insertions(+)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 8796c16..b2f35e7 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -56,6 +56,8 @@
+@@ -56,6 +56,8 @@ static bool ckpt_pin() {
  #include <exception>
  #include <memory>
  #include <filesystem>
@@ -9,7 +26,7 @@
  #include <random>
  #include <utility>
  #include <fstream>
-@@ -1243,6 +1245,9 @@
+@@ -1243,6 +1245,9 @@ private:
      int64_t t_last_load_progress_ms = 0;
  
      void destroy() {
@@ -19,7 +36,7 @@
          spec.reset();
          spec_init.reset();
  
-@@ -1724,6 +1729,8 @@
+@@ -1724,6 +1729,8 @@ private:
          }
          SRV_TRC("%s", "for more info see https://github.com/ggml-org/llama.cpp/pull/16391\n");
  
@@ -28,12 +45,10 @@
          if (params_base.n_ctx_checkpoints > 0) {
              SRV_TRC("context checkpoints enabled, max = %d, min spacing = %d\n",
                      params_base.n_ctx_checkpoints, params_base.checkpoint_min_step);
-@@ -3091,6 +3098,148 @@
-         }
-         SLT_INF(slot, "restored the draft state (%.3f MiB) from '%s'\n", (float) n_read / 1024 / 1024, filepath.c_str());
+@@ -3093,6 +3100,148 @@ private:
          return n_read;
-+    }
-+
+     }
+ 
 +    // LLAMA_SLOT_SWAP=<dir>: a request that shares almost nothing with a long conversation in the slot (e.g. a harness
 +    // subagent) would overwrite it. Write that conversation to a file first, read it back when a request continues it. Local patch.
 +    struct swap_entry {
@@ -174,10 +189,12 @@
 +                break;
 +            }
 +        }
-     }
- 
++    }
++
      // returns false to decline the task, it is offered again after the decode is done
-@@ -3164,6 +3313,7 @@
+     bool process_single_task(server_task && task, bool is_yielding) {
+         // while yielding, an encode / decode is running and only reading the server state is safe
+@@ -3164,6 +3313,7 @@ private:
                      if (plan.update_cache && prompt_cache) {
                          update_prompt_cache(*slot, task);
                      }
@@ -185,3 +202,6 @@
  
                      if (task.is_parent()) {
                          if (!launch_slots_with_parent_task(*slot, child_slots, std::move(task))) {
+-- 
+2.50.1 (Apple Git-155)
+
