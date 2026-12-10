@@ -7,7 +7,7 @@ sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This reci
 The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
 possible.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 19 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 24 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
