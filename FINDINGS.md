@@ -1240,7 +1240,7 @@ Engine timings in reika's debug logs, Qwen4 sessions since 12-05 (`bench/reika-r
 | **spread, 4 checkpoints** (4 sessions) | **63%** (6.6 of 10.4 h) | 241, **9654 / 9854, 68.6** | **44.4%** | 19, 215, 14 |
 | spread, 8 checkpoints | 46% (0.7 h, 1-3 short sessions) | none occurred | -- | none |
 
-- **Cause (from the code; not yet reproduced live)**: after its first shed reika ends each request with a temporary note (a user message) that is gone next round, so the
+- **Cause (reproduced live, next section)**: after its first shed reika ends each request with a temporary note (a user message) that is gone next round, so the
   next request must restore to the note's start. The server checkpoints there, then again 4 tokens before the prompt's end. Spread eviction removes the most crowded
   checkpoint, which is the one at the note. The logs show the same old restore point (e.g. 34,114) used for 10 rounds in a row while the prompt grows to 55k.
 - The 42-turn replay that justified 0015 (-36% prompt tokens) had no such notes. In real sheds it helped little: 14 of 19 still restored from 0.
@@ -1252,4 +1252,27 @@ Engine timings in reika's debug logs, Qwen4 sessions since 12-05 (`bench/reika-r
 `bench/threads-cool.sh`, 4 servers x 3 requests per arm: median CPU 7.3 ms/token default, 7.1 `-t 1` (prefill -3%), 6.8 `-t 2 --poll 0`; gate was -2 ms. Hot A/B not run.
 Across all arms, requests at ~4.6-6 ms CPU decode 0.8-1.3 ms faster than those at ~8-10 (2nd request 34.88-34.97 vs 35.62-36.21, 3rd 34.79-35.09 vs 35.48-35.63: no overlap).
 Corrects "no clear speed link" above. Hypothesis, untested: macOS places the decode thread on efficiency cores; a higher thread QoS would test it.
+- **Corrections**: "re-read" above = previous prompt + reply - cache_n, so it includes the old note (~350 tokens, discarded, not re-read). 12 of the 735 note turns are not note costs but
+  returns from a side conversation (6-10 requests, consistent with a reika subagent) that replaced the only slot: 41-53k tokens, 271-377 s each, 4.2% of model time.
 
+## 2026-12-10: replay with trailing notes and sheds; pinned checkpoints pass (bench/ckpt-pin.diff, not yet in the served engine)
+
+`bench/note-replay.sh`: 60 requests with one real session's prompt sizes (filler text), 3 sheds, 30 note turns, 8 checkpoints; tokens re-read:
+
+| | note turns: median / total | 3 sheds | all prompt tokens |
+|---|---|---|---|
+| oldest first (`LLAMA_CKPT_SPREAD=0`, served since 12-09) | 276 / 8,370 | 106,579 | 206,420 |
+| spread (the regression) | **3,154 / 111,319** | 98,543 | 301,333 |
+| spread, note checkpoint protected (`=2`) | 276 / 8,370 | 98,543 | 198,384 |
+| **oldest first + `LLAMA_CKPT_PIN=1`** | 276 / 8,370 | **87,247 (-18%)** | **187,088 (-9.4%)** |
+
+- Pins = two checkpoints kept out of eviction: where the first assistant message starts, and the first unchanged message after the last shed's changed ones. Rule set beforehand: notes
+  <= 8,370, sheds <= 90,600. All three sheds restored at a pin, within 18 tokens of the change. The replay's change points (6.2-6.7k) are earlier than real ones (mean 12.4k).
+- Real logs (`bench/shed-estimate.py`, 89 sheds): task pin 2.8% of model time, + previous change point 3.6%, ideal 5.4%. Verdict = the same log check after real sessions.
+- The first version pinned a position no request ever checkpointed (found in review, before its test): the first request must checkpoint at its generation prompt.
+
+## 2026-12-10: a conversation can go to the SSD and back exactly (bench/slot-swap.sh) -- worth building for side conversations
+
+Served engine and config, 45,000 tokens + checkpoints: 501 MiB, save 1.24 s, restore 0.13-0.34 s (file still in the page cache), against 234 s to process them. Memory level 12 -> min 11, 0 swap.
+Top-20 logprobs of 16 greedy tokens bit-identical to the live state for an append, a rewind through a saved checkpoint, and after a 5k side conversation. Ceiling 4.2% of model time.
+Not built: the server would save when a request shares almost no prefix with the slot, and restore when a later one matches the saved tokens better.
