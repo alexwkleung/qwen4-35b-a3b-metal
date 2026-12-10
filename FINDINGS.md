@@ -1229,3 +1229,27 @@ A masked 2-bit field read as a half is a subnormal, q x 2^(bit - 24) exactly, so
   **Dropped.** An op-mix saving when hot is not evidence of a decode saving; the other kernel targets above need an in-situ measurement first.
 - **Limits of this hot A/B**: each arm restarts the server, neighbouring runs of one arm differ by up to ~1.5 ms, and speed still drifts 43 -> 46 ms after the 8 min soak.
 - **Server CPU per token is not a throttle stage**: this run shows 9-10 ms at thermal 0 and 4.6 ms at thermal 1, switching between requests of one server.
+
+## 2026-12-09: REGRESSION from spread checkpoint eviction (patches 0015/0016) in real reika sessions; prefill is ~half of model time, not 15%
+
+Engine timings in reika's debug logs, Qwen4 sessions since 12-05 (`bench/reika-reread.py`). Re-read = tokens the server had already processed or generated:
+
+| | prefill share of model time | note turns: n, median / mean re-read, mean s | their share | sheds: n, mean s, restored from 0 |
+|---|---|---|---|---|
+| oldest-first, 4 checkpoints | 42% (10.8 of 25.6 h) | 735, 620 / 1451, 10.7 | 8.5% | 70, 247, 70 |
+| **spread, 4 checkpoints** (4 sessions) | **63%** (6.6 of 10.4 h) | 241, **9654 / 9854, 68.6** | **44.4%** | 19, 215, 14 |
+| spread, 8 checkpoints | 46% (0.7 h, 1-3 short sessions) | none occurred | -- | none |
+
+- **Cause (from the code; not yet reproduced live)**: after its first shed reika ends each request with a temporary note (a user message) that is gone next round, so the
+  next request must restore to the note's start. The server checkpoints there, then again 4 tokens before the prompt's end. Spread eviction removes the most crowded
+  checkpoint, which is the one at the note. The logs show the same old restore point (e.g. 34,114) used for 10 rounds in a row while the prompt grows to 55k.
+- The 42-turn replay that justified 0015 (-36% prompt tokens) had no such notes. In real sheds it helped little: 14 of 19 still restored from 0.
+- 8 checkpoints do not remove the cause; unmeasured on note turns.
+- **Fix to build**: never evict a checkpoint the current request created while an older one exists. Until then `CKPT_SPREAD=0` gives the first row's behaviour.
+
+## 2026-12-09: CPU threads / polling: no effect (gate failed), but the server's CPU level tracks speed
+
+`bench/threads-cool.sh`, 4 servers x 3 requests per arm: median CPU 7.3 ms/token default, 7.1 `-t 1` (prefill -3%), 6.8 `-t 2 --poll 0`; gate was -2 ms. Hot A/B not run.
+Across all arms, requests at ~4.6-6 ms CPU decode 0.8-1.3 ms faster than those at ~8-10 (2nd request 34.88-34.97 vs 35.62-36.21, 3rd 34.79-35.09 vs 35.48-35.63: no overlap).
+Corrects "no clear speed link" above. Hypothesis, untested: macOS places the decode thread on efficiency cores; a higher thread QoS would test it.
+
