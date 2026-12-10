@@ -1291,3 +1291,27 @@ a restore and at a normal stop, stale ones at startup; no save under 10 GiB free
 - Limits: 5+ long subagents without a main turn push the main conversation out (one full re-read, as before). No checksum: a file altered without changing its length would not be noticed.
   Ceiling from real logs 4.2% of model time.
 - Served build (patch series 0001-0024) re-run: launcher smoke test (`bench/swap-launcher.sh`), the 44k replay (main turns 32/32 steps identical) and all edge cases pass; `edge/result.txt` is that run.
+
+## 2026-12-10: where the power goes in a hot real session -- CPU, charging and screen drawing are not levers (closed)
+
+`sudo powermetrics --samplers cpu_power,gpu_power,thermal,tasks -i 5000 -n 12`, twice, during a real reika session on the served config (n=2 captures of 60 s, one session;
+decode ms/token was not recorded for the same minutes):
+
+| | capture 1 | capture 2 |
+|---|---|---|
+| thermal pressure | Heavy 7 / Moderate 5 of 12 samples | not sampled |
+| GPU power | 3.4-5.0 W | 2.9-4.2 W |
+| CPU power | 0.34-1.40 W | not sampled |
+| GPU active frequency (max state 1398 MHz) | 774-943 MHz | 661-872 MHz |
+| GPU idle residency | 0-14% (10 of 12 samples under 6%) | 0.7-1.9% |
+
+- **Real sessions throttle deeper than `heat-check.sh` reproduces**: that bench saw thermal "fair" and +28% decode; here pressure is Moderate/Heavy and the GPU runs at about 50-65% of its top clock.
+- **CPU is not where the heat is**: under 1.5 W against 3-5 W for the GPU. Thread count, polling and thread QoS cannot free heat budget (QoS could still change latency; the 12-09 hypothesis stays untested).
+- **Charging**: battery held at 80%, AC attached, not charging. Not a heat source here.
+- **Other processes**: llama-server ~0.2 core; iTerm2 0.12-0.30, WindowServer 0.14-0.23, Nori ~0.09, reika (node) ~0.04-0.10, plus Chrome and Spotlight workers. More CPU time than the server, but inside that < 1.5 W.
+- **Screen drawing takes ~3-4% of the GPU**: Activity Monitor, same session: llama-server 91.2% GPU (56:34 GPU time), WindowServer 2.9% (1:29), Nori Helper 0.9% (0:31), iTerm2 0.0%
+  (under 1 s). Reducing reika's redraw rate or changing iTerm2's renderer is worth 1-2% at most. Not pursued.
+- `powermetrics --show-process-gpu` reports 0.00 GPU ms/s for every process on macOS 26.5.1, llama-server included; use Activity Monitor's "% GPU" column instead.
+- Low Power Mode was off; still unmeasured. `EFFORT=low` was declined by the user on quality grounds, not measured.
+
+With the kernel, thread and speculation work above, this leaves no software lever for the sustained regime except processing fewer tokens (patches 0023/0024); the rest is heat removal.
