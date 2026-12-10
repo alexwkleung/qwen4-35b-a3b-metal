@@ -4,6 +4,9 @@ A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 wi
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
 sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
 
+The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
+possible.
+
 - **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 19 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
@@ -34,8 +37,12 @@ and server flags), interleaved stock / recipe / recipe / stock on a freshly rebo
 | stock llama.cpp + unsloth's file | 23.3–23.4 t/s | 227–235 t/s | 22.6–22.7 t/s | 187–191 t/s | 80 s |
 | **this recipe** | **25.0–25.1 t/s (+7%)** | **246 t/s (+7%)** | **24.0–24.2 t/s (+6%)** | **208 t/s (+10%)** | **74 s** |
 
-Upstream llama.cpp already runs this model well, so the gains are modest. They come from the changes in the next
-table. This comparison (2026-12-06, both arms at ub 512) predates the two-stage head (patch 0010), ub 1024, patch 0018 and
+Upstream llama.cpp already runs this model well. The speed gains here are modest, and speed is not the main aim.
+The recipe goes for the smallest footprint that stays stable through long agent sessions on a 16 GB fanless
+machine, while staying as close to vanilla as possible. Unsloth's weights are unchanged except for how they're
+stored. Every patch on by default must give exact or bit-identical output, or KL at the rounding floor. Changes that
+cost quality for speed were rejected (the Q4_K head, lossy checkpoints, every speculative decoder). The speed
+changes are in the next table. This comparison (2026-12-06, both arms at ub 512) predates the two-stage head (patch 0010), ub 1024, patch 0018 and
 patches 0021-0022, whose gains come on top; the depth sweep below (2026-12-08) predates only patches 0021-0022. It was not re-run against stock.
 
 Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
