@@ -1202,3 +1202,24 @@ slower, plateau from ~270 s: the same shape as the decode soak. Medians, cool = 
   3. Q8_0 shared-expert down (512 -> 2048), 1.40 ms vs 0.73 for the same bytes in the 2048 -> 512 shape: short rows, the problem patch 0005 fixed for Q4_K.
      ~0.7 ms if it matched.
   The experts (10.8 ms hot) have the largest gap to memory speed, but patch 0021 already took the cheap part.
+
+## 2026-12-09: Q2_K head kernel without integer conversion (bench/q2k-kernel.diff) -- faster head, FAILED the end-to-end A/B, not adopted; repeat pending
+
+A masked 2-bit field read as a half is a subnormal, q x 2^(bit - 24) exactly, so one 32-bit AND unpacks two weights and the int -> float conversion goes away.
+`GGML_METAL_PREP=Q2K_INT_DECODE=1` restores the old kernel. 8 or 16 rows per simdgroup are slower than 4.
+
+- **Output**: 248,320 of 248,320 logits identical on a random input (control: scaling one term by 1 + 2^-20 changes 96% of them); through the model without the
+  exact re-score, 6 prompts, 590 of 590 steps with the same top 20 and zero logprob difference. MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209, both kernels.
+- **Head alone, cool** (`opsoak/headmv`): 2.29 -> 1.82 ms, 73 -> 92 GB/s.
+- **End to end** (`q2k-ab.sh`; rules set before the run), ms/token:
+
+| | old | new | rule | |
+|---|---|---|---|---|
+| cool, 6 per arm | 36.50 (36.01-37.26) | 35.88 (34.92-36.37) | ranges do not overlap | failed |
+| hot, 6 per arm | 44.8 | 45.8 | new wins >= 5 of 6 pairs | failed: 1 of 6, mean +0.78, se 0.30 |
+
+  Hot runs drifted from 42 to 46 ms during the test, 2.6 GB swap at the end.
+- **Op mix, hot** (`opsoak/q2k-hot.sh`, run afterwards to explain this; 5 min soak, same binary, 60 s per arm, 6 pairs): head 4.06 -> 2.66 ms (mean -1.41, se 0.06, 6 of 6).
+  Other matmuls +0.09, se 0.38: no sign that a faster head slows the rest, but a loss of up to ~0.8 ms is not excluded. Total -1.32, se 0.44, 6 of 6.
+- **The two hot results contradict each other** (+0.78 vs -1.32 ms) and this is unexplained. Real decode also runs the small ops, the CPU re-score and at ~3x the
+  memory. Not adopted until `bench/q2k-repeat.sh` (fresh boot, 12 hot pairs, same rules) settles it; report it together with the failed run.

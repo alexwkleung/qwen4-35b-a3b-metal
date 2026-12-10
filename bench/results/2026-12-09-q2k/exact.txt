@@ -1,0 +1,1 @@
+exact-cur.json vs exact-q2k.json: identical text 6/6; steps compared 590; same top-20 set 590/590; worst |logprob gap diff| over same-set steps 0.00e+00; diverged at []

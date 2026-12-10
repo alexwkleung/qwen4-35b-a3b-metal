@@ -1,0 +1,16 @@
+1-old    head 3.81  other matmuls 31.84  total 35.65  alu 0.899  mem 1.167
+2-new    head 2.53  other matmuls 32.14  total 34.67  alu 0.909  mem 1.168
+3-new    head 2.73  other matmuls 34.26  total 36.99  alu 0.833  mem 1.157
+4-old    head 4.04  other matmuls 33.20  total 37.24  alu 0.790  mem 1.153
+5-old    head 4.38  other matmuls 35.24  total 39.62  alu 0.827  mem 1.157
+6-new    head 2.70  other matmuls 33.80  total 36.50  alu 0.807  mem 1.155
+7-new    head 2.69  other matmuls 33.80  total 36.49  alu 0.803  mem 1.157
+8-old    head 4.08  other matmuls 33.16  total 37.23  alu 0.933  mem 1.171
+9-old    head 4.10  other matmuls 33.25  total 37.35  alu 0.794  mem 1.151
+10-new   head 2.60  other matmuls 32.65  total 35.25  alu 0.934  mem 1.169
+11-new   head 2.63  other matmuls 32.89  total 35.52  alu 0.929  mem 1.171
+12-old   head 3.94  other matmuls 32.30  total 36.24  alu 0.926  mem 1.169
+old median head 4.06 other 33.18 total 37.24
+new median head 2.66 other 33.34 total 36.00
+
+[exited with code 0]

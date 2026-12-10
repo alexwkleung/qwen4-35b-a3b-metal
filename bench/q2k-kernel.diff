@@ -1,0 +1,127 @@
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -1156,8 +1156,8 @@
+             } break;
+         case GGML_TYPE_Q2_K:
+             {
+-                nsg = N_SG_Q2_K;
+-                nr0 = N_R0_Q2_K;
++                nsg = ggml_metal_prep_int("N_SG_Q2_K", N_SG_Q2_K);
++                nr0 = ggml_metal_prep_int("N_R0_Q2_K", N_R0_Q2_K);
+             } break;
+         case GGML_TYPE_Q3_K:
+             {
+@@ -1475,8 +1475,8 @@
+             } break;
+         case GGML_TYPE_Q2_K:
+             {
+-                nsg = N_SG_Q2_K;
+-                nr0 = N_R0_Q2_K;
++                nsg = ggml_metal_prep_int("N_SG_Q2_K", N_SG_Q2_K);
++                nr0 = ggml_metal_prep_int("N_R0_Q2_K", N_R0_Q2_K);
+             } break;
+         case GGML_TYPE_Q3_K:
+             {
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -54,8 +54,12 @@
+ #define N_R0_NVFP4 2
+ #define N_SG_NVFP4 2
+ 
++#ifndef N_R0_Q2_K
+ #define N_R0_Q2_K 4
++#endif
++#ifndef N_SG_Q2_K
+ #define N_SG_Q2_K 2
++#endif
+ 
+ #define N_R0_Q3_K 2
+ #define N_SG_Q3_K 2
+--- a/ggml/src/ggml-metal/kernels/mul_mv.metal
++++ b/ggml/src/ggml-metal/kernels/mul_mv.metal
+@@ -1277,6 +1277,7 @@
+     device const block_q2_K * x = (device const block_q2_K *) (src0 + offset0);
+     device const float      * y = (device const float      *) (src1 + offset1);
+ 
++#ifdef Q2K_INT_DECODE
+     float yl[32];
+     float sumf[nr0]={0.f};
+ 
+@@ -1329,7 +1330,77 @@
+ 
+         y4 += 4 * QK_K;
+     }
++#else
++    // a masked 2-bit field, read as a half, is a subnormal: q * 2^(bit position - 24), exactly. So one 32-bit AND unpacks two
++    // weights and no integer conversion is needed; same sums as the integer version up to powers of two.
++    // only the 10 mantissa bits qualify, hence the shift by 6 for the upper 3 fields
++    float sumf[nr0]={0.f};
+ 
++    const short ix = tiisg/8;  // 0...3
++    const short it = tiisg%8;  // 0...7
++    const short iq = it/4;     // 0 or 1
++    const short ir = it%4;     // 0...3
++    const short sh = 8*(ir/2); // scales: low or high byte of each 16-bit pair
++
++    device const float * y4 = y + ix * QK_K + 128 * iq + 8 * ir;
++
++    for (int ib = ix; ib < nb; ib += 4) {
++        // [k][i]: 32-weight column k, weights 4*i + (0, 2) in e (even), 4*i + (1, 3) in o (odd)
++        float2 ye[4][2];
++        float2 yo[4][2];
++        float4 sumy;
++        FOR_UNROLL (short k = 0; k < 4; ++k) {
++            const float4 y0 = float4(y4[32*k + 0], y4[32*k + 1], y4[32*k + 2], y4[32*k + 3]);
++            const float4 y1 = float4(y4[32*k + 4], y4[32*k + 5], y4[32*k + 6], y4[32*k + 7]);
++            ye[k][0] = y0.xz; yo[k][0] = y0.yw;
++            ye[k][1] = y1.xz; yo[k][1] = y1.yw;
++            const float4 t = y0 + y1;
++            sumy[k] = t.x + t.y + t.z + t.w;
++        }
++
++        device const uint * sc = (device const uint *)x[ib].scales + 2*iq;
++        device const uint * qs = (device const uint *)x[ib].qs + 8*iq + 2*ir;
++        device const half * dh = &x[ib].d;
++
++        FOR_UNROLL (short row = 0; row < nr0; row++) {
++            float4 acc1 = 0.f;
++            float4 acc2 = 0.f;
++            FOR_UNROLL (short i = 0; i < 2; ++i) {
++                const uint u = qs[i];
++                const uint v = u >> 6;
++#define Q2_F(w, m) float2(as_type<half2>((w) & (m)))
++#define Q2_ACC(a, yy, w, m) { const float2 q = Q2_F(w, m); a = fma(yy.x, q.x, a); a = fma(yy.y, q.y, a); }
++                Q2_ACC(acc1[0], ye[0][i], u, 0x00030003u)
++                Q2_ACC(acc1[1], ye[1][i], u, 0x000c000cu)
++                Q2_ACC(acc1[2], ye[2][i], u, 0x00300030u)
++                Q2_ACC(acc1[3], ye[3][i], u, 0x00c000c0u)
++                Q2_ACC(acc2[0], yo[0][i], u, 0x03000300u)
++                Q2_ACC(acc2[1], yo[1][i], v, 0x00300030u)
++                Q2_ACC(acc2[2], yo[2][i], v, 0x00c000c0u)
++                Q2_ACC(acc2[3], yo[3][i], v, 0x03000300u)
++#undef Q2_ACC
++#undef Q2_F
++            }
++
++            const uint s0 = sc[0] >> sh;
++            const uint s1 = sc[1] >> sh;
++            const float4 ss = float4(float2(as_type<half2>(s0 & 0x000f000fu)), float2(as_type<half2>(s1 & 0x000f000fu)));
++            const float4 sm = float4(float2(as_type<half2>(s0 & 0x00f000f0u)), float2(as_type<half2>(s1 & 0x00f000f0u)));
++
++            // per field: 1/4^k, and the odd sums carry 2^8 (k = 0) or 2^2 (k > 0, after the shift) more than the even ones
++            const float4 a = fma(acc2, float4(1.f/256.f, 1.f/4.f, 1.f/4.f, 1.f/4.f), acc1)*float4(1.f, 1.f/4.f, 1.f/16.f, 1.f/64.f);
++
++            sumf[row] += (dh[0]*0x1p48f)*dot(a, ss) - (dh[1]*0x1p20f)*dot(sumy, sm);
++
++            qs += args.nb01/4;
++            sc += args.nb01/4;
++            dh += args.nb01/2;
++        }
++
++        y4 += 4 * QK_K;
++    }
++#endif
++
+     device float * dst_f32 = (device float *) dst + (uint64_t)im*args.ne0*args.ne1 + (uint64_t)r1*args.ne0;
+ 
+     for (int row = 0; row < nr0 && first_row + row < args.ne0; ++row) {

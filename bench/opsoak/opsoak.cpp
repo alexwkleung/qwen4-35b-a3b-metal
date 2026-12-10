@@ -80,4 +80,5 @@ int main(int c, char ** v) {
         }
     }
     printf("MB"); for (auto & g : G) printf("\t%.1f", g.bytes/g.nops*g.ntok/1e6); printf("\n");
+    fflush(stdout); _Exit(0);   // skip the Metal device teardown, which asserts on buffers still alive
 }
