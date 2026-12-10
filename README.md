@@ -7,6 +7,21 @@ sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This reci
 The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
 possible.
 
+As a concept, this is early proof that a model of this caliber can do real agent work at this compression on a
+16 GB machine running at its limits. As of December 2026 it is the best model tested on this setup. It is not fast
+enough for interactive use, but when time is not a concern it is one of the least frustrating models to work with.
+In 28 real agent sessions in [reika](https://github.com/alexwkleung/reika) (1,759 turns, ~1.27M generated
+tokens), its repetition and reasoning-spiral detectors never fired. Not perfect, but it works.
+
+> [!IMPORTANT]
+> **Before you start.** This recipe uses the whole machine: about 12–13 GiB of memory is wired, and the fanless
+> chassis settles at ~20 t/s decode after a few minutes. A browser or other apps can stay open, but they can make
+> the system swap, and that thrashing costs another quarter to a third of the speed. It suits long, unattended agent
+> tasks more than quick back-and-forth. Decode is comfortable to read along with, but a long prompt is a wait: a cold
+> 60k-token prompt takes ~4.6 minutes, and an agent harness that drops old tool results makes the model re-read tens
+> of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
+> ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
+
 - **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 24 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
@@ -18,6 +33,11 @@ possible.
   own file. All files are published at
   [`alexwkleung/Qwen4-35B-A3B-Metal-GGUF`](https://huggingface.co/alexwkleung/Qwen4-35B-A3B-Metal-GGUF); the table is
   a mirror of unsloth's, byte-identical
+- **Harness**: real use, and the checkpoint measurements, ran through [reika](https://github.com/alexwkleung/reika), a
+  coding agent built for small local models (the speed and KL benchmarks use llama.cpp's own tools). The checkpoint
+  patches (0002, 0023, 0024) were tuned on its request pattern: one task message, older tool results dropped as the
+  context fills, a temporary note at the end of the prompt, and subagents between turns. Other harnesses benefit to
+  the extent they do the same; any OpenAI-compatible client works with the server.
 - **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
   were rejected
 
@@ -109,6 +129,10 @@ and llama.cpp's own source (code). Lower is better
   drafting (7–14% of tokens covered, no gain) and RadixArk's DFlash2 block drafter (slower at every draft length,
   1.7–2.5 tokens per pass on this 2-bit trunk, memory level ~14 → 3–5). Verifying several tokens at once is cheap
   here (one step + ~9.5 ms per extra token); what the drafters lack is acceptance.
+- **No looping observed in real use.** 28 agent sessions in the [reika](https://github.com/alexwkleung/reika)
+  harness (2026-12-05 to 12-10; 1,759 turns, ~1.27M generated tokens) at the served settings: its repetition and
+  reasoning-spiral detectors never fired. On the same harness they cut an expert-pruned Qwen3.6-35B-A3B 48 times in
+  1,986 turns. This is one harness and one user's work, so it says the failure is rare here, not impossible.
 - **KV cache q4_0** costs KL 0.0029 against f16 at 32k depth (q8_0: 0.0009), about 2% of the weights' own error,
   at the same decode speed.
 
