@@ -10,3 +10,4 @@ bench/iqmv/iqmv
 bench/coldread/coldread
 bench/results/*/*.trace
 bench/pleread/pleread
+bench/opsoak/opsoak

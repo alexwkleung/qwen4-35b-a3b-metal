@@ -1162,3 +1162,43 @@ checkpoint copies (~10-60 ms per turn) and graph build + allocation (~10-30 ms).
 - **The 4-token pass** exists so a checkpoint sits just before the end of the prompt. Dropping it would save under 0.1 s per turn, but one changed reply would
   then re-prefill the whole last tool result (~2.8 s at the median), so it stops paying if more than ~3% of turns diverge. Kept.
 - **Decode is ~85% of model time per turn** by the same estimate, so sustained decode speed is where the remaining time is.
+
+## 2026-12-09: which decode matmuls slow down when hot (bench/opsoak) -- arithmetic-heavy ones up to 1.65x, memory reads 1.05x
+
+`bench/opsoak`: real trunk weights (4.1 GiB, a subset of the expert layers), the decode matmul groups in decode's own proportions plus two controls, run
+without pausing for 8 min from thermal state 0, kernels serialized. The serialized profiler cannot do this: it idles the GPU between ops. Flat for ~150 s, then
+slower, plateau from ~270 s: the same shape as the decode soak. Medians, cool = first 2 min, hot = 285-411 s (`table.py`), one run:
+
+| group | MB/token | cool ms | hot ms | added ms | slowdown | GB/s cool -> hot |
+|---|---|---|---|---|---|---|
+| qkv_gate q4_K | 425 | 4.65 | 6.31 | +1.66 | 1.36x | 91 -> 67 |
+| head q2_K | 167 | 2.27 | 3.74 | +1.47 | 1.65x | 73 -> 45 |
+| exp g/u iq2_xxs | 104 | 1.98 | 3.09 | +1.11 | 1.56x | 52 -> 34 |
+| exp down iq2_xs | 58 | 1.64 | 2.56 | +0.91 | 1.55x | 35 -> 23 |
+| hc_up q4_K | 94 | 1.33 | 1.97 | +0.64 | 1.48x | 71 -> 48 |
+| exp g/u iq2_s | 43 | 1.28 | 1.84 | +0.56 | 1.44x | 34 -> 23 |
+| shexp down q8_0 | 45 | 0.89 | 1.40 | +0.51 | 1.57x | 50 -> 32 |
+| ssm_out q6_K | 206 | 2.42 | 2.90 | +0.48 | 1.20x | 85 -> 71 |
+| exp g/u iq2_xs | 39 | 0.81 | 1.23 | +0.43 | 1.53x | 48 -> 31 |
+| attn_q q6_K | 138 | 1.57 | 1.97 | +0.40 | 1.25x | 88 -> 70 |
+| exp down iq2_s | 22 | 0.73 | 1.09 | +0.36 | 1.49x | 29 -> 20 |
+| exp down iq3_xxs | 26 | 0.66 | 1.00 | +0.34 | 1.51x | 39 -> 26 |
+| shexp up q8_0 | 89 | 1.21 | 1.46 | +0.25 | 1.20x | 73 -> 61 |
+| hc_down q8_0 | 181 | 2.29 | 2.46 | +0.17 | 1.07x | 79 -> 74 |
+| attn_out q6_K | 69 | 0.85 | 1.01 | +0.17 | 1.19x | 81 -> 68 |
+| router bf16 | 42 | 0.61 | 0.67 | +0.06 | 1.10x | 69 -> 62 |
+| CTL alu | 45 | 0.50 | 0.75 | +0.25 | 1.50x | in cache |
+| CTL mem f32 | 107 | 1.14 | 1.20 | +0.06 | 1.05x | 95 -> 90 |
+| **all matmuls** | 1746 | 25.2 | 34.7 | +9.5 | 1.38x | |
+
+- **The GPU clock drops, the memory barely does.** Reading memory loses 5%; pure arithmetic loses 50%; the Q2_K head loses 65%. So when hot, a kernel's
+  arithmetic per byte decides its speed, and kernels that looked memory-bound cool (Q4_K at 91 GB/s) become arithmetic-bound (67).
+- **Consistency check**: matmuls add 9.5 ms here; real decode goes 34.8 -> 44.8 ms/token (+10.0, patch 0021's A/Bs). Decode's other ops, ~10 ms cool,
+  are not measured here and must slow somewhat too, so this loop probably runs a little hotter than real decode. Use the ranking, not the third digit.
+- **Targets, with the most each could save hot** (to ~90 GB/s, the memory control's hot rate; real gains will be smaller):
+  1. Q2_K head, 3.74 ms: at most ~1.9 ms (~4% of a hot token). The kernel is upstream's original one. Lowest risk: it only makes the shortlist, the top 20
+     are re-scored with the exact head.
+  2. Q4_K (qkv_gate + hc_up), 8.3 ms: at most ~2.5 ms. Any new float order changes rounding, so it needs the KL control run as in patch 0021.
+  3. Q8_0 shared-expert down (512 -> 2048), 1.40 ms vs 0.73 for the same bytes in the 2048 -> 512 shape: short rows, the problem patch 0005 fixed for Q4_K.
+     ~0.7 ms if it matched.
+  The experts (10.8 ms hot) have the largest gap to memory speed, but patch 0021 already took the cheap part.
