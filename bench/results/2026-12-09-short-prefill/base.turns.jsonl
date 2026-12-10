@@ -1,0 +1,13 @@
+{"t0": 395044.697083, "t1": 464914.193333, "t2": 467230.445, "fin": "tool_calls", "calls": 1, "prompt_n": 17929, "cache_n": 0, "gen": 57, "prompt_ms": 69838.45, "size": 0}
+{"t0": 468248.586083, "t1": 469484.088916, "t2": 471449.31375, "fin": "tool_calls", "calls": 1, "prompt_n": 201, "cache_n": 17985, "gen": 50, "prompt_ms": 1180.457, "size": 200}
+{"t0": 472458.091791, "t1": 475388.22275, "t2": 477204.164, "fin": "tool_calls", "calls": 1, "prompt_n": 646, "cache_n": 18235, "gen": 45, "prompt_ms": 2885.902, "size": 700}
+{"t0": 478215.754458, "t1": 478960.86725, "t2": 482178.138125, "fin": "tool_calls", "calls": 1, "prompt_n": 76, "cache_n": 18925, "gen": 82, "prompt_ms": 693.131, "size": 75}
+{"t0": 483187.588333, "t1": 489723.811125, "t2": 492304.493166, "fin": "tool_calls", "calls": 1, "prompt_n": 1519, "cache_n": 19082, "gen": 66, "prompt_ms": 6479.489, "size": 1850}
+{"t0": 493314.221208, "t1": 494488.206, "t2": 497683.028166, "fin": "tool_calls", "calls": 1, "prompt_n": 192, "cache_n": 20666, "gen": 81, "prompt_ms": 1131.323, "size": 200}
+{"t0": 498698.319291, "t1": 501535.4875, "t2": 503252.978291, "fin": "tool_calls", "calls": 1, "prompt_n": 642, "cache_n": 20938, "gen": 45, "prompt_ms": 2802.428, "size": 700}
+{"t0": 504264.824708, "t1": 505015.30625, "t2": 509235.587333, "fin": "tool_calls", "calls": 1, "prompt_n": 76, "cache_n": 21624, "gen": 104, "prompt_ms": 694.467, "size": 75}
+{"t0": 510246.258833, "t1": 517353.24125, "t2": 520942.397333, "fin": "tool_calls", "calls": 1, "prompt_n": 1678, "cache_n": 21803, "gen": 92, "prompt_ms": 7056.049, "size": 1850}
+{"t0": 521953.426041, "t1": 523092.488416, "t2": 525379.741041, "fin": "tool_calls", "calls": 1, "prompt_n": 190, "cache_n": 23572, "gen": 59, "prompt_ms": 1070.813, "size": 200}
+{"t0": 526390.215, "t1": 529249.527541, "t2": 531680.757, "fin": "tool_calls", "calls": 1, "prompt_n": 672, "cache_n": 23820, "gen": 63, "prompt_ms": 2833.046, "size": 700}
+{"t0": 532694.653041, "t1": 533421.488041, "t2": 537120.983833, "fin": "tool_calls", "calls": 1, "prompt_n": 79, "cache_n": 24554, "gen": 95, "prompt_ms": 702.351, "size": 75}
+{"t0": 538132.363, "t1": 545096.666, "t2": 547093.042666, "fin": "tool_calls", "calls": 1, "prompt_n": 1658, "cache_n": 24727, "gen": 50, "prompt_ms": 6913.84, "size": 1850}

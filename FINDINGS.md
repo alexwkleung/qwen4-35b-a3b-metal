@@ -1100,7 +1100,7 @@ equal up to rounding, not bit-identical. `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1`
 - **Private async-copy instructions** (`air.simdgroup_async_copy`): the macOS 26 runtime compiler rejects them.
 
 **Open leads, unmeasured** (estimates; the QSA indexer lead became patch 0022, below): CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
-in mtp-profile's log); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
+in mtp-profile's log; measured and closed, last section); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
 
 ## 2026-12-09: patch 0022 -- QSA block search in place, 2 tokens per tile (ADOPTED, bit-identical)
 
@@ -1135,3 +1135,30 @@ Each QSA layer scores every 4-cell block against the query (LIGHTNING_INDEXER, l
   slowdown are far more precise than the total.
 - Not ours: `test-backend-ops -o FLASH_ATTN_EXT` aborts after 5,360 passing cases, before and after this patch, on an assert that plain upstream
   contains (K/V row lists of unpadded length); this model's graph does not use row lists.
+
+## 2026-12-09: GPU idle on short agent turns -- 0.1-0.4 s per turn, no single cause, nothing worth patching (closed)
+
+`bench/short-prefill.sh` (+ `.py`, trace build `short-prefill.diff`): a real tool-calling loop, served config but `-c 40960`, 18-26k tokens deep, the
+model's own replies fed back, new text every turn. Turn sizes from 1,121 real Qwen4 reika turns (tool-result characters / 3.3: p10 75, p25 194,
+median 692, p75 1,853). Request sent -> first streamed token, mean of 3 turns per size, one run, Chrome open, memory level 8 and 2.5 GB swap at the end:
+
+| target size (actual new tokens) | first token | GPU idle | n-gram reads | template + tokenize | last 4-token pass |
+|---|---|---|---|---|---|
+| 75 (76-79) | 0.74 s | 110 ms | 8 ms | 40 ms | 76 ms |
+| 200 (190-201) | 1.18 s | 131 ms | 17 ms | 47 ms | 81 ms |
+| 700 (642-672) | 2.88 s | 151 ms | 60 ms | 32 ms | 83 ms |
+| 1850 (1519-1678) | 6.87 s | 384 ms | 237 ms | 44 ms | 79 ms |
+
+(The last three columns are wall time; the 4-token pass is mostly GPU time, so it is not part of "idle".) The rest of the idle time is the 1-2
+checkpoint copies (~10-60 ms per turn) and graph build + allocation (~10-30 ms). The cache matched on every turn: no restores, no re-prefill.
+
+- **N-gram reads are the only part that grows**: ~0.1-0.2 ms per new token. In a long prefill they hide behind the previous ubatch; a turn's first ubatch
+  has nothing to hide behind, and above 1,028 tokens the checkpoint split makes the server wait before the last 1,024 tokens too. The old 0.2 s / 0.5 s are
+  consistent with this: the first full ubatches after a load spent 0.5-0.7 s here, later ones 0.1-0.3 s.
+- **They cannot be issued faster** (`bench/pleread`, no model, cold random pages of the real table): the current single-threaded madvise takes ~17 us per page at
+  2,500 pages; madvise on 4-16 threads or plain reads on 8-64 threads were at best ~7% better, several worse. That is ~1 GB/s of 16 KB reads.
+- **Starting them earlier** (hash the new tokens right after tokenizing, read in the background) would be exact. Estimated ~0.19 s on the 41% of turns above
+  1,028 tokens and ~0.03 s on the others: ~0.1 s per turn, against an estimated ~44 s of model time per turn (6 s prefill, 38 s decode): **~0.2%**. Not built.
+- **The 4-token pass** exists so a checkpoint sits just before the end of the prompt. Dropping it would save under 0.1 s per turn, but one changed reply would
+  then re-prefill the whole last tool result (~2.8 s at the median), so it stops paying if more than ~3% of turns diverge. Kept.
+- **Decode is ~85% of model time per turn** by the same estimate, so sustained decode speed is where the remaining time is.

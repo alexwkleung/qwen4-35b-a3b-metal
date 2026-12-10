@@ -1,0 +1,211 @@
+--- /dev/null
++++ b/include/ptrace.h
+@@ -0,0 +1,8 @@
++#pragma once
++// PTRACE (temporary measurement): tagged event trace on the GPU timestamps' clock. env PTRACE=1
++#include <time.h>
++#include <stdio.h>
++#include <stdlib.h>
++static inline int pt_on(void) { static int on = -1; if (on < 0) { on = getenv("PTRACE") != NULL; } return on; }
++static inline double pt_now(void) { return (double) clock_gettime_nsec_np(CLOCK_UPTIME_RAW)/1e6; }
++#define PT_EV(name, a, extra) do { if (pt_on()) { fprintf(stderr, "PT EV %s a=%.3f b=%.3f x=%lld\n", name, (a), pt_now(), (long long) (extra)); } } while (0)
+--- a/ggml/src/ggml-metal/ggml-metal-context.m
++++ b/ggml/src/ggml-metal/ggml-metal-context.m
+@@ -1,3 +1,4 @@
++#include "../../../include/ptrace.h"
+ #import "ggml-metal-context.h"
+ 
+ #import "ggml-impl.h"
+@@ -277,6 +278,13 @@
+                 ctx->has_error = true;
+                 return;
+             }
++        }
++    }
++
++    if (pt_on() && ctx->cmd_bufs_ext.count > 0) {
++        for (size_t i = 0; i < ctx->cmd_bufs_ext.count; ++i) {
++            id<MTLCommandBuffer> cb = ctx->cmd_bufs_ext[i];
++            fprintf(stderr, "PT CB a=%.3f b=%.3f\n", [cb GPUStartTime]*1e3, [cb GPUEndTime]*1e3);
+         }
+     }
+ 
+--- a/ggml/src/ggml-backend.cpp
++++ b/ggml/src/ggml-backend.cpp
+@@ -1,3 +1,4 @@
++#include "../../include/ptrace.h"
+ // Note: porting this file to C++ is a work in progress
+ 
+ #ifdef _WIN32
+@@ -2290,6 +2291,7 @@
+         struct ggml_backend_sched_split * split = &splits[split_id];
+         int split_backend_id = split->backend_id;
+         ggml_backend_t split_backend = sched->backends[split_backend_id];
++        const double pt_s0 = pt_now();
+ 
+         // ensure the previous split's async work has completed before we start
+         // this split, the allocator may have reused buffer regions across splits
+@@ -2324,8 +2326,11 @@
+             }
+         }
+ 
++        PT_EV("split-inputs", pt_s0, split_id);
++        const double pt_s1 = pt_now();
+         if (!sched->callback_eval) {
+             enum ggml_status ec = ggml_backend_graph_compute_async(split_backend, &split->graph);
++            PT_EV(ggml_backend_name(split_backend), pt_s1, split->graph.n_nodes);
+             if (ec != GGML_STATUS_SUCCESS) {
+                 return ec;
+             }
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -1,3 +1,4 @@
++#include "../include/ptrace.h"
+ #include "llama-context.h"
+ 
+ #include "ggml.h"
+@@ -1182,7 +1183,11 @@
+         return;
+     }
+ 
++    const bool pt = pt_on() && (n_queued_tokens > 0 || !head_pend.empty());
++    const double pt0 = pt_now();
+     ggml_backend_sched_synchronize(sched.get());
++    if (pt) { PT_EV("sync-wait", pt0, n_queued_tokens); }
++    const double pt1 = pt_now();
+ 
+     if (!head_pend.empty()) {
+         head_exact_t & he = head_exact();
+@@ -1211,6 +1216,8 @@
+         }
+     }
+ 
++    if (pt) { PT_EV("rescore", pt1, 0); }
++
+     // FIXME: if multiple single tokens are evaluated without a synchronization,
+     // the stats will be added to the prompt evaluation stats
+     // this should only happen when using batch size 1 to evaluate a batch
+@@ -2091,11 +2098,13 @@
+ }
+ 
+ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, llm_graph_type gtype, llama_memory_context_i * mctx, ggml_status & ret) {
++    double pt = pt_now();
+     if (mctx && !mctx->apply()) {
+         LLAMA_LOG_ERROR("%s: failed to apply memory context\n", __func__);
+         ret = GGML_STATUS_FAILED;
+         return nullptr;
+     }
++    PT_EV("ub-apply", pt, ubatch.n_tokens);
+ 
+     auto * res = get_gf_res_prev();
+     auto * gf  = res->get_gf();
+@@ -2117,7 +2126,10 @@
+ 
+         //const auto t_start_us = ggml_time_us();
+ 
++        pt = pt_now();
+         gf = model.build_graph(gparams);
++        PT_EV("ub-build", pt, ubatch.n_tokens);
++        pt = pt_now();
+ 
+         //LLAMA_LOG_INFO("graph build time: %.3f ms\n", (ggml_time_us() - t_start_us)/1000.0);
+ 
+@@ -2134,6 +2146,7 @@
+         }
+ 
+         gf_res_prev_active = res;
++        PT_EV("ub-alloc", pt, ubatch.n_tokens);
+     }
+ 
+     // set the input data for the input tensors
+@@ -2141,12 +2154,16 @@
+         //const auto t_start_us = ggml_time_us();
+ 
+         // FIXME this call causes a crash if any model inputs were not used in the graph and were therefore not allocated
++        pt = pt_now();
+         res->set_inputs(&ubatch);
++        PT_EV("ub-set-inputs", pt, ubatch.n_tokens);
+ 
+         //LLAMA_LOG_INFO("graph set inputs time: %.3f ms\n", (ggml_time_us() - t_start_us)/1000.0);
+     }
+ 
++    pt = pt_now();
+     const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1);
++    PT_EV("ub-submit", pt, ubatch.n_tokens);
+     if (status != GGML_STATUS_SUCCESS) {
+         LLAMA_LOG_ERROR("%s: failed to compute graph, compute status: %d\n", __func__, status);
+         ret = status;
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1,3 +1,4 @@
++#include "../../include/ptrace.h"
+ #include "server-context.h"
+ #include <atomic>
+ #include <thread>
+@@ -2802,7 +2803,7 @@
+         //       this is not true for SWA models: https://github.com/ggml-org/llama.cpp/pull/24411#issuecomment-4677983225
+         cur.update_pos(slot.prompt.n_tokens() - n_tokens_cur, pos_min, pos_max);
+ 
+-        cur.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
++        { const double pa = pt_now(); cur.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY); PT_EV("ckpt-create", pa, cur.n_tokens); }
+         cur.update_dft(ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
+         // stash the draft's speculative state with the checkpoint
+         common_speculative_get_state(spec.get(), slot.id, cur.data_spec);
+@@ -4281,6 +4282,7 @@
+ 
+                                 if (reuse.ckpt) {
+                                     const auto & cur = *reuse.ckpt;
++                                    const double pa = pt_now();
+ 
+                                     // restore the context checkpoint
+                                     if (!cur.load_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY) ||
+@@ -4292,6 +4294,7 @@
+                                         SLT_WRN(slot, "%s", "failed to load context checkpoint restored from a slot file\n");
+                                         reuse = {};
+                                     } else {
++                                        PT_EV("ckpt-restore", pa, cur.n_tokens);
+                                         // restore the draft's speculative state
+                                         common_speculative_set_state(spec.get(), slot.id, cur.data_spec);
+ 
+@@ -4703,10 +4706,12 @@
+         // note: the sync is done here too, so that the wait is also covered by the yield
+         int ret = 0;
+         queue_tasks.yield_to_queue([&]() {
++            const double pa = pt_now();
+             ret = llama_process(ctx_tgt, LLAMA_PROCESS_TYPE_DECODE, batch.view.get());
+             if (ret == 0 && has_output) {
+                 llama_synchronize(ctx_tgt);
+             }
++            PT_EV("decode-call", pa, batch.view.size());
+         });
+ 
+         if (ret != 0) {
+@@ -5378,7 +5383,9 @@
+             inputs.push_back(process_mtmd_prompt(ctx_server.mctx, prompt.get<std::string>(), files, ctx_server.init_opt));
+         } else {
+             // Everything else, including multimodal completions.
++            const double pa = pt_now();
+             inputs = tokenize_input_prompts(ctx_server.vocab, ctx_server.mctx, prompt, true, true, ctx_server.init_opt);
++            PT_EV("tokenize", pa, inputs[0].size());
+         }
+ 
+         // tasks.reserve(inputs.size()); // TODO: this is inaccurate due to child tasks
+@@ -6049,7 +6056,10 @@
+     this->post_chat_completions = [this](const server_http_req & req) {
+         auto res = create_response();
+         std::vector<raw_buffer> files;
++        double pa = pt_now();
+         json body = json::parse(req.body);
++        PT_EV("json-parse", pa, req.body.size());
++        pa = pt_now();
+         common_chat_session session;
+         json body_parsed = oaicompat_chat_params_parse(
+             ctx_server.vocab,
+@@ -6057,6 +6067,7 @@
+             meta->chat_params,
+             files,
+             session);
++        PT_EV("template", pa, 0);
+         return handle_completions_impl(
+             req,
+             SERVER_TASK_TYPE_COMPLETION,
