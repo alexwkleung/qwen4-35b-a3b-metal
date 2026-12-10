@@ -1099,6 +1099,39 @@ equal up to rounding, not bit-identical. `GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1`
   block reads up to 367 GB/s from cache, so the op table flatters small tensors.
 - **Private async-copy instructions** (`air.simdgroup_async_copy`): the macOS 26 runtime compiler rejects them.
 
-**Open leads, unmeasured** (estimates): the QSA indexer reading pooled keys straight from the q4_0 cache instead of through GET_ROWS
-(~0.3 ms/token at 16k, ~1 ms at 60k, bit-identical expected); CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
+**Open leads, unmeasured** (estimates; the QSA indexer lead became patch 0022, below): CPU time before the GPU starts on a single-ubatch prefill (0.2 s and 0.5 s
 in mtp-profile's log); op table after a soak, to find which kernels slow most; macOS Low Power Mode; llama.cpp PR #33645 (DeltaNet prefill).
+
+## 2026-12-09: patch 0022 -- QSA block search in place, 2 tokens per tile (ADOPTED, bit-identical)
+
+Each QSA layer scores every 4-cell block against the query (LIGHTNING_INDEXER, linear in context). Two changes:
+- **No copy**: the graph gathered all pooled keys q4_0 -> f32 (GET_ROWS) per layer and ubatch; `ggml_lightning_indexer_rows` reads the
+  cache rows through the cell list. `LLAMA_QSA_GATHER=1` restores the copy.
+- **Tile**: the kernel multiplies 8 x 8 tiles with one token per tile, but this model has 4 indexer heads, so half of every tile was zeros.
+  It now packs 2 tokens. Threadgroup shape swept (simdgroups x tokens): 8x8 17.3, 8x16 15.9, 8x32 15.1, 4x16 15.1, **4x32 14.5**, 2x32 19.7 ms.
+
+| per layer (`test-backend-ops perf -o LIGHTNING_INDEXER_ROWS`) | 16k context | 60k context |
+|---|---|---|
+| prefill, 1024 tokens | 7.3 -> **3.9 ms** | 27.3 -> **14.5 ms** |
+| decode, 1 token | 17 -> **15 us** | 79 -> **47 us** |
+
+**End to end** (`bench/deep-ab.sh`, served config, 60k prefill from empty, 90 s idle, 256 greedy tokens; old = patches through 0021):
+
+| run | idle before | prefill | first 24,576 tokens | decode at 60k |
+|---|---|---|---|---|
+| 1 old | 7 min | 238.8 t/s | 89.98 s | 41.71 ms |
+| 2 new | 2 min | 227.9 | 89.37 | 40.02 |
+| 3 new | 2 min | 225.0 | 89.33 | 40.40 |
+| 4 old | 2 min | 217.8 | 89.96 | 41.61 |
+
+- The pre-set rule (both new prefills beat both old) FAILED: run 1 had a longer cooldown and throttled from ~41k tokens instead of ~27-31k.
+  Before throttling the repeats agree within 0.04 s: -0.7% time over 24.6k tokens, -1.2% per step at 24k. On the hot plateau (~50-57k) the new runs
+  are ~4% faster than run 4, which may have started warmer.
+- Decode at 60k -3.4%, ranges apart but n = 2, and more than the op benchmark predicts (~0.3 ms); the copy probably costs more in the graph,
+  where the keys are not already cached (not confirmed).
+- **Bit-identical**: 256 of 256 tokens with top-5 logprob differences of exactly 0 at 16k and at 60k. Rebuilt engine: LIGHTNING_INDEXER 240/240, the new rows
+  test 24/24, MUL_MAT_ID 1209/1209, 3 of 3 tool-call round trips clean.
+- **Method**: a 60k prefill A/B measures cooldown unless every run starts equally cool. The server's per-2048-token progress lines before the first
+  slowdown are far more precise than the total.
+- Not ours: `test-backend-ops -o FLASH_ATTN_EXT` aborts after 5,360 passing cases, before and after this patch, on an assert that plain upstream
+  contains (K/V row lists of unpadded length); this model's graph does not use row lists.
