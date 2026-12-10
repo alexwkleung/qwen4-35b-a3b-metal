@@ -33,11 +33,11 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
   own file. All files are published at
   [`alexwkleung/Qwen4-35B-A3B-Metal-GGUF`](https://huggingface.co/alexwkleung/Qwen4-35B-A3B-Metal-GGUF); the table is
   a mirror of unsloth's, byte-identical
-- **Harness**: real use, and the checkpoint measurements, ran through [reika](https://github.com/alexwkleung/reika),
-  a coding agent built for small local models (the speed and KL benchmarks use llama.cpp's own tools). The checkpoint patches (0002, 0023, 0024) were tuned on its request
-  pattern: one task message, older tool results dropped as the context fills, a temporary note at the end of the
-  prompt, and subagents between turns. Other harnesses benefit to the extent they do the same; any OpenAI-compatible
-  client works with the server.
+- **Harness**: real use, and the checkpoint measurements, ran through [reika](https://github.com/alexwkleung/reika), a
+  coding agent built for small local models (the speed and KL benchmarks use llama.cpp's own tools). The checkpoint
+  patches (0002, 0023, 0024) were tuned on its request pattern: one task message, older tool results dropped as the
+  context fills, a temporary note at the end of the prompt, and subagents between turns. Other harnesses benefit to
+  the extent they do the same; any OpenAI-compatible client works with the server.
 - **Method**: how every change was measured and gated ([`FINDINGS.md`](FINDINGS.md)), including the ones that
   were rejected
 
