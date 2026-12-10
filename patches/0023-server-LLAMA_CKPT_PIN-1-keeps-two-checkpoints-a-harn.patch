@@ -1,15 +1,38 @@
+From 64e450120d3ec8fbfd2278c43febe70395a8edb7 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Thu, 10 Dec 2026 00:20:13 -0700
+Subject: [PATCH] server : LLAMA_CKPT_PIN=1 keeps two checkpoints a harness
+ shed restores to; spread eviction off by default
+
+A harness that sheds its oldest tool results changes the prompt early. Keep the checkpoint where the first assistant message starts and the one at
+the first unchanged message after the last shed's changed ones. Replay with 3 sheds and 30 trailing-note turns: tokens re-read at sheds -18%, note
+turns unchanged. LLAMA_CKPT_SPREAD now defaults to 0: it evicted the checkpoint at a trailing note. 2 protects that one.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tools/server/server-context.cpp | 91 ++++++++++++++++++++++++++++-----
+ 1 file changed, 79 insertions(+), 12 deletions(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index a4f1544..8796c16 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -34,8 +34,17 @@
- // LLAMA_CKPT_SPREAD (default 1, 0 = stock oldest-first): when the checkpoint list is full, evict the most crowded
- // checkpoint instead of the oldest (see create_checkpoint). Local patch; ON by default because this build targets agentic
- // use, where a harness rewrites early history.
+@@ -31,11 +31,20 @@ static bool ckpt_all_msgs() {
+     static const bool v = [] { const char * e = std::getenv("LLAMA_CKPT_ALL_MSGS"); return e && std::atoi(e) != 0; }();
+     return v;
+ }
+-// LLAMA_CKPT_SPREAD (default 1, 0 = stock oldest-first): when the checkpoint list is full, evict the most crowded
+-// checkpoint instead of the oldest (see create_checkpoint). Local patch; ON by default because this build targets agentic
+-// use, where a harness rewrites early history.
 -static bool ckpt_spread() {
 -    static const bool v = [] { const char * e = std::getenv("LLAMA_CKPT_SPREAD"); return !e || std::atoi(e) != 0; }();
++// LLAMA_CKPT_SPREAD (default 0 = stock oldest-first; 1 = evict the most crowded checkpoint when the list is full, see
++// create_checkpoint). Local patch. 1 costs thousands of tokens per turn with a harness that ends requests with a temporary
++// note: it evicts the checkpoint at the note.
 +// 2 = spread, but never evict the checkpoint at the start of the last user message: a harness that ends each request with a
 +// temporary user note removes it in the next one, which then has to restore exactly there.
 +static int ckpt_spread() {
-+    static const int v = [] { const char * e = std::getenv("LLAMA_CKPT_SPREAD"); return e ? std::atoi(e) : 1; }();
++    static const int v = [] { const char * e = std::getenv("LLAMA_CKPT_SPREAD"); return e ? std::atoi(e) : 0; }();
 +    return v;
 +}
 +// LLAMA_CKPT_PIN=1: keep two checkpoints out of eviction, for a harness that sheds its oldest tool results: one at the first
@@ -20,7 +43,7 @@
      return v;
  }
  #include "base64.hpp"
-@@ -284,6 +293,56 @@
+@@ -284,6 +293,56 @@ struct server_batch {
  };
  
  struct server_slot {
@@ -77,7 +100,7 @@
      int id;
  
      llama_context * ctx_tgt = nullptr;
-@@ -2727,7 +2786,7 @@
+@@ -2727,7 +2786,7 @@ private:
      }
  
      // n_tokens_cur: the number of tokens added to the batch for the current slot
@@ -86,7 +109,7 @@
          const int id_task = slot.task->id;
  
          // evict checkpoints within min-step of a previous checkpoint, unless they were
-@@ -2738,7 +2797,7 @@
+@@ -2738,7 +2797,7 @@ private:
                  slot.prompt.checkpoints.size() + 1 >= (size_t) params_base.n_ctx_checkpoints &&
                  it != slot.prompt.checkpoints.end(); ) {
              const auto & cur = **it;
@@ -95,7 +118,13 @@
                  SLT_TRC(slot, "erasing context checkpoint too close to an earlier one (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
                          cur.pos_min, cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
  
-@@ -2757,13 +2816,17 @@
+@@ -2752,18 +2811,22 @@ private:
+ 
+         while (slot.prompt.checkpoints.size() >= (size_t) params_base.n_ctx_checkpoints) {
+             // make room for the new checkpoint, if needed
+-            // LLAMA_CKPT_SPREAD (default on): erase the checkpoint whose removal leaves the smallest gap between its neighbours
++            // LLAMA_CKPT_SPREAD: erase the checkpoint whose removal leaves the smallest gap between its neighbours
+             // (position 0 and the checkpoint about to be created are the fixed ends) instead of the oldest. The kept
              // checkpoints then stay spread over the whole context rather than bunching at the tail, so a history rewrite
              // early in the prompt (a harness shedding its oldest tool results) still finds a checkpoint before it.
              auto victim = slot.prompt.checkpoints.begin();
@@ -114,7 +143,7 @@
                          best = next - prev;
                          victim = it;
                      }
-@@ -4223,6 +4286,10 @@
+@@ -4223,6 +4286,10 @@ private:
  
                              // number of cached tokens shared with the new prompt, before any checkpoint is restored
                              const int n_prefix = n_past;
@@ -125,7 +154,7 @@
  
                              // ref: https://github.com/ggml-org/llama.cpp/pull/24110
                              const bool has_new_tokens = (n_past < slot.task->n_tokens());
-@@ -4514,7 +4581,7 @@
+@@ -4514,7 +4581,7 @@ private:
                              const auto pos = slot.prompt.n_tokens();
                              const auto & checkpoints = slot.prompt.checkpoints;
  
@@ -134,7 +163,7 @@
                                  break;
                              }
                          }
-@@ -4592,14 +4659,14 @@
+@@ -4592,14 +4659,14 @@ private:
                      // no need to create checkpoints that are too close together, unless it's the last user message
                      do_checkpoint = do_checkpoint && (
                              slot.prompt.checkpoints.empty() ||
@@ -151,3 +180,6 @@
                      }
                  }
  
+-- 
+2.50.1 (Apple Git-155)
+

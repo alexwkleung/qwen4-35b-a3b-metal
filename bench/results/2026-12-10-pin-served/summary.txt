@@ -1,0 +1,5 @@
+spread=0, 8 checkpoints
+  append n 26  re-read median      1  total      26  prefill    250 s  restored from 0: 0
+  note   n 30  re-read median    276  total    8370  prefill    276 s  restored from 0: 0
+  shed   n  3  re-read median  27750  total   87247  prefill    509 s  restored from 0: 0
+  all prompt tokens processed 187088  prefill 1059 s

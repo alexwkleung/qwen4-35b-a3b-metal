@@ -1161,7 +1161,7 @@ checkpoint copies (~10-60 ms per turn) and graph build + allocation (~10-30 ms).
   1,028 tokens and ~0.03 s on the others: ~0.1 s per turn, against an estimated ~44 s of model time per turn (6 s prefill, 38 s decode): **~0.2%**. Not built.
 - **The 4-token pass** exists so a checkpoint sits just before the end of the prompt. Dropping it would save under 0.1 s per turn, but one changed reply would
   then re-prefill the whole last tool result (~2.8 s at the median), so it stops paying if more than ~3% of turns diverge. Kept.
-- **Decode is ~85% of model time per turn** by the same estimate, so sustained decode speed is where the remaining time is.
+- (WRONG, see the checkpoint regression section: real logs give 58%.) **Decode is ~85% of model time per turn** by the same estimate, so sustained decode speed is where the remaining time is.
 
 ## 2026-12-09: which decode matmuls slow down when hot (bench/opsoak) -- arithmetic-heavy ones up to 1.65x, memory reads 1.05x
 
@@ -1255,7 +1255,7 @@ Corrects "no clear speed link" above. Hypothesis, untested: macOS places the dec
 - **Corrections**: "re-read" above = previous prompt + reply - cache_n, so it includes the old note (~350 tokens, discarded, not re-read). 12 of the 735 note turns are not note costs but
   returns from a side conversation (6-10 requests, consistent with a reika subagent) that replaced the only slot: 41-53k tokens, 271-377 s each, 4.2% of model time.
 
-## 2026-12-10: replay with trailing notes and sheds; pinned checkpoints pass (bench/ckpt-pin.diff, not yet in the served engine)
+## 2026-12-10: replay with trailing notes and sheds; pinned checkpoints pass (patch 0023, served since 2026-12-10)
 
 `bench/note-replay.sh`: 60 requests with one real session's prompt sizes (filler text), 3 sheds, 30 note turns, 8 checkpoints; tokens re-read:
 
@@ -1269,6 +1269,7 @@ Corrects "no clear speed link" above. Hypothesis, untested: macOS places the dec
 - Pins = two checkpoints kept out of eviction: where the first assistant message starts, and the first unchanged message after the last shed's changed ones. Rule set beforehand: notes
   <= 8,370, sheds <= 90,600. All three sheds restored at a pin, within 18 tokens of the change. The replay's change points (6.2-6.7k) are earlier than real ones (mean 12.4k).
 - Real logs (`bench/shed-estimate.py`, 89 sheds): task pin 2.8% of model time, + previous change point 3.6%, ideal 5.4%. Verdict = the same log check after real sessions.
+- Served build (patch series 0001-0023) replayed: token counts identical to the tested build on all 60 requests (`bench/results/2026-12-10-pin-served`).
 - The first version pinned a position no request ever checkpointed (found in review, before its test): the first request must checkpoint at its generation prompt.
 
 ## 2026-12-10: a conversation can go to the SSD and back exactly (bench/slot-swap.sh) -- worth building for side conversations

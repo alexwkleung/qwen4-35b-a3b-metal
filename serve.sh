@@ -47,6 +47,7 @@ CTX="${1:-65536}"; UB="${2:-1024}"
 KVQ="${KVQ:-q4_0}"; KV=(); case "$KVQ" in 0) ;; 1) KV=(-ctk q8_0 -ctv q8_0) ;; *) KV=(-ctk "$KVQ" -ctv "$KVQ") ;; esac
 if [ "${CKPT:-1}" = 1 ]; then
   export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS="${CKPT_N:-8}"
+  export LLAMA_CKPT_PIN="${LLAMA_CKPT_PIN:-1}"   # patch 0023: cheaper harness sheds; 0 = off
 fi
 if [ "${THINK:-1}" = 0 ]; then
   EFF=(--chat-template-kwargs '{"reasoning_effort":"off","enable_thinking":false}')
