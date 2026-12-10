@@ -7,6 +7,12 @@ sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This reci
 The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
 possible.
 
+As a concept, this is early proof that a model of this caliber can do real agent work at this compression on a
+16 GB machine running at its limits. As of December 2026 it is the best model tested on this setup. It is not fast
+enough for interactive use, but when time is not a concern it is one of the least frustrating models to work with.
+In 28 real agent sessions (1,759 turns, ~1.27M generated tokens), the harness's repetition and reasoning-spiral
+detectors never fired. Not perfect, but it works.
+
 > [!IMPORTANT]
 > **Before you start.** This recipe uses the whole machine: about 12–13 GiB of memory is wired, and the fanless
 > chassis settles at ~20 t/s decode after a few minutes. A browser or other apps can stay open, but they can make
@@ -118,6 +124,10 @@ and llama.cpp's own source (code). Lower is better
   drafting (7–14% of tokens covered, no gain) and RadixArk's DFlash2 block drafter (slower at every draft length,
   1.7–2.5 tokens per pass on this 2-bit trunk, memory level ~14 → 3–5). Verifying several tokens at once is cheap
   here (one step + ~9.5 ms per extra token); what the drafters lack is acceptance.
+- **No looping observed in real use.** 28 agent sessions in the [reika](https://github.com/alexwkleung/reika)
+  harness (2026-12-05 to 12-10; 1,759 turns, ~1.27M generated tokens) at the served settings: its repetition and
+  reasoning-spiral detectors never fired. On the same harness they cut an expert-pruned Qwen3.6-35B-A3B 48 times in
+  1,986 turns. This is one harness and one user's work, so it says the failure is rare here, not impossible.
 - **KV cache q4_0** costs KL 0.0029 against f16 at 32k depth (q8_0: 0.0009), about 2% of the weights' own error,
   at the same decode speed.
 
