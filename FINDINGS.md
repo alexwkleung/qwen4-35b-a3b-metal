@@ -1385,3 +1385,21 @@ Open leads:
 - **upstream d521ac526** (#33007, QSA selection as K/V row lists): replaces the n_kv-wide mask, but only CPU/CUDA have the new op, so Metal keeps
   the mask; our sparse kernels build their lists by scanning that mask, O(n_kv) per row. Profile the mask build + scan at 60k first.
 - **upstream PR #33645** (Metal Gated DeltaNet prefill, open): DeltaNet is 6-8% of prefill, ceiling ~3-5%; measurable at the op level.
+
+## 2026-12-10: upstream PR #33645 (8-lane Gated DeltaNet prefill) on the M2 -- patches 0027 + 0028, ADOPTED (+1.7% prefill)
+
+PR #33645 (open, based on our exact BASE) adds a GDN prefill kernel that maps 4 state rows to each 32-lane SIMD group (8 lanes per row)
+for 128-wide rows, a scalar gate, one sequence and chunks of 128+ tokens. **It is gated to `gpu_family == 10` (Apple10 = M5), so as merged it
+never runs on an M2 (Apple8).** Patch 0028 enables it on every family; the PR's own pipeline checks (execution width 32, threadgroup size)
+still apply. `GGML_METAL_GDN_LANES8=0` reverts. Qwen4's shapes qualify: ne00 = ne20 = 128, scalar gate, one snapshot; it fires on the
+1024-token ubatches and stays off for decode (verified with a temporary log line on the served model).
+
+- Op: 92/92 GATED_DELTA_NET cases pass vs CPU with the kernel forced on (the 128-token cases run it) and off.
+- Speed (`bench/gdn-lanes8-ab.sh`, served config, one 16k-token prefill per server, 90 s idle, thermal nominal, same binary, env only):
+  on 266.3 / 264.9 / 265.8 / 266.8, off 262.2 / 260.9 / 261.5 / 261.4 t/s -> **+1.7%**, ranges apart. Decode 25.9-26.8 both.
+  About what the profile allowed: DeltaNet was 6-8% of prefill, so the kernel is roughly 1.3x faster here (the PR measured 1.4-1.7x on an M5).
+- Output: KL on vs off (wiki, 6 x 2048) 0.0034, median 0.00095, same top 97.9%; control off vs off **0** (max 5.7e-5), so the shift is the
+  kernel's summation order (8-lane partial sums), the same size as the 0.0016-0.0031 summation-order controls. KL vs Q8_0: wiki 0.2088,
+  code 0.1322 vs 0.2079 / 0.1320 without it (± 0.005): tied.
+- Note: `llama-perplexity` and `llama-server` drop ggml-metal's INFO lines, so a kernel's own log line does not prove it ran; a nonzero
+  on-vs-off KL against a zero control does.
