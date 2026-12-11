@@ -1425,3 +1425,27 @@ Side observation, not chased: the sparse FA op itself grows 50 -> 82 ms per laye
 compaction is only ~4 ms. ~10 x 28 ms = ~6% of a ubatch, about the 16k -> 60k prefill drop in the 12-08 sweep (241 -> 224 t/s, partly heat).
 Row lists would not touch it (same keys read). The benchmark's picks are synthetic; if real, the likely cause is K/V gather locality across
 a larger cache -- profile a real 60k ubatch before believing it.
+
+## 2026-12-10: real 60k prefill profile -- the depth cost is the QSA selection, not attention (bench/prefill-profile.sh NTOK=61440)
+
+Follow-up to the side observation above (the synthetic op benchmark had the sparse FA op growing ~30 ms per layer per ubatch from 16k
+to 64k). Served config, one profiled 61,440-token prefill (`GGML_METAL_PROFILE=2`, every op its own command buffer, so read
+differences, not absolute times), fresh server, 60 s idle. Per-ubatch GPU time, ubatch 4 (~4k depth) -> ubatch 60 (~61k):
+
+| op (10 QSA layers) | ~4k | ~61k | growth |
+|---|---|---|---|
+| total | 3619 ms | 3873 ms | **+254 ms (+7.0%)** |
+| LIGHTNING_INDEXER (block search) | 8.1 | 141.0 | +133 (52% of the growth) |
+| FLASH_ATTN_EXT (incl. the mask compaction) | 452.8 | 517.2 | +64 (25%) |
+| TOP_K (indexer_top_k) | 5.1 | 45.8 | +41 (16%) |
+| TOP_K_MASK (indexer_sel) | 2.6 | 14.3 | +12 (5%) |
+| matmuls (sum) | 2452 | 2454 | flat |
+
+- **The synthetic FA growth does not happen on real picks.** Real FA grows 6.4 ms per layer per ubatch, which is the compaction's own
+  growth priced above (0.4 -> 6.1 ms); the attention math itself is flat with depth, as QSA's 2048-key cap says it should be. The
+  benchmark's 30 ms came from its synthetic picks. Side lead closed.
+- **The whole depth slowdown is the QSA selection**, and it matches the sweep: +7% GPU time per ubatch here, 241 -> 224 t/s (-7%) between
+  16k and 60k in the 12-08 fresh-boot sweep -- so that drop was this, not heat. Matmuls are flat, so no throttling inside this run.
+- Remaining levers, all small: the block search (already halved by patch 0022) is 3.6% of a 60k ubatch -- it does ~8 GFLOP per layer per
+  ubatch at ~0.55 TFLOPS against ~2 TFLOPS for ggml's matmuls, so perhaps ~2% at 60k and ~1% at 30k if it reached matmul speed; TOP_K
+  1.2% at 60k; row lists (compaction + TOP_K_MASK) ~2% at 64k, priced above. None cross the 3% bar on its own.
