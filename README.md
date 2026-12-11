@@ -128,9 +128,10 @@ and llama.cpp's own source (code). Lower is better
   or no gain), merging gate/up experts (no gain), three rewrites of the IQ expert kernels (none beat stock), kernel
   fusion (~0.7 µs saved per kernel, ~1% at best), and every speculative decoder: the model's own MTP head (a
   wash; Qwen's updated MTP weights −13% decode at the served settings, 42% acceptance at temp 1.0, +0.9 GiB), n-gram
-  drafting (7–14% of tokens covered, no gain) and RadixArk's DFlash2 block drafter (slower at every draft length,
-  1.7–2.5 tokens per pass on this 2-bit trunk, memory level ~14 → 3–5). Verifying several tokens at once is cheap
-  here (one step + ~9.5 ms per extra token); what the drafters lack is acceptance.
+  drafting (7–14% of tokens covered, no gain) and RadixArk's DFlash2 block drafter. With the taps fixed (unsloth PR
+  #544, `bench/dflash-taps.diff`, not in the series) DFlash2 is +20% on copy-heavy output at 16k but a loss on new text at
+  every draft length, and it does not fit at the served 64k (memory level 86 → 0, the Mac crashed). Verifying several
+  tokens at once is the limit here: a 3-token DFlash pass costs ~2.6 plain steps, and new text never accepts enough.
 - **No looping observed in real use.** 28 agent sessions in the [reika](https://github.com/alexwkleung/reika)
   harness (2026-12-05 to 12-10; 1,759 turns, ~1.27M generated tokens) at the served settings: its repetition and
   reasoning-spiral detectors never fired. On the same harness they cut an expert-pruned Qwen3.6-35B-A3B 48 times in

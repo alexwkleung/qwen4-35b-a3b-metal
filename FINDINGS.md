@@ -866,6 +866,8 @@ Table: bench/results/2026-12-08-dflash-ab/results.md (16k, greedy, 256 tokens).
   20.1-21.9 (n 2). Tokens per pass 1.7-2.5, against RadixArk's 4.3-5.8 (NVFP4 target, SGLang) and a community
   Q4_K_M port's 1.4-1.8x speedups on the same llama.cpp base. Break-even from the batch-cost measurement above is
   ~3.1 for 8-token blocks, ~1.7 for 3.
+- **CORRECTED 2026-12-11: the cause was the taps, not the 2-bit trunk** -- the graph fed the drafter the stream mean before
+  PLE; with the rows it was trained on (unsloth PR #544) tokens per pass rise 2.21 -> 3.05 (code, n 3). See the 2026-12-11 entry.
 - **Not the head**: grafting the Q5_K head back into the trunk (splice.py, sha256 = make-gguf.sh's TRUNK_SHA) moved
   code acceptance 18 -> 22%, novel 11 -> 11%. The likeliest cause is the 2-bit trunk: the drafter conditions on
   intermediate hidden states, which IQ2_XXS moves further from what it was trained on than Q4/NVFP4 do. MTP, which
@@ -1449,3 +1451,40 @@ differences, not absolute times), fresh server, 60 s idle. Per-ubatch GPU time, 
 - Remaining levers, all small: the block search (already halved by patch 0022) is 3.6% of a 60k ubatch -- it does ~8 GFLOP per layer per
   ubatch at ~0.55 TFLOPS against ~2 TFLOPS for ggml's matmuls, so perhaps ~2% at 60k and ~1% at 30k if it reached matmul speed; TOP_K
   1.2% at 60k; row lists (compaction + TOP_K_MASK) ~2% at 64k, priced above. None cross the 3% bar on its own.
+
+## 2026-12-11: DFlash2 with the fixed taps (unsloth PR #544) -- the 12-08 loss was a tap bug; copy-heavy +20% at 16k, does not fit at 64k (closed)
+
+unsloth PR #544 (open, `bench/dflash-taps.diff`, src/ part only, applies on the served series): for the layers a DFlash drafter reads, the qwen4exp
+graph published the plain mean of the 4 hc streams taken before PLE; RadixArk's Qwen4-35B-A3B drafter was trained on the next layer's mixed hc rows
+(`attn_mix.cur`, after PLE). No new op or compute. `LLAMA_DFLASH2_HC_MEAN=1` restores the old taps, so one binary runs both arms.
+Upstream's other DFlash change since base, ffed92e85 (optional attention biases), does not apply: this drafter has no bias tensors.
+
+Greedy, 16k, 256 tokens, fresh server per arm, 90 s idle (`bench/dflash-ab.sh`; results/2026-12-11-dflash-taps/results.md):
+
+| arm | code edit t/s | tokens per pass | novel t/s | tokens per pass |
+|---|---|---|---|---|
+| no drafter (first / last arm) | 25.64 / 26.38 | 1 | 26.81 / 27.62 | 1 |
+| n 2, fixed taps | 28.02 | 2.56 | 23.64 | 1.90 |
+| **n 3, fixed taps** | **31.18 (+20%)** | 3.05 | 20.87 (-23%) | 1.98 |
+| n 7, fixed taps | 30.94 | 4.34 | 17.41 | 2.10 |
+| n 3, old taps | 22.45 | 2.21 | 18.76 | 1.65 |
+| n 7, old taps | 17.14 | 2.39 | 13.92 | 1.73 |
+
+- **The tap fix is the cause**: old taps on the same binary reproduce 12-08 (2.21 / 1.65 at n 3); fixed taps raise tokens per pass ~40-80%.
+  Text is identical between old and new taps at each draft length. The 12-08 "2-bit trunk" explanation was wrong.
+- **First drafter to beat no drafter on this model, but only on copy-heavy output.** A pass costs ~96-98 ms at n 3 (~2.6 plain steps of
+  37.3 ms), ~140 at n 7, so break-even is ~2.6 tokens per pass at n 3. Novel text accepts ~0.6 per position, which caps tokens per pass at
+  ~2.2 (n 3) and 2.5 (any n): a loss at every draft length, whatever the drafter. The verify cost (extra rows read extra experts) is what sets
+  this on the M2; on a 5090 an extra verify row costs ~12% of a step and the same acceptance wins.
+- **Memory**: level 3 in every drafter arm at 16k (10-11 without). At the served 64k (results/2026-12-11-dflash-taps-served/) the
+  no-drafter arm ran (25.87 / 26.67 t/s, card sampler, thinking on); loading the n 3 drafter took the level 86 -> 0 and swap 5.3 -> 6.4 GB
+  in ~3 min and the Mac crashed (OOM). Swap was already 5.3 GB from the greedy run. **Not servable at 64k on 16 GB.** The drafter's own KV
+  is small (5 layers x 2 KV heads x 128, SWA 2048: ~10-20 MiB); the cost is its weights (411 MiB), the draft context's compute/output
+  buffers (sized from the target's ubatch and 248k vocab; the draft context's n_ctx is hard-coded to the target's), and the target's
+  feature path. Not broken down further.
+- Not pursued: `ngram-mod,draft-dflash2` (llama.cpp uses the first type that returns a draft, so DFlash still drafts on prose); an
+  acceptance-gated on/off switch (best case a wash on prose + the copy gain, still pays the memory); DMTP (arXiv 2611.37561: MTP drafts
+  the first token, DFlash the rest, +10-28% accepted length over DFlash on Qwen3.6-35B-A3B; SGLang only, no Qwen4 checkpoint, needs both
+  heads' memory, and does not change the verify cost).
+- Speculation on this model stays closed for serving. If memory ever allows (smaller ctx, or a smaller drafter quant), n 3 with these taps
+  is the setting to test, at the served sampler, behind a kill guard (not a logger).
