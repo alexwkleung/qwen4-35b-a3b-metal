@@ -1364,7 +1364,12 @@ Gate (`bench/q4k-fix-ab.sh`, results/2026-12-10-q4k-fix/):
   controls (old x2, new x2) are identical to the last logprob, so it is the change, not noise -- QSA's top-k amplifies any prefill rounding.
 - **Quality unchanged**: KL vs the Q8_0 CPU reference (kl-weights.sh, exact head, 6 x 2048) old / new: wiki 0.2073 / 0.2079, code 0.1317 / 0.1320
   (± 0.005); same top 81.85 / 81.95%, 93.19 / 93.29%. New vs old directly (wiki): mean 0.0042, median 0.0013, same top 97.6% -- above the
-  0.0016-0.0031 summation-order controls, i.e. a few Q4_K blocks moved, but neither build is closer to Q8_0. Prefill ~10.2 s/pass both.
+  0.0016-0.0031 summation-order controls, but neither build is closer to Q8_0. Prefill ~10.2 s/pass both.
+- **How much the bug touched** (`bench/q4k-count.py`, results/.../q4k-count.txt): not a few blocks -- **82% of all Q4_K super-blocks** (5.69 M of
+  6.95 M), because this model's Q4_K scales sit routinely below 16 x 2^-14 (~9.8e-4). Served tensors: `attn_qkv_gate` (30 DeltaNet layers) 85%,
+  `hc_attn_up` 55%, `hc_ffn_up` 40%; the rest are blk.40 (MTP, not served). But the error is small: the high-nibble half of each affected block had
+  its scale off by **0.16% on average** (max 0.5-2%), against a Q4_K per-weight quantization error of several percent. Hence a measurable shift
+  (KL 0.0042 old vs new) with no quality change (KL vs Q8_0 tied).
 - Adopted as correctness: the fix matches the CPU reference by construction, at no measured cost.
 
 Not taken (checked):

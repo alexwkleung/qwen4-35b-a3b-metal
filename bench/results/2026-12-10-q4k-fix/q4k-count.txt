@@ -1,0 +1,21 @@
+Q4_K weights total: 1779.5 M
+tensor                                      n     blocks   affected     share  mean rel err  max rel err
+attn_k.weight                               1       4096       3306  80.7129%      1.30e-03     1.45e-02
+attn_output.weight                          1      32768      27058  82.5745%      1.64e-03     8.85e-03
+attn_q.weight                               1      65536      55124  84.1125%      1.55e-03     1.14e-02
+attn_qkv_gate.weight                       30    2949120    2513691  85.2353%      1.58e-03     2.13e-02
+attn_v.weight                               1       4096       2337  57.0557%      7.80e-04     2.04e-03
+ffn_down_exps.weight                        1    1048576     910739  86.8548%      1.56e-03     5.03e-03
+ffn_down_shexp.weight                       1       4096       3577  87.3291%      2.05e-03     8.70e-03
+ffn_gate_exps.weight                        1    1048576     901642  85.9873%      1.52e-03     5.92e-03
+ffn_gate_shexp.weight                       1       4096       3438  83.9355%      1.64e-03     9.42e-03
+ffn_up_exps.weight                          1    1048576     901360  85.9604%      1.47e-03     4.69e-03
+ffn_up_shexp.weight                         1       4096       3442  84.0332%      1.60e-03     6.29e-03
+hc_attn_down_inject.weight                  1       8320       5528  66.4423%      9.02e-04     5.00e-03
+hc_attn_up.weight                          41     335872     183312  54.5779%      7.78e-04     7.75e-03
+hc_ffn_down_inject.weight                   1       8320       6305  75.7812%      1.21e-03     5.99e-03
+hc_ffn_up.weight                           41     335872     133487  39.7434%      6.95e-04     3.08e-03
+nextn.eh_proj.weight                        1      32768      29443  89.8529%      6.78e-03     4.35e-02
+nextn.hc_head_down.weight                   1       8192       6547  79.9194%      1.49e-03     6.80e-03
+nextn.hc_head_up.weight                     1       8192       1122  13.6963%      5.73e-04     9.02e-04
+ALL                                              6951168    5691458  81.8777%
