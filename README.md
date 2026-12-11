@@ -1,3 +1,5 @@
+![Qwen4-35B-A3B on a 16 GB M2 MacBook Air](assets/banner.webp)
+
 # Qwen4-35B-A3B recipe for a 16 GB M2 MacBook Air
 
 A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 with 16 GB unified memory, through
