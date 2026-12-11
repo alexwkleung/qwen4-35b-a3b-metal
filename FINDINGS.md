@@ -1403,3 +1403,25 @@ still apply. `GGML_METAL_GDN_LANES8=0` reverts. Qwen4's shapes qualify: ne00 = n
   code 0.1322 vs 0.2079 / 0.1320 without it (± 0.005): tied.
 - Note: `llama-perplexity` and `llama-server` drop ggml-metal's INFO lines, so a kernel's own log line does not prove it ran; a nonzero
   on-vs-off KL against a zero control does.
+
+## 2026-12-10: QSA row lists (upstream #33007) -- ceiling ~2% at 64k, not ported (bench/qsa-mask-cost.diff)
+
+#33007 hands flash attention a list of each token's selected cells instead of an F16 [n_kv x n_tokens] mask. Same selected keys, so
+quality is untouched (only summation order would change). On Metal the PR keeps the mask (its new op is CPU/CUDA only), and our sparse
+path builds its index lists from that mask with a separate compaction dispatch inside the FA op. What a port could remove is that
+compaction plus the mask build (TOP_K_MASK), minus the cost of building the lists. Priced at the op level
+(`bench/qsa-mask-cost.diff`: QSA_PERF adds 64k and decode cases plus a served-shape TOP_K_MASK case; `GGML_METAL_FA_IDX_REPEAT=N` runs
+the idempotent compaction N times, cost = (t5 - t1) / 4; two rounds agree; results/2026-12-10-qsa-mask-cost/):
+
+| depth | compaction, prefill ubatch / decode token | TOP_K_MASK | x 10 QSA layers, prefill | share | x 10, decode | share |
+|---|---|---|---|---|---|---|
+| 16k | 2.1 ms / 22 us | 1.2 ms / 10 us | 33 ms of ~3.9 s | **~0.8%** | 0.32 ms of ~40 ms | **~0.8%** |
+| 64k | 6.1 ms / 71 us | 2.7 ms / 11 us | 88 ms of ~4.6 s | **~1.9%** | 0.82 ms of ~42 ms | **~1.9%** |
+
+An upper bound (building the lists is not free), below the 3% bar set beforehand, so not ported: a Metal kernel for the list op plus a
+sparse-kernel input change for ~1-2% at 32-64k. Re-open if contexts beyond 64k become normal (the cost is linear in depth).
+
+Side observation, not chased: the sparse FA op itself grows 50 -> 82 ms per layer per ubatch from 16k to 64k at the op level, of which the
+compaction is only ~4 ms. ~10 x 28 ms = ~6% of a ubatch, about the 16k -> 60k prefill drop in the 12-08 sweep (241 -> 224 t/s, partly heat).
+Row lists would not touch it (same keys read). The benchmark's picks are synthetic; if real, the likely cause is K/V gather locality across
+a larger cache -- profile a real 60k ubatch before believing it.

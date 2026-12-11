@@ -1,0 +1,36 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index f8ffb71c0..76953d02f 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -4306,7 +4306,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+             int nth = std::min(ggml_metal_pipeline_max_theads_per_threadgroup(pipeline0), 256);
+             nth = std::max(32, (nth/32)*32);
+ 
+-            ggml_metal_encoder_dispatch_threadgroups(enc, ne31, ne32, ne33, nth, 1, 1);
++            // TEMP: GGML_METAL_FA_IDX_REPEAT=N runs the idempotent index compaction N times, to price it
++            static const int idx_rep = [] { const char * e = getenv("GGML_METAL_FA_IDX_REPEAT"); return e ? std::max(1, atoi(e)) : 1; }();
++            for (int r = 0; r < idx_rep; r++) {
++                if (r > 0) { ggml_metal_op_concurrency_reset(ctx); }
++                ggml_metal_encoder_dispatch_threadgroups(enc, ne31, ne32, ne33, nth, 1, 1);
++            }
+ 
+             need_sync = true;
+         }
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 76af6710a..db525c619 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -16053,8 +16053,11 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+     // LOCAL (qwen4): QSA_PERF=1 -> only the served sparse prefill attention (one ubatch of 1024 tokens at 16k depth,
+     // dk/dv 256, 2 kv heads x gqa 8, top-k 2048, q4_0 KV): the sparse_mma kernel
+     if (getenv("QSA_PERF")) {
+-        for (int64_t kv : {4096, 16384}) {
+-            test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, 1024, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, {0, 1, 2, 3}, true, false, 2048));
++        for (int64_t kv : {4096, 16384, 65536}) {
++            for (int64_t nb : {1024, 1}) {
++                test_cases.emplace_back(new test_top_k_mask(GGML_TYPE_F16, kv, 4, kv/4, 512, 3, true, nb, 1, 1, true));
++                test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, nb, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, {0, 1, 2, 3}, true, false, 2048));
++            }
+         }
+         return test_cases;
+     }
