@@ -1,0 +1,260 @@
+From 45fb837777fcc9df45f70d671563bc554f05fe9f Mon Sep 17 00:00:00 2001
+From: semenishinDmitry <dima.semenishin@yandex.ru>
+Date: Fri, 4 Dec 2026 01:43:53 +0300
+Subject: [PATCH 27/28] metal: optimize Gated DeltaNet with 8-lane SIMD
+ subgroups
+
+Assisted-by: Codex
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp     |  4 +-
+ ggml/src/ggml-metal/ggml-metal-device.h       |  3 +-
+ ggml/src/ggml-metal/ggml-metal-device.m       |  4 ++
+ ggml/src/ggml-metal/ggml-metal-ops.cpp        | 34 ++++++++--
+ .../ggml-metal/kernels/gated_delta_net.metal  | 66 ++++++++++++++++++-
+ tests/test-backend-ops.cpp                    |  5 ++
+ 6 files changed, 106 insertions(+), 10 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 1fb4b0b93..9060b1ea4 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -760,7 +760,7 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_rwkv(ggml_metal_
+     return res;
+ }
+ 
+-ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net(ggml_metal_library_t lib, const ggml_tensor * op) {
++ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net(ggml_metal_library_t lib, const ggml_tensor * op, bool lanes_8) {
+     char base[256];
+     char name[256];
+ 
+@@ -779,7 +779,7 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net(
+     GGML_ASSERT(op->ne[0] == ne20 * ne21);
+     GGML_ASSERT(ne20 % 32 == 0);
+ 
+-    snprintf(base, 256, "kernel_gated_delta_net_%s_%d", ggml_type_name(op->src[0]->type), nsg);
++    snprintf(base, 256, "kernel_gated_delta_net_%s_%d%s", ggml_type_name(op->src[0]->type), nsg, lanes_8 ? "_lanes_8" : "");
+     snprintf(name, 256, "%s_ne20=%d_ne30=%d_K=%d_rep=%d", base, ne20, ne30, K, replay ? 1 : 0);
+ 
+     ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.h b/ggml/src/ggml-metal/ggml-metal-device.h
+index 75e39a9ff..19a95e478 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.h
++++ b/ggml/src/ggml-metal/ggml-metal-device.h
+@@ -59,6 +59,7 @@ struct ggml_metal_pipeline_with_params {
+ };
+ 
+ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_with_params pipeline);
++int ggml_metal_pipeline_thread_execution_width(struct ggml_metal_pipeline_with_params pipeline);
+ 
+ //
+ // MTLCommandBuffer wrapper
+@@ -134,7 +135,7 @@ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv_
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_scan          (ggml_metal_library_t lib, const struct ggml_tensor * op, bool tail);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_scan_ssd_mma  (ggml_metal_library_t lib, const struct ggml_tensor * op);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_rwkv              (ggml_metal_library_t lib, const struct ggml_tensor * op);
+-struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net   (ggml_metal_library_t lib, const struct ggml_tensor * op);
++struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net   (ggml_metal_library_t lib, const struct ggml_tensor * op, bool lanes_8);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_solve_tri         (ggml_metal_library_t lib, const struct ggml_tensor * op);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_ext        (ggml_metal_library_t lib, const struct ggml_tensor * op, int nsg, int nxpsg, int r1ptg);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_mma        (ggml_metal_library_t lib, const struct ggml_tensor * op, int nsg, int nt, int rt, bool add);
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
+index b6915bc78..d5488c62b 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.m
++++ b/ggml/src/ggml-metal/ggml-metal-device.m
+@@ -103,6 +103,10 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+     return pipeline.pipeline->obj.maxTotalThreadsPerThreadgroup;
+ }
+ 
++int ggml_metal_pipeline_thread_execution_width(struct ggml_metal_pipeline_with_params pipeline) {
++    return pipeline.pipeline->obj.threadExecutionWidth;
++}
++
+ //
+ // MTLLibrary collection (one library per op-source, compiled separately)
+ //
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 9ae77c711..ecb78e83a 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -2104,8 +2104,6 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+     GGML_TENSOR_LOCALS( int32_t, ne,  op,         ne);
+     GGML_TENSOR_LOCALS(uint64_t, nb,  op,         nb);
+ 
+-    auto pipeline = ggml_metal_library_get_pipeline_gated_delta_net(lib, op);
+-
+     // when fused with the trailing cache cpy, the snapshots are written straight into the
+     // recurrent cache and the cpy is skipped (see GGML_METAL_FUSION_GDN_CACHE)
+     ggml_metal_buffer_id bid_out = ggml_metal_get_buffer_id(op);
+@@ -2137,6 +2135,29 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+     const ggml_tensor * pgb = op->src[8];
+     const ggml_tensor * rep = op->src[9];
+ 
++    const auto bid_q = ggml_metal_get_buffer_id(op->src[0]);
++    const auto bid_k = ggml_metal_get_buffer_id(op->src[1]);
++    const auto bid_s = ggml_metal_get_buffer_id(op->src[5]);
++    const auto * props = ggml_metal_device_get_props(ctx->dev);
++
++    // With one sequence, each float4 address is aligned if its buffer offset and row strides are aligned.
++    bool lanes_8 = props->gpu_family == 10 &&
++        ne00 == 128 && ne10 == 128 && ne20 == 128 && ne22 >= 128 && ne23 == 1 &&
++        op->src[3]->ne[0] == 1 && ggml_get_op_params_i32(op, 0) == 1 && !pk &&
++        (bid_q.offs | bid_k.offs | bid_s.offs | bid_out.offs | nb01 | nb02 | nb11 | nb12) % 16 == 0;
++    if (lanes_8 && nb_out && bid_out.metal == bid_s.metal && bid_out.offs != bid_s.offs) {
++        const size_t distance = std::max(bid_out.offs, bid_s.offs) - std::min(bid_out.offs, bid_s.offs);
++        lanes_8 = distance >= ggml_nbytes(op->src[5]);
++    }
++
++    auto pipeline = ggml_metal_library_get_pipeline_gated_delta_net(lib, op, lanes_8);
++    if (lanes_8 && (!pipeline.pipeline ||
++                    ggml_metal_pipeline_thread_execution_width(pipeline) != 32 ||
++                    ggml_metal_pipeline_max_theads_per_threadgroup(pipeline) < 32*pipeline.nsg)) {
++        lanes_8 = false;
++        pipeline = ggml_metal_library_get_pipeline_gated_delta_net(lib, op, lanes_8);
++    }
++
+     int ida = 0;
+ 
+     ggml_metal_kargs_gated_delta_net args = {
+@@ -2191,12 +2212,12 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+ 
+     ggml_metal_encoder_set_pipeline(enc, pipeline);
+     ggml_metal_encoder_set_bytes   (enc, &args, sizeof(args),                  ida++); // args
+-    ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[0]), ida++); // q
+-    ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[1]), ida++); // k
++    ggml_metal_encoder_set_buffer  (enc, bid_q, ida++); // q
++    ggml_metal_encoder_set_buffer  (enc, bid_k, ida++); // k
+     ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[2]), ida++); // v
+     ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[3]), ida++); // gate
+     ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[4]), ida++); // beta
+-    ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[5]), ida++); // state
++    ggml_metal_encoder_set_buffer  (enc, bid_s, ida++); // state
+     ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op),         ida++); // dst (attn)
+     ggml_metal_encoder_set_buffer  (enc, bid_out,                              ida++); // state_out
+     ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(pk  ? pk  : op->src[0]), ida++); // pend_k
+@@ -2206,7 +2227,8 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+ 
+     const int nsg = pipeline.nsg;
+ 
+-    ggml_metal_encoder_dispatch_threadgroups(enc, op->src[2]->ne[0]/nsg, op->src[2]->ne[1], op->src[2]->ne[3], 32, nsg, 1);
++    const int rows_per_group = nsg*(lanes_8 ? 4 : 1);
++    ggml_metal_encoder_dispatch_threadgroups(enc, ne20/rows_per_group, ne21, ne23, 32, nsg, 1);
+ 
+     return n_fuse;
+ }
+diff --git a/ggml/src/ggml-metal/kernels/gated_delta_net.metal b/ggml/src/ggml-metal/kernels/gated_delta_net.metal
+index 8e8e04963..d8eab4373 100644
+--- a/ggml/src/ggml-metal/kernels/gated_delta_net.metal
++++ b/ggml/src/ggml-metal/kernels/gated_delta_net.metal
+@@ -6,7 +6,7 @@ constant short FC_gated_delta_net_K    [[function_constant(FC_GATED_DELTA_NET +
+ constant bool  FC_gated_delta_net_rep  [[function_constant(FC_GATED_DELTA_NET + 3)]];
+ 
+ #if 1
+-template<short NSG>
++template<short NSG, bool LANES_8 = false>
+ kernel void kernel_gated_delta_net_impl(
+         constant ggml_metal_kargs_gated_delta_net & args,
+         device const char * q,
+@@ -31,6 +31,69 @@ kernel void kernel_gated_delta_net_impl(
+     const uint tx = tpitg.x;
+     const uint ty = tpitg.y;
+ 
++    if constexpr (LANES_8) {
++        constexpr uint width = 128;
++        const uint lane = tx % 8;
++        const uint row  = (tgpig.x*NSG + ty)*4 + tx/8;
++        const uint head = tgpig.y;
++
++        const ulong token_stride = ulong(args.ne21)*width;
++        const ulong state_offset = (ulong(head)*width + row)*width;
++        device const float4 * in_state = (device const float4 *) ((device const float *)s + state_offset);
++        device float * out = (device float *)dst + ulong(head)*width + row;
++        device float * out_state = args.nb_out ? (device float *)dst_fuse :
++                                                (device float *)dst + args.ne22*token_stride;
++
++        device const char * q_base = q + (head % args.ne01)*args.nb01;
++        device const char * k_base = k + (head % args.ne11)*args.nb11;
++        device const char * v_base = v + head*args.nb21;
++
++        float4 state[4];
++        FOR_UNROLL (uint j = 0; j < 4; ++j) {
++            state[j] = in_state[lane*4 + j];
++        }
++
++        for (int t = 0; t < args.ne22; ++t) {
++            device const float4 * qt = (device const float4 *)(q_base + t*args.nb02);
++            device const float4 * kt = (device const float4 *)(k_base + t*args.nb12);
++            device const float * vt = (device const float *)(v_base + t*args.nb22);
++            const ulong gb = ulong(t)*args.ne21 + head;
++            const float decay = exp(((device const float *)g)[gb]);
++
++            float4 keys[4];
++            float pred = 0.0f;
++            FOR_UNROLL (uint j = 0; j < 4; ++j) {
++                keys[j] = kt[lane*4 + j];
++                state[j] *= decay;
++                pred += dot(state[j], keys[j]);
++            }
++
++            // XOR on the low three lane bits keeps each reduction within one row.
++            pred += simd_shuffle_xor(pred, 4);
++            pred += simd_shuffle_xor(pred, 2);
++            pred += simd_shuffle_xor(pred, 1);
++            const float residual = (vt[row] - pred)*((device const float *)b)[gb];
++
++            float read = 0.0f;
++            FOR_UNROLL (uint j = 0; j < 4; ++j) {
++                state[j] = fma(float4(residual), keys[j], state[j]);
++                read += dot(state[j], qt[lane*4 + j]);
++            }
++            read += simd_shuffle_xor(read, 4);
++            read += simd_shuffle_xor(read, 2);
++            read += simd_shuffle_xor(read, 1);
++            if (lane == 0) {
++                out[t*token_stride] = read*(1.0f/sqrt(float(width)));
++            }
++        }
++
++        device float4 * out_row = (device float4 *) (out_state + state_offset);
++        FOR_UNROLL (uint j = 0; j < 4; ++j) {
++            out_row[lane*4 + j] = state[j];
++        }
++        return;
++    }
++
+     const uint i23 = tgpig.z; // B (n_seqs)
+     const uint i21 = tgpig.y; // H (head)
+     const uint i20 = tgpig.x*NSG + ty; // row within S_v
+@@ -212,6 +275,7 @@ typedef decltype(kernel_gated_delta_net_impl<4>) kernel_gated_delta_net_t;
+ template [[host_name("kernel_gated_delta_net_f32_1")]] kernel kernel_gated_delta_net_t kernel_gated_delta_net_impl<1>;
+ template [[host_name("kernel_gated_delta_net_f32_2")]] kernel kernel_gated_delta_net_t kernel_gated_delta_net_impl<2>;
+ template [[host_name("kernel_gated_delta_net_f32_4")]] kernel kernel_gated_delta_net_t kernel_gated_delta_net_impl<4>;
++template [[host_name("kernel_gated_delta_net_f32_4_lanes_8")]] kernel kernel_gated_delta_net_t kernel_gated_delta_net_impl<4, true>;
+ 
+ #else
+ // a simplified version of the above
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index c0bdd8f5e..76af6710a 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -15936,6 +15936,10 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 64,  33, 1, 1, false, true));
+     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 64, 100, 1, 1, false, true));
+ 
++    for (int64_t n_tokens : {127, 128, 129}) {
++        test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 4, 128, n_tokens, 1));
++    }
++
+     // KDA at D=128: decode, prefill, tails, strides, and snapshots.
+     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32, 32, 128,   1, 1, 1, false, true));
+     test_cases.emplace_back(new test_gated_delta_net(GGML_TYPE_F32,  4, 128,  64, 1, 1, false, true));
+@@ -16002,6 +16006,7 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     test_cases.emplace_back(new test_gated_delta_net_cache_fusion(GGML_TYPE_F32, 4, 32,   8, 1));
+     test_cases.emplace_back(new test_gated_delta_net_cache_fusion(GGML_TYPE_F32, 4, 64,   1, 1, false, 4));
+     test_cases.emplace_back(new test_gated_delta_net_cache_fusion(GGML_TYPE_F32, 4, 64,  64, 1, false, 4));
++    test_cases.emplace_back(new test_gated_delta_net_cache_fusion(GGML_TYPE_F32, 4, 128, 129, 1));
+ 
+ #if 0
+     // these tests are disabled to save execution time, sbut they can be handy for debugging
+-- 
+2.50.1 (Apple Git-155)
+

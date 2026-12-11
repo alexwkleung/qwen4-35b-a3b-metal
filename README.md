@@ -22,7 +22,7 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
 > of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
 > ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 26 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 28 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -275,6 +275,8 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0024 | `LLAMA_SLOT_SWAP=<dir>` (on in `serve.sh`): a conversation of 8k+ tokens is written to the SSD before an unrelated request (a subagent) replaces it, and read back when it continues | return to a 44k conversation after 3 subagents: **265 -> 10 s**, logprobs bit-identical to an uninterrupted run; up to ~3.5 GB of temporary files; `SLOT_SWAP=0` = off |
 | 0025 | from unsloth's fork (e67b7909d, not upstream yet): the Metal Q4_K dequant computes the high-nibble scale `d/16` in float, not half (a small `d` rounded in half's subnormal range). Affects prefill matmuls and GET_ROWS, not decode's mat-vec | correctness: unsloth's small-scale GET_ROWS test fails without it (error 0.145). KL vs the Q8_0 reference unchanged (wiki 0.2073 -> 0.2079, code 0.1317 -> 0.1320, ± 0.005); new vs old directly 0.0042 (above the 0.0016–0.0031 summation-order controls, not a quality change): the bug touched 82% of Q4_K super-blocks, but by 0.16% of the scale on average; prefill speed unchanged |
 | 0026 | upstream backport b40e0def7 (#33777): a slot aborted by a failed decode drops its cached prompt | correctness: the failed batch may not have reached memory, so neither the next request nor slot swap (0024) reuses a prompt that no longer matches it |
+| 0027 | upstream PR #33645 (open): an 8-lane Gated DeltaNet prefill kernel, 4 state rows per SIMD group, for 128-wide rows on chunks of 128+ tokens. Upstream enables it on Apple10 (M5) only | inert on an M2 by itself; 0028 enables it |
+| 0028 | the 0027 kernel on every Apple family (`GGML_METAL_GDN_LANES8=0` = the old 32-lane kernel) | **+1.7% prefill** at a 16k fill (ABBA x2, 264.9–266.8 vs 260.9–262.2 t/s); decode unchanged; 92/92 GATED_DELTA_NET tests vs CPU; KL vs the old kernel 0.0034 (determinism control 0), KL vs Q8_0 unchanged (wiki 0.2088, code 0.1322) |
 
 Each effect is measured against the build before that patch.
 
@@ -293,7 +295,8 @@ coding agent designed for small local models.
 - Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
 - This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
   are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.
-  Patches 0017 and 0026 are upstream llama.cpp commits (backports), and 0025 is from [unsloth's llama.cpp fork](https://github.com/unslothai/llama.cpp);
+  Patches 0017 and 0026 are upstream llama.cpp commits (backports), 0027 is upstream PR #33645 (not merged yet), and 0025 is from
+  [unsloth's llama.cpp fork](https://github.com/unslothai/llama.cpp);
   their authors are in each patch's `From:` line, and llama.cpp's MIT license covers them.
   Patch 0021 adapts code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
   `patches/LICENSE-kapitsa`), and that code stays under Apache-2.0.

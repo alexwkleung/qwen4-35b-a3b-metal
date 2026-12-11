@@ -1,0 +1,35 @@
+From fd02357f2784e48386943e40144bf950215202dc Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexwkleung25@gmail.com>
+Date: Thu, 10 Dec 2026 20:01:21 -0700
+Subject: [PATCH 28/28] metal : GDN 8-lane prefill kernel on every Apple family
+ (GGML_METAL_GDN_LANES8=0 = off)
+
+Upstream PR #33645 enables it on Apple10 only. On a base M2 (Apple8): +1.7% prefill at a 16k fill (ABBA x2,
+ranges apart), decode unchanged, 92/92 GATED_DELTA_NET tests vs CPU, KL vs the 32-lane kernel 0.0034
+(control 0), KL vs Q8_0 unchanged.
+---
+ ggml/src/ggml-metal/ggml-metal-ops.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index ecb78e83a..f8ffb71c0 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -2138,10 +2138,12 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+     const auto bid_q = ggml_metal_get_buffer_id(op->src[0]);
+     const auto bid_k = ggml_metal_get_buffer_id(op->src[1]);
+     const auto bid_s = ggml_metal_get_buffer_id(op->src[5]);
+-    const auto * props = ggml_metal_device_get_props(ctx->dev);
+ 
+     // With one sequence, each float4 address is aligned if its buffer offset and row strides are aligned.
+-    bool lanes_8 = props->gpu_family == 10 &&
++    // the 8-lane kernel on every Apple family (upstream PR #33645 enables it on Apple10 only; +1.7% prefill on an M2):
++    // the pipeline checks below still require a 32-wide SIMD group. GGML_METAL_GDN_LANES8=0 = the 32-lane kernel
++    static const bool lanes8_env = [] { const char * e = getenv("GGML_METAL_GDN_LANES8"); return !e || atoi(e) != 0; }();
++    bool lanes_8 = lanes8_env &&
+         ne00 == 128 && ne10 == 128 && ne20 == 128 && ne22 >= 128 && ne23 == 1 &&
+         op->src[3]->ne[0] == 1 && ggml_get_op_params_i32(op, 0) == 1 && !pk &&
+         (bid_q.offs | bid_k.offs | bid_s.offs | bid_out.offs | nb01 | nb02 | nb11 | nb12) % 16 == 0;
+-- 
+2.50.1 (Apple Git-155)
+
