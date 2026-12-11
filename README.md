@@ -22,7 +22,7 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
 > of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
 > ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 24 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 26 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -273,6 +273,8 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0022 | QSA block search reads pooled keys from the KV cache in place (`ggml_lightning_indexer_rows`) and packs 2 tokens per matrix tile | search op -47% in prefill, -40% in decode at 60k; small end to end, grows with context; bit-identical; `LLAMA_QSA_GATHER=1` restores the copy (not the old tile) |
 | 0023 | `LLAMA_CKPT_PIN=1` (on in `serve.sh`): keeps the checkpoint where the first assistant message starts and the one where the last shed ended; `LLAMA_CKPT_SPREAD` back to 0 by default | replay with 3 sheds and 30 trailing-note turns: tokens re-read at sheds -18%, all prompt tokens -9%, note turns unchanged |
 | 0024 | `LLAMA_SLOT_SWAP=<dir>` (on in `serve.sh`): a conversation of 8k+ tokens is written to the SSD before an unrelated request (a subagent) replaces it, and read back when it continues | return to a 44k conversation after 3 subagents: **265 -> 10 s**, logprobs bit-identical to an uninterrupted run; up to ~3.5 GB of temporary files; `SLOT_SWAP=0` = off |
+| 0025 | from unsloth's fork (e67b7909d, not upstream yet): the Metal Q4_K dequant computes the high-nibble scale `d/16` in float, not half (a small `d` rounded in half's subnormal range). Affects prefill matmuls and GET_ROWS, not decode's mat-vec | correctness: unsloth's small-scale GET_ROWS test fails without it (error 0.145). KL vs the Q8_0 reference unchanged (wiki 0.2073 -> 0.2079, code 0.1317 -> 0.1320, ± 0.005); new vs old directly 0.0042 (above the 0.0016–0.0031 summation-order controls, not a quality change): the bug touched 82% of Q4_K super-blocks, but by 0.16% of the scale on average; prefill speed unchanged |
+| 0026 | upstream backport b40e0def7 (#33777): a slot aborted by a failed decode drops its cached prompt | correctness: the failed batch may not have reached memory, so neither the next request nor slot swap (0024) reuses a prompt that no longer matches it |
 
 Each effect is measured against the build before that patch.
 

@@ -1348,3 +1348,40 @@ Tests the 12-09 hypothesis. `bench/qos-cool.sh`, one binary (series 0001-0024 + 
 - **The note-turn regression is gone**: back at the pre-spread level.
 - **Slot swap: no evidence either way.** No note turn restored from 0 (12 of 735 before, 9 of them subagent returns), but at that rate ~1 was expected in 71. Needs a session with a long subagent run.
 - User report, same sessions: a little more stable than before the spread regression (anecdotal).
+
+## 2026-12-10: upstream + unsloth's fork since base; patches 0025 (Metal Q4_K dequant) and 0026 (server) ADOPTED
+
+Survey: upstream master is 213 commits past BASE (74 newer than the 12-08 survey); unsloth's fork (`unslothai/llama.cpp`) is a set of pinned PRs on
+upstream plus qwen4exp/Metal branches. Taken:
+- **0025 = unsloth e67b7909d** (branch `pin-metal-q4k-dequant`, not upstream yet): `dequantize_q4_K` computed the high-nibble scale as `half d / 16.h`,
+  which rounds once `d/16` falls into half's subnormal range. Used by prefill mul_mm / mul_mm_id and GET_ROWS; decode's mat-vec has its own math.
+- **0026 = upstream b40e0def7** (#33777): a slot aborted by a failed decode clears its prompt (the batch may not have reached memory). With 0024
+  this also keeps slot swap from saving that prompt.
+
+Gate (`bench/q4k-fix-ab.sh`, results/2026-12-10-q4k-fix/):
+- Op: unsloth's small-scale GET_ROWS case fails with the old line (ERR 0.145) and passes with it; GET_ROWS / MUL_MAT / MUL_MAT_ID q4_K pass vs CPU.
+- **It changes the served model's output**: greedy split at token 0 on a 3.9k and an 18-token prompt, token 184 on a 6.8k prompt. Same-binary
+  controls (old x2, new x2) are identical to the last logprob, so it is the change, not noise -- QSA's top-k amplifies any prefill rounding.
+- **Quality unchanged**: KL vs the Q8_0 CPU reference (kl-weights.sh, exact head, 6 x 2048) old / new: wiki 0.2073 / 0.2079, code 0.1317 / 0.1320
+  (± 0.005); same top 81.85 / 81.95%, 93.19 / 93.29%. New vs old directly (wiki): mean 0.0042, median 0.0013, same top 97.6% -- above the
+  0.0016-0.0031 summation-order controls, but neither build is closer to Q8_0. Prefill ~10.2 s/pass both.
+- **How much the bug touched** (`bench/q4k-count.py`, results/.../q4k-count.txt): not a few blocks -- **82% of all Q4_K super-blocks** (5.69 M of
+  6.95 M), because this model's Q4_K scales sit routinely below 16 x 2^-14 (~9.8e-4). Served tensors: `attn_qkv_gate` (30 DeltaNet layers) 85%,
+  `hc_attn_up` 55%, `hc_ffn_up` 40%; the rest are blk.40 (MTP, not served). But the error is small: the high-nibble half of each affected block had
+  its scale off by **0.16% on average** (max 0.5-2%), against a Q4_K per-weight quantization error of several percent. Hence a measurable shift
+  (KL 0.0042 old vs new) with no quality change (KL vs Q8_0 tied).
+- Adopted as correctness: the fix matches the CPU reference by construction, at no measured cost.
+
+Not taken (checked):
+- unsloth `metal-qwen4exp-decode` (qwen4exp decode fusions, tuned on M5 Max): small-op fusion, closed 12-09 (ceiling < ~1 ms/token); its
+  matmul parts target short Q8_0 / Q5_K rows (our short rows are Q4_K, patch 0005; the Q5_K head is on the CPU).
+- upstream a105b1924 / 0a069810e (MTP fixes, postdate BASE, so the 12-07 n_max 2-3 runs lacked the hnorm fix): they raise acceptance on
+  self-fed draft steps; 12-09 showed the 2-token verify cost is what blocks MTP. Speculation stays closed.
+- unsloth `pin-qsa-allfit` (skip the block search while all blocks fit top-k): < ~2k tokens only. `qwen4exp-qsa-inplace`: = patch 0022.
+  `pin-qwen4-ple-rowpair`: 256-block table types only (ours is Q5_1). Device argmax pins: greedy only.
+- Upstream last-layer early crop (not qwen4exp), PLE direct conv (tiny op), per-split host copies, MoE cache, F8 / M5 Metal work.
+
+Open leads:
+- **upstream d521ac526** (#33007, QSA selection as K/V row lists): replaces the n_kv-wide mask, but only CPU/CUDA have the new op, so Metal keeps
+  the mask; our sparse kernels build their lists by scanning that mask, O(n_kv) per row. Profile the mask build + scan at 60k first.
+- **upstream PR #33645** (Metal Gated DeltaNet prefill, open): DeltaNet is 6-8% of prefill, ceiling ~3-5%; measurable at the op level.
