@@ -1488,3 +1488,35 @@ Greedy, 16k, 256 tokens, fresh server per arm, 90 s idle (`bench/dflash-ab.sh`; 
   heads' memory, and does not change the verify cost).
 - Speculation on this model stays closed for serving. If memory ever allows (smaller ctx, or a smaller drafter quant), n 3 with these taps
   is the setting to test, at the served sampler, behind a kill guard (not a logger).
+
+## 2026-12-11: sparse FA vec kernel takes the M2's tuned NE -- 12-21% faster at the op level, null end to end (closed, not adopted)
+
+A literature/engine/source survey (2026-12-11) found one Metal path that skips the M2's tuning: when sparse attention is on,
+`ggml_metal_op_flash_attn_ext` uses `fa_vec_baseline_cfg` (NE 1 for dk/dv 256) instead of `fa_vec_pick`, although the Apple8 table has a
+row for exactly the served case (`ggml-metal-tuning.cpp:320`, q4_0 256/256 decode -> Q 1, NE 4). The comment only requires Q == 1; the
+kernel already indexes its sparse list by NE (`spidx[NE*cc + ty]`). This hits decode and every sparse batch of <= 32 tokens (agent-turn
+appends), not prefill at ub 1024 (sparse_mma). `bench/fa-sparse-ne.diff`: take NE from `fa_vec_pick` with Q forced to 1,
+`GGML_METAL_FA_SPARSE_NE` = unset (tuned) / 0 (old baseline) / 1|2|4 (forced), plus `QSA_PERF=2` decode cases in test-backend-ops.
+
+- Correctness: `test-backend-ops -o FLASH_ATTN_EXT` passes at every head size with NE 0/1/2/4/unset (hsk=256: 188/188, incl. the q4_0
+  sparse decode case at 32k). (Unrelated: the full FLASH_ATTN_EXT run aborts on a `kv_rows` case, `!has_rows || ne11_attn % NCPSG == 0`,
+  on the served binary too; this model does not use kv_rows.)
+- Op level (`QSA_PERF=2`, served shape: 2 KV heads x gqa 8, top-k 2048), two interleaved reps, us per call:
+
+  | q4_0 KV | NE 1 (old) | NE 2 | NE 4 (tuned) |
+  |---|---|---|---|
+  | decode, 4k / 16k / 64k depth | 204 / 222 / 274 | 245 / 263 / 320 | **169 / 186 / 240** (-17 / -16 / -12%) |
+  | 16-token append, 4k / 16k / 64k | 2500 / 2570 / 2750 | 2920 / 3000 / 3190 | **2010 / 2030 / 2200** (-20 / -21 / -20%) |
+
+  f16 KV moves the same way (decode 152 -> 112 us at 4k). NE 2 is slower than both.
+- Output: `llama-perplexity -c 8192 --chunks 2 -b 16 -ub 16` (every token through the small-batch sparse vec kernel at 4-8k depth;
+  kl-weights.sh's -c 2048 / -ub 256 never runs it), q4_0 KV, same binary. new vs old: code mean KL 0.0008 (same top 99.5%), wiki 0.0030
+  (97.6%); old vs old control 0 on both. Summation order, the same size as the 0.0016-0.0034 controls above.
+- End to end (`bench/fa-sparse-ne.sh speed`, served config at 64k, 16k-token prompt, 90 s idle, decode 256 tokens, thermal nominal,
+  same binary): round 1 (new old old new new old old new) new 26.07 / 26.51 / 25.82 / 26.20 vs old 26.28 / 25.65 / 25.58 / 25.60
+  (+1.4%); round 2 (reversed order) new 25.83 / 25.52 / 25.64 / 26.53 vs old 25.46 / 26.31 / 26.37 / 26.36 (-1.0%). Pooled +0.2%.
+  The arm spread (25.5-26.5, ~4%) is over twice the predicted effect: 10 layers x ~35 us = ~0.35 ms of ~38 ms per token (~0.9%).
+  8-token appends (225-272 ms both arms) are too noisy to read; prefill unchanged (~267 t/s).
+- **Not adopted**: same verdict as the Q2_K head kernel (12-09) -- a real op-level win that does not show end to end, and far under the
+  3% bar. The skip is upstream and not M2-specific (Apple7-9 all have NE 4 rows for these shapes); it would matter more on a chip where
+  attention is a bigger share of the token. Worth reporting upstream.

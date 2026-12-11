@@ -1,0 +1,59 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index f8ffb71c0..74918c1d5 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -4258,13 +4258,29 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+     } else {
+         // half4x4 kernel
+         // sparse: the index lists are per query row, so a threadgroup can share KV with Q == 1 only
+-        auto cfg = use_sparse
+-                ? ggml_metal_tuning::fa_vec_baseline_cfg((int) ne00, (int) ne20)
+-                : ggml_metal_tuning::fa_vec_pick(
++        auto cfg = ggml_metal_tuning::fa_vec_pick(
+                           props_dev->gpu_family,
+                           (int) op->src[1]->type,
+                           (int) ne00, (int) ne20,   // dk, dv (ne00 == dk for FA)
+                           ne11, ne01);
++        if (use_sparse) {
++            // LOCAL (qwen4): the sparse path keeps Q == 1 but takes NE (lanes per key) from the device's tuning
++            // table like the dense path, instead of the baseline. GGML_METAL_FA_SPARSE_NE: unset = tuned,
++            // 0 = baseline (the old behaviour), 1/2/4 = force (must be legal for dk/dv).
++            static const int ne_env = getenv("GGML_METAL_FA_SPARSE_NE") ? atoi(getenv("GGML_METAL_FA_SPARSE_NE")) : -1;
++            const auto base = ggml_metal_tuning::fa_vec_baseline_cfg((int) ne00, (int) ne20);
++            int ne_sel = cfg.NE;
++            if (ne_env == 0) {
++                ne_sel = base.NE;
++            } else if (ne_env > 0) {
++                ne_sel = ne_env;
++            }
++            const auto legal = ggml_metal_tuning::fa_vec_legal_ne((int) ne00, (int) ne20);
++            if (std::find(legal.begin(), legal.end(), ne_sel) == legal.end()) {
++                ne_sel = base.NE;
++            }
++            cfg = { 1, (int8_t) ne_sel };
++        }
+ 
+         int nqptg = cfg.Q; // queries per threadgroup
+ 
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 76af6710a..e394e4085 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -16056,6 +16056,17 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+         for (int64_t kv : {4096, 16384}) {
+             test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, 1024, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, {0, 1, 2, 3}, true, false, 2048));
+         }
++        // QSA_PERF=2: the sparse vec kernel -- decode (1 token) and a short append (16 tokens) at 4k/16k/64k depth
++        if (atoi(getenv("QSA_PERF")) == 2) {
++            test_cases.clear();
++            for (ggml_type t : {GGML_TYPE_Q4_0, GGML_TYPE_F16}) {
++                for (int64_t kv : {4096, 16384, 65536}) {
++                    for (int64_t nb : {1, 16}) {
++                        test_cases.emplace_back(new test_flash_attn_ext(256, 256, 2, {8, 1}, kv, nb, true, false, 0, 0, GGML_PREC_F32, t, t, {0, 1, 2, 3}, true, false, 2048));
++                    }
++                }
++            }
++        }
+         return test_cases;
+     }
+ 

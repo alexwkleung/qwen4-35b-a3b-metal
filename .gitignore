@@ -13,3 +13,4 @@ bench/pleread/pleread
 bench/opsoak/opsoak
 bench/opsoak/opsoak-q2k
 bench/opsoak/headmv
+/llama.cpp-*/
