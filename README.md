@@ -293,6 +293,8 @@ coding agent designed for small local models.
 - Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
 - This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
   are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.
+  Patches 0017 and 0026 are upstream llama.cpp commits (backports), and 0025 is from [unsloth's llama.cpp fork](https://github.com/unslothai/llama.cpp);
+  their authors are in each patch's `From:` line, and llama.cpp's MIT license covers them.
   Patch 0021 adapts code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
   `patches/LICENSE-kapitsa`), and that code stays under Apache-2.0.
   The model weights are not in this repo; they keep Apache-2.0.
