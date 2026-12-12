@@ -1624,7 +1624,7 @@ Results (stock cost; the other two models move every row by <= 0.01x): bench/res
   it is session data) and spec-split.py (per-stream attribution); both need a tokenizer llama-server on :8099
   (-ngl 0 -c 512 --no-warmup --no-repack, ~3 s to tokenize everything).
 
-## 2026-12-11: Q4_K mat-vec without int -> float (bench/q4k-kernel.diff) -- hot gain borderline, cool not reproducible; NOT adopted yet
+## 2026-12-11: patch 0031 -- Q4_K mat-vec without int -> float (bench/q4k-kernel.diff) -- +1.8% hot decode, cool unchanged (adopted 2026-12-12)
 
 0021's subnormal-half decode applied to the dense Q4_K mat-vec (qkv_gate, hc_up): one 32-bit AND unpacks two nibbles, products and
 summation order kept, every term scaled by exactly 2^-24. Built in `~/Git/llama.cpp-q4kd` (served HEAD + this diff);
@@ -1647,6 +1647,8 @@ summation order kept, every term scaled by exactly 2^-24. Built in `~/Git/llama.
 - **6-chunk KL vs the old kernel** (bench/q4kd-kl.sh, decode path -ub 1, 6 x 1024, q4_0 KV): wiki 0.00316, code 0.00114, ctl 0;
   same top 97.9 / 99.5%; ln PPL ratio -0.0029 / -0.0017 (within 2 se of 0). = the reverse-sum rounding control (0.0032 / 0.0011): a
   rounding change, not a quality change. No vs-Q8_0 run: that harness runs ub 256 batches, which use mul_mm, not this mat-vec.
+- **Adopted 2026-12-12 as patches/0031** (user OK). Served build rebuilt (base + 31 patches, source identical to the tested tree): MUL_MAT
+  2782/2782, MUL_MAT_ID 1209/1209; greedy smoke text a1bae18f (= the tested new-kernel arm), with Q4K_INT_DECODE=1 5cf4aa30 (= the old build).
 
 ## 2026-12-11: HEAD_N=128 (guard on) at 64k -- no gain, closed (bench/head-n-64k.sh)
 
