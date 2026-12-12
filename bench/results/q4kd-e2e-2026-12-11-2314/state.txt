@@ -1,0 +1,5 @@
+23:14  up  1:41, 16 users, load averages: 1.76 1.92 1.96
+vm.swapusage: total = 3072.00M  used = 2219.62M  free = 852.38M  (encrypted)
+kern.memorystatus_level: 84
+e0d342af2bd7b6b9cf4de4b4ada6e0beb8bfd81b  /Users/alex/git/llama.cpp-q4kd/arms/server-cur
+9c3c38d671d03e311bb0289cb88fa96dbc418109  /Users/alex/git/llama.cpp-q4kd/arms/server-q4kd

@@ -78,6 +78,7 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | patch 0021: cheaper 2-bit expert decode arithmetic | **+3.2% decode** cool, **+2.4%** hot; equal up to rounding |
 | patch 0029: the same cheaper decode for the IQ3_XXS / IQ2_S experts, Q8_0 mat-vec uses every simdgroup on short rows | **+3.3% decode** cool, **+1.3%** hot; equal up to rounding |
 | patch 0030: chunked DeltaNet prefill on simdgroup matrices (after MLX) | **+1.5% prefill** at a 16k fill; decode unchanged; equal up to rounding |
+| patch 0031: Q4_K mat-vec without int → float conversion | **+1.8% decode hot** (sustained); cool unchanged; equal up to rounding |
 | patch 0022: sparse-attention block search in place, 2 tokens per tile | grows with context: prefill +1.2% at 24k before throttling, ~+4% hot at 50-57k; decode ~+3% at 60k (n = 2); bit-identical |
 | ub 1024 instead of 512 | **+4.3% prefill** (ABBA), ~0.1–0.2 GiB |
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
@@ -283,6 +284,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0027 | upstream PR #33645 (open): an 8-lane Gated DeltaNet prefill kernel, 4 state rows per SIMD group, for 128-wide rows on chunks of 128+ tokens. Upstream enables it on Apple10 (M5) only | inert on an M2 by itself; 0028 enables it |
 | 0028 | the 0027 kernel on every Apple family (`GGML_METAL_GDN_LANES8=0` = the old 32-lane kernel) | **+1.7% prefill** at a 16k fill (ABBA x2, 264.9–266.8 vs 260.9–262.2 t/s); decode unchanged; 92/92 GATED_DELTA_NET tests vs CPU; KL vs the old kernel 0.0034 (determinism control 0), KL vs Q8_0 unchanged (wiki 0.2088, code 0.1322) |
 | 0030 | MLX's chunked Gated DeltaNet kernel (ml-explore/mlx PR #4020): 8 tokens per step on 8x8 simdgroup matrices in WY form, replacing the 0027-0028 8-lane kernel on the same shapes. `GGML_METAL_GDN_CHUNK8=0` = the 8-lane kernel | **+1.5% prefill** (16k fill, 271.6-272.4 vs 268.0 t/s, 3 per arm); op 5.57 → 3.81 ms per 1024-token call; decode unchanged; 92/92 GATED_DELTA_NET tests; KL vs the 8-lane kernel 0.0036 wiki / 0.0012 code (control 0), vs Q8_0 tied (0.2076 / 0.1319) |
+| 0031 | the 0021 subnormal-half decode on the dense Q4_K mat-vec (`attn_qkv_gate`, `hc_ffn_up`): one 32-bit AND unpacks two nibbles, no int → float per weight. `GGML_METAL_PREP=Q4K_INT_DECODE=1` = the old kernel | **+1.8% decode hot**: -0.78 ms/token of ~44.5, faster in 21 of 24 hot pairs over two runs (one on a fresh boot); cool unchanged (bandwidth-bound there); KL vs the old kernel 0.0032 wiki / 0.0011 code = the rounding control; all MUL_MAT / MUL_MAT_ID tests pass |
 | 0029 | the 0021 decode ported to IQ3_XXS (8 `ffn_down_exps`) and IQ2_S (24 expert tensors); Q8_0 mat-vec `nsg` capped by row length (a k = 512 row used 2 of 4 simdgroups: `ffn_down_shexp`, `output_hc_up`). `GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0` = the old kernels | **+3.3% decode** cool (fresh A/B, 6 runs per arm, 35.91 → 34.73 ms/token), **+1.3%** hot (44.71 vs 45.32, every pair); op time IQ3_XXS -18..-30%, IQ2_S -5..-28%, Q8_0 k=512 -28%; KL vs the old kernels 0.000012 wiki / 0.000004 code, far under the rounding control (0.0032 / 0.0011); all MUL_MAT / MUL_MAT_ID tests pass |
 
 Each effect is measured against the build before that patch.
@@ -305,7 +307,7 @@ coding agent designed for small local models.
   Patches 0017 and 0026 are upstream llama.cpp commits (backports), 0027 is upstream PR #33645 (not merged yet), and 0025 is from
   [unsloth's llama.cpp fork](https://github.com/unslothai/llama.cpp);
   their authors are in each patch's `From:` line, and llama.cpp's MIT license covers them.
-  Patches 0021 and 0029 adapt code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
+  Patches 0021, 0029 and 0031 adapt code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
   `patches/LICENSE-kapitsa`), and that code stays under Apache-2.0.
   Patch 0030 adapts code from [MLX](https://github.com/ml-explore/mlx) (MIT, Copyright 2023 Apple Inc.; `patches/LICENSE-mlx`).
   The model weights are not in this repo; they keep Apache-2.0.

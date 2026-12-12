@@ -1,0 +1,43 @@
+# hot A/B 2026-12-12 00:34:02 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 35.92 ms/token (27.84 t/s), server CPU 5.7 ms/token, thermal 0, level 8, text ad87d190
+- soak t=28s: 36.53 ms/token (27.38 t/s), server CPU 6.8 ms/token, thermal 0, level 8, text ad87d190
+- soak t=56s: 36.46 ms/token (27.43 t/s), server CPU 5.9 ms/token, thermal 0, level 7, text ad87d190
+- soak t=84s: 35.94 ms/token (27.82 t/s), server CPU 6.7 ms/token, thermal 0, level 7, text ad87d190
+- soak t=112s: 36.74 ms/token (27.22 t/s), server CPU 9.8 ms/token, thermal 1, level 8, text ad87d190
+- soak t=141s: 35.57 ms/token (28.11 t/s), server CPU 5.6 ms/token, thermal 1, level 8, text ad87d190
+- soak t=168s: 35.27 ms/token (28.35 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- soak t=196s: 35.23 ms/token (28.39 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text ad87d190
+- soak t=223s: 37.56 ms/token (26.62 t/s), server CPU 10.3 ms/token, thermal 1, level 9, text ad87d190
+- soak t=252s: 39.55 ms/token (25.29 t/s), server CPU 8.0 ms/token, thermal 1, level 8, text ad87d190
+- soak t=283s: 40.66 ms/token (24.59 t/s), server CPU 10.9 ms/token, thermal 1, level 9, text ad87d190
+- soak t=314s: 42.07 ms/token (23.77 t/s), server CPU 6.5 ms/token, thermal 1, level 9, text ad87d190
+- soak t=347s: 42.47 ms/token (23.54 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- soak t=380s: 43.93 ms/token (22.76 t/s), server CPU 6.7 ms/token, thermal 1, level 7, text ad87d190
+- soak t=414s: 42.76 ms/token (23.39 t/s), server CPU 8.6 ms/token, thermal 1, level 8, text ad87d190
+- soak t=447s: 42.54 ms/token (23.51 t/s), server CPU 8.1 ms/token, thermal 1, level 8, text ad87d190
+- soak t=480s: 41.36 ms/token (24.18 t/s), server CPU 11.8 ms/token, thermal 1, level 8, text ad87d190
+- 1-cur: 42.84 ms/token (23.34 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- 2-q4kd: 41.63 ms/token (24.02 t/s), server CPU 9.4 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 3-q4kd: 41.47 ms/token (24.11 t/s), server CPU 12.0 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 4-cur: 43.90 ms/token (22.78 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text ad87d190
+- 5-cur: 43.23 ms/token (23.13 t/s), server CPU 11.8 ms/token, thermal 1, level 8, text ad87d190
+- 6-q4kd: 42.54 ms/token (23.51 t/s), server CPU 8.6 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 7-q4kd: 44.22 ms/token (22.62 t/s), server CPU 7.6 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 8-cur: 44.49 ms/token (22.48 t/s), server CPU 6.2 ms/token, thermal 1, level 8, text ad87d190
+- 9-cur: 44.99 ms/token (22.23 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text ad87d190
+- 10-q4kd: 44.63 ms/token (22.41 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 11-q4kd: 45.28 ms/token (22.09 t/s), server CPU 4.9 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 12-cur: 45.40 ms/token (22.02 t/s), server CPU 7.9 ms/token, thermal 1, level 8, text ad87d190
+- 13-cur: 44.08 ms/token (22.69 t/s), server CPU 12.0 ms/token, thermal 1, level 8, text ad87d190
+- 14-q4kd: 44.65 ms/token (22.40 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 15-q4kd: 44.68 ms/token (22.38 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 16-cur: 45.72 ms/token (21.87 t/s), server CPU 5.7 ms/token, thermal 1, level 9, text ad87d190
+- 17-cur: 45.56 ms/token (21.95 t/s), server CPU 10.8 ms/token, thermal 1, level 9, text ad87d190
+- 18-q4kd: 44.65 ms/token (22.40 t/s), server CPU 8.0 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 19-q4kd: 44.77 ms/token (22.34 t/s), server CPU 7.7 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 20-cur: 46.07 ms/token (21.71 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text ad87d190
+- 21-cur: 45.65 ms/token (21.91 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text ad87d190
+- 22-q4kd: 44.21 ms/token (22.62 t/s), server CPU 12.8 ms/token, thermal 1, level 10, text 7b4ba0aa
+- 23-q4kd: 44.32 ms/token (22.56 t/s), server CPU 9.4 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 24-cur: 45.68 ms/token (21.89 t/s), server CPU 6.9 ms/token, thermal 1, level 8, text ad87d190
+DONE 01:02:00
