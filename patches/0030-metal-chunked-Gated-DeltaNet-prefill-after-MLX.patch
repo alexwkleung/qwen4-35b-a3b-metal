@@ -1,0 +1,242 @@
+From c57a59ef615d1224b5e2094912e1342982d8ba02 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 11 Dec 2026 21:27:14 -0700
+Subject: [PATCH] metal : chunked Gated DeltaNet prefill on 8x8 simdgroup
+ matrices (after MLX)
+
+Port of MLX's gated_delta_fused_chunk (ml-explore/mlx PR #4020, mlx/backend/metal/kernels/gated_delta_update.h, MIT,
+Copyright 2023 Apple Inc.) to ggml's GATED_DELTA_NET layout: 8 tokens per step in WY form on 8x8 simdgroup matrices,
+(I - A)^-1 of the strictly lower-triangular A as the exact product (I+P)(I+P^2)(I+P^4). The gate is already a log
+decay, so the prefix sum takes it directly. Same eligibility as the 8-lane kernel (128-wide, scalar gate, one
+sequence, one snapshot, no replay, >= 128 tokens), which it replaces.
+M2: op 5.57 -> 3.81 ms at Qwen4-35B-A3B's 1024-token shape; prefill +1.5% at a 16k fill; KL vs the 8-lane kernel
+0.0036 wiki / 0.0012 code (control 0), KL vs Q8_0 tied. GGML_METAL_GDN_CHUNK8=0 = the 8-lane kernel.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp     |   4 +-
+ ggml/src/ggml-metal/ggml-metal-ops.cpp        |   4 +-
+ .../ggml-metal/kernels/gated_delta_net.metal  | 177 ++++++++++++++++++
+ 3 files changed, 183 insertions(+), 2 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 14f16dfab..cd8023a2e 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -779,7 +779,9 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_gated_delta_net(
+     GGML_ASSERT(op->ne[0] == ne20 * ne21);
+     GGML_ASSERT(ne20 % 32 == 0);
+ 
+-    snprintf(base, 256, "kernel_gated_delta_net_%s_%d%s", ggml_type_name(op->src[0]->type), nsg, lanes_8 ? "_lanes_8" : "");
++    // LOCAL (qwen4): the chunked prefill kernel replaces the 8-lane one (same eligibility); GGML_METAL_GDN_CHUNK8=0 = the 8-lane kernel
++    static const bool chunk8 = [] { const char * e = getenv("GGML_METAL_GDN_CHUNK8"); return !e || atoi(e) != 0; }();
++    snprintf(base, 256, "kernel_gated_delta_net_%s_%d%s", ggml_type_name(op->src[0]->type), nsg, lanes_8 ? (chunk8 ? "_chunk8" : "_lanes_8") : "");
+     snprintf(name, 256, "%s_ne20=%d_ne30=%d_K=%d_rep=%d", base, ne20, ne30, K, replay ? 1 : 0);
+ 
+     ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index f8ffb71c0..4adc0b526 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -2229,7 +2229,9 @@ int ggml_metal_op_gated_delta_net(ggml_metal_op_t ctx, int idx) {
+ 
+     const int nsg = pipeline.nsg;
+ 
+-    const int rows_per_group = nsg*(lanes_8 ? 4 : 1);
++    // LOCAL (qwen4): the chunked kernel (GGML_METAL_GDN_CHUNK8, default on) gives each of its 4 simdgroups 8 value rows
++    static const bool chunk8 = [] { const char * e = getenv("GGML_METAL_GDN_CHUNK8"); return !e || atoi(e) != 0; }();
++    const int rows_per_group = nsg*(lanes_8 ? (chunk8 ? 8 : 4) : 1);
+     ggml_metal_encoder_dispatch_threadgroups(enc, ne20/rows_per_group, ne21, ne23, 32, nsg, 1);
+ 
+     return n_fuse;
+diff --git a/ggml/src/ggml-metal/kernels/gated_delta_net.metal b/ggml/src/ggml-metal/kernels/gated_delta_net.metal
+index d8eab4373..09b431339 100644
+--- a/ggml/src/ggml-metal/kernels/gated_delta_net.metal
++++ b/ggml/src/ggml-metal/kernels/gated_delta_net.metal
+@@ -270,6 +270,183 @@ kernel void kernel_gated_delta_net_impl(
+ #undef K
+ }
+ 
++
++// LOCAL (qwen4): chunked prefill after MLX's gated_delta_fused_chunk (ml-explore/mlx PR #4020, MIT, Copyright 2023 Apple Inc.): 8 tokens per step on 8x8
++// simdgroup matrices in WY form, (I - A)^-1 of the strictly lower-triangular A as the exact product (I+P)(I+P^2)(I+P^4).
++// Same shapes and eligibility as the 8-lane kernel (128-wide, scalar gate, one sequence, one snapshot, no replay). The gate is
++// already a log decay here, so the prefix sum takes it directly. Each simdgroup owns 8 value rows of the [128 x 128] state.
++#define GDNC_AT(T, I) T.thread_elements()[I]
++
++template<bool B>
++static inline void gdnc_chunk(
++        thread simdgroup_float8x8 (&S)[16],
++        threadgroup float * gamma,
++        device const float * q_, device const float * k_, device const float * v_,
++        device const float * g_, device const float * b_,
++        device float * y,
++        const int ldq, const int ldk, const int ldv, const int ldy, const int H,
++        const short fm, const short fn, const short valid_rows, const ushort lane,
++        thread const simdgroup_float8x8 & I_tile) {
++    constexpr int C = 8;
++    float g_val = (B ? lane < (uint) valid_rows : lane < (uint) C) ? g_[lane*H] : 0.0f;
++    const float gamma_val = simd_prefix_inclusive_sum(g_val);
++    if (lane < C) {
++        gamma[lane] = gamma_val;
++    }
++    simdgroup_barrier(mem_flags::mem_threadgroup);
++
++    const float gamma_fm     = exp(gamma[fm]);
++    const float gamma_fmdfn  = exp(gamma[fm] - gamma[fn]);
++    const float gamma_fmdfn1 = exp(gamma[fm] - gamma[fn + 1]);
++    const float gamma_Cdfn   = exp(gamma[C - 1] - gamma[fn]);
++    const float gamma_Cdfn1  = exp(gamma[C - 1] - gamma[fn + 1]);
++    const float gamma_C      = exp(gamma[C - 1]);
++
++    const float beta_fm = (!B || fm < valid_rows) ? b_[fm*H] : 0.0f;
++
++#define GDNC_LOAD_M(M, SRC, LD)                                                       \
++    GDNC_AT(M, 0) = (!B || fm < valid_rows) ? (SRC)[fm*(LD) + fn]     : 0.0f;          \
++    GDNC_AT(M, 1) = (!B || fm < valid_rows) ? (SRC)[fm*(LD) + fn + 1] : 0.0f;
++#define GDNC_LOAD_MT(M, SRC, LD)                                                      \
++    GDNC_AT(M, 0) = (!B || fn     < valid_rows) ? (SRC)[fn*(LD) + fm]       : 0.0f;    \
++    GDNC_AT(M, 1) = (!B || fn + 1 < valid_rows) ? (SRC)[(fn + 1)*(LD) + fm] : 0.0f;
++
++    simdgroup_float8x8 K_tile, KT_tile, Q_tile, V_tile, W_tile, U_tile, KD_tile;
++    simdgroup_float8x8 KKt = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    FOR_UNROLL (int kk = 0; kk < 128; kk += 8) {
++        GDNC_LOAD_M (K_tile,  k_ + kk, ldk)
++        GDNC_LOAD_MT(KT_tile, k_ + kk, ldk)
++        simdgroup_multiply_accumulate(KKt, K_tile, KT_tile, KKt);
++    }
++    // A = strictly lower part of diag(beta) K K^T
++    GDNC_AT(KKt, 0) *= fn     >= fm ? 0.0f : beta_fm;
++    GDNC_AT(KKt, 1) *= fn + 1 >= fm ? 0.0f : beta_fm;
++
++    simdgroup_float8x8 P = KKt, Tinv;
++    GDNC_AT(Tinv, 0) = GDNC_AT(I_tile, 0) - GDNC_AT(KKt, 0);
++    GDNC_AT(Tinv, 1) = GDNC_AT(I_tile, 1) - GDNC_AT(KKt, 1);
++    FOR_UNROLL (int step = 1; (1 << step) < C; step++) {
++        simdgroup_multiply(P, P, P);
++        simdgroup_multiply_accumulate(Tinv, Tinv, P, Tinv);
++    }
++
++    simdgroup_float8x8 WS = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    FOR_UNROLL (int kk = 0; kk < 128; kk += 8) {
++        GDNC_LOAD_M(K_tile, k_ + kk, ldk)
++        GDNC_AT(K_tile, 0) *= beta_fm; GDNC_AT(K_tile, 1) *= beta_fm;
++        simdgroup_multiply(W_tile, Tinv, K_tile);
++        GDNC_AT(W_tile, 0) *= gamma_fm; GDNC_AT(W_tile, 1) *= gamma_fm;
++        simdgroup_multiply_accumulate(WS, W_tile, S[kk/8], WS);
++    }
++
++    GDNC_AT(Tinv, 0) *= fn     > fm ? 0.0f : gamma_fmdfn;
++    GDNC_AT(Tinv, 1) *= fn + 1 > fm ? 0.0f : gamma_fmdfn1;
++
++    GDNC_LOAD_M(V_tile, v_, ldv)
++    GDNC_AT(V_tile, 0) *= beta_fm; GDNC_AT(V_tile, 1) *= beta_fm;
++    simdgroup_multiply(U_tile, Tinv, V_tile);
++    simdgroup_float8x8 delta;
++    GDNC_AT(delta, 0) = GDNC_AT(U_tile, 0) - GDNC_AT(WS, 0);
++    GDNC_AT(delta, 1) = GDNC_AT(U_tile, 1) - GDNC_AT(WS, 1);
++
++    simdgroup_float8x8 tmp = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    simdgroup_float8x8 QKt = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    FOR_UNROLL (int kk = 0; kk < 128; kk += 8) {
++        GDNC_LOAD_M (Q_tile, q_ + kk, ldq)
++        GDNC_LOAD_MT(K_tile, k_ + kk, ldk)
++        simdgroup_multiply_accumulate(QKt, Q_tile, K_tile, QKt);
++        GDNC_AT(Q_tile, 0) *= gamma_fm; GDNC_AT(Q_tile, 1) *= gamma_fm;
++        simdgroup_multiply_accumulate(tmp, Q_tile, S[kk/8], tmp);
++    }
++    GDNC_AT(QKt, 0) *= fn     > fm ? 0.0f : gamma_fmdfn;
++    GDNC_AT(QKt, 1) *= fn + 1 > fm ? 0.0f : gamma_fmdfn1;
++
++    simdgroup_float8x8 out;
++    simdgroup_multiply_accumulate(out, QKt, delta, tmp);
++    if (!B || fm < valid_rows) {
++        const float scale = 1.0f/sqrt(128.0f);
++        y[fm*ldy + fn]     = GDNC_AT(out, 0)*scale;
++        y[fm*ldy + fn + 1] = GDNC_AT(out, 1)*scale;
++    }
++
++    FOR_UNROLL (int kk = 0; kk < 128; kk += 8) {
++        GDNC_LOAD_MT(K_tile, k_ + kk, ldk)
++        GDNC_AT(K_tile, 0) *= gamma_Cdfn; GDNC_AT(K_tile, 1) *= gamma_Cdfn1;
++        simdgroup_multiply(KD_tile, K_tile, delta);
++        GDNC_AT(S[kk/8], 0) = gamma_C*GDNC_AT(S[kk/8], 0) + GDNC_AT(KD_tile, 0);
++        GDNC_AT(S[kk/8], 1) = gamma_C*GDNC_AT(S[kk/8], 1) + GDNC_AT(KD_tile, 1);
++    }
++#undef GDNC_LOAD_M
++#undef GDNC_LOAD_MT
++}
++
++kernel void kernel_gated_delta_net_f32_4_chunk8(
++        constant ggml_metal_kargs_gated_delta_net & args,
++        device const char * q,
++        device const char * k,
++        device const char * v,
++        device const char * g,
++        device const char * b,
++        device const char * s,
++        device       char * dst,
++        device       char * dst_fuse,
++        device const char * pk,
++        device const char * pv,
++        device const char * pgb,
++        device const char * n_rep,
++        uint3  tgpig[[threadgroup_position_in_grid]],
++        uint3  tpitg[[thread_position_in_threadgroup]],
++        ushort lane [[thread_index_in_simdgroup]]) {
++    constexpr int width = 128;
++    const uint sg   = tpitg.y;                 // 0..3
++    const uint head = tgpig.y;
++    const uint dv0  = (tgpig.x*4 + sg)*8;      // first of this simdgroup's 8 value rows
++
++    const short qid = lane/4;
++    const short fm  = (qid & 4) + ((lane/2) % 4);
++    const short fn  = (qid & 2)*2 + (lane % 2)*2;
++
++    simdgroup_float8x8 I_tile = make_filled_simdgroup_matrix<float, 8>(0.0f);
++    GDNC_AT(I_tile, 0) = fm == fn     ? 1.0f : 0.0f;
++    GDNC_AT(I_tile, 1) = fm == fn + 1 ? 1.0f : 0.0f;
++
++    threadgroup float gamma_all[8*4];
++    threadgroup float * gamma = gamma_all + sg*8;
++
++    const ulong state_offset = (ulong(head)*width + dv0)*width;
++    device const float * i_state = (device const float *) s + state_offset;
++    device float * out_state = args.nb_out ? (device float *) dst_fuse : (device float *) dst + ulong(args.ne22)*args.ne21*width;
++    device float * o_state = out_state + state_offset;
++
++    simdgroup_float8x8 S[16];
++    FOR_UNROLL (int kk = 0; kk < width; kk += 8) {
++        simdgroup_load(S[kk/8], i_state + kk, width, ulong2(0, 0), true);
++    }
++
++    device const float * q_ = (device const float *) (q + (head % args.ne01)*args.nb01);
++    device const float * k_ = (device const float *) (k + (head % args.ne11)*args.nb11);
++    device const float * v_ = (device const float *) (v + head*args.nb21) + dv0;
++    device const float * g_ = (device const float *) g + head;
++    device const float * b_ = (device const float *) b + head;
++    device float * y = (device float *) dst + ulong(head)*width + dv0;
++
++    const int H = args.ne21, ldy = args.ne21*width;
++    int t = 0;
++    for (; t + 8 <= args.ne22; t += 8) {
++        gdnc_chunk<false>(S, gamma, q_, k_, v_, g_, b_, y, args.ns02, args.ns12, args.ns22, ldy, H, fm, fn, 8, lane, I_tile);
++        q_ += 8*args.ns02; k_ += 8*args.ns12; v_ += 8*args.ns22;
++        g_ += 8*H; b_ += 8*H; y += 8*ldy;
++    }
++    if (t < args.ne22) {
++        gdnc_chunk<true>(S, gamma, q_, k_, v_, g_, b_, y, args.ns02, args.ns12, args.ns22, ldy, H, fm, fn, short(args.ne22 - t), lane, I_tile);
++    }
++
++    FOR_UNROLL (int kk = 0; kk < width; kk += 8) {
++        simdgroup_store(S[kk/8], o_state + kk, width, ulong2(0, 0), true);
++    }
++}
++#undef GDNC_AT
++
+ typedef decltype(kernel_gated_delta_net_impl<4>) kernel_gated_delta_net_t;
+ 
+ template [[host_name("kernel_gated_delta_net_f32_1")]] kernel kernel_gated_delta_net_t kernel_gated_delta_net_impl<1>;
+-- 
+2.50.1 (Apple Git-155)
+

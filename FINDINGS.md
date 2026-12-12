@@ -1572,3 +1572,22 @@ left 2-3 simdgroups idle.
   768 tokens (QSA top-k at a near-tie, as with 0025/0027). Memory level 8-11 during the hot run (other apps), equal across arms.
 - The hot gain is smaller than 0021's (2.4%): part of this is an occupancy fix whose saving is latency the throttled, memory-bound
   regime partly hides. Adopted: real in both regimes, exact in math, revert = `GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0`.
+
+## 2026-12-11: patch 0030 -- MLX's chunked Gated DeltaNet prefill on the M2 (+1.5% prefill, adopted)
+
+MLX PR #4020 (merged) added three GDN kernels; its "simdgroup" one processes 8 tokens per step in WY form on 8x8 simdgroup matrices:
+per chunk, A = strictly-lower(diag(beta) K K^T), (I - A)^-1 as the exact product (I+P)(I+P^2)(I+P^4) (A is nilpotent), then
+U = T^-1 (beta V), W = T^-1 (beta K), the output and the state update as matrix products. Each simdgroup keeps 8 value rows of the
+[128 x 128] state in 16 simdgroup matrices. Ported to ggml's layout (same [v][k] state order; ggml's gate is already a log decay, so
+MLX's log/clamp goes; 1/sqrt(128) applied at the store; q/k heads by modulo as in ggml) as `kernel_gated_delta_net_f32_4_chunk8`,
+on the 8-lane kernel's eligibility (128-wide, scalar gate, one sequence, one snapshot, no replay, >= 128 tokens), replacing it.
+
+- Correctness: 92/92 GATED_DELTA_NET tests, 16 of them on this kernel (127/129/257/4097-token tails, padded v, correlated keys).
+- Op (`GDN_PERF=1`, served shape 16 x 2 heads, 3 reps): 512 tokens 2.77 -> 1.80 ms, 1024 5.57 -> 3.81, 2048 11.08 -> 7.53 (~1.45x).
+  The op is ~4% of prefill (30 layers x 5.6 ms per 3.9 s ubatch), so ~+1.4% expected.
+- KL (`bench/gdn-chunk8.sh`, 6 x 2048 at ub 256): vs the 8-lane kernel wiki 0.0036 / code 0.0012, control 0 -- the summation-order
+  floor (8-lane vs 32-lane was 0.0034). vs Q8_0: wiki 0.2076, code 0.1319 (served 0.2088 / 0.1322): tied.
+- Prefill A/B (16k fill, 90 s idle, served config, same binary, env only): new 271.6 / 272.2 / 272.4, old 268.0 x 3 t/s, **+1.5%**,
+  ranges apart; decode 23.6-24.0 both. The run stopped after 6 of 8 arms on the script's memory guard (level 23, other apps).
+- Not done: the 16 simdgroups of a head each recompute the same K K^T and Q K^T; sharing them through threadgroup memory is ~30% of the
+  matrix ops, so at best ~1.2x more on the op, ~+0.5% prefill -- below what this A/B resolves.
