@@ -1,0 +1,190 @@
+From 502efb0e26e617b6958d6320b102e460930dffb5 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Fri, 11 Dec 2026 20:40:33 -0700
+Subject: [PATCH] metal : IQ3_XXS / IQ2_S mat-vec on the cheaper decode, Q8_0
+ mat-vec nsg capped by row length
+
+Patch 0021's decode (signs by multiply, scale as a subnormal half, Kapitsa nace-ai/kapitsa src/kernels/iq.h,
+Apache-2.0, Copyright 2026 Nace AI) ported to IQ3_XXS (same 7-bit sign index + parity, grid read from the
+threadgroup copy) and IQ2_S (8 explicit sign bits, iq2s_kd_dec8). Every weight decodes to the same value; only the
+order of the floating-point operations changes. Q8_0: a row of fewer than nsg*8 blocks left simdgroups idle
+(k = 512: 2 of 4; k = 256: 3 of 4), so nsg is capped by the row length.
+Op time on an M2: IQ3_XXS -18..-30%, IQ2_S -5..-28%, Q8_0 k=512 -28% / k=256 -55%. Qwen4-35B-A3B decode +3.3% cool,
++1.3% hot; KL vs the old kernels 0.000012 wiki / 0.000004 code (rounding control 0.0032 / 0.0011).
+GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0 restores the old kernels.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp |  6 ++
+ ggml/src/ggml-metal/kernels/mul_mv.metal  | 96 +++++++++++++++++++++++
+ 2 files changed, 102 insertions(+)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 9060b1ea4..14f16dfab 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -1143,6 +1143,12 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_meta
+                 nsg = N_SG_Q8_0;
+                 nr0 = N_R0_Q8_0;
+                 smem = 32*sizeof(float)*N_R0_Q8_0;
++                // LOCAL (qwen4): each simdgroup starts 8 blocks further along the row (NQ = 8), so a row of fewer than
++                // nsg*8 blocks leaves simdgroups idle (ne00 = 512: 16 blocks, 2 of 4 simdgroups do nothing). Cap nsg by the
++                // row length; same per-lane work and summation order. GGML_METAL_PREP=Q8_0_NSG_CLAMP=0 restores the fixed 4.
++                if (ggml_metal_prep_int("Q8_0_NSG_CLAMP", 1)) {
++                    nsg = std::max(1, std::min(nsg, (ne00/32 + 7)/8));
++                }
+             } break;
+         case GGML_TYPE_MXFP4:
+             {
+diff --git a/ggml/src/ggml-metal/kernels/mul_mv.metal b/ggml/src/ggml-metal/kernels/mul_mv.metal
+index 41f844d72..21f3f564d 100644
+--- a/ggml/src/ggml-metal/kernels/mul_mv.metal
++++ b/ggml/src/ggml-metal/kernels/mul_mv.metal
+@@ -1930,6 +1930,16 @@ static inline float iq2xxs_kd_dot32(uint2 aux, thread const float4 * xv, const t
+     return iq2xxs_kd_fma8(iq2xxs_kd_dec8(gt[aux.x >> 24], extract_bits(aux.y, 21, 7)), xv[6], xv[7], d);
+ }
+ static inline float iq2xxs_kd_sub(uint auxy) { return float(as_type<half>(ushort((auxy >> 27) | 1u))); }
++// IQ2_S variant: 8 explicit sign bits instead of 7 + parity. Sign bit 7 goes where iq2xxs_kd_dec8 puts the parity.
++// Only the low 7 bits may enter the multiplies: 7-bit copies do not overlap, 8-bit ones do and carry into sign bits.
++static inline uint4 iq2s_kd_dec8(uint2 G, uint s8) {
++    const uint s7 = s8 & 0x7Fu;
++    const uint lo_m = (s7 * 0x20408010u) & 0x80808080u;
++    const uint hi_m = ((s7 * 0x02040800u) | (s8 & 0x80u)) & 0x80808080u;
++    const uint lo = G.x ^ lo_m, hi = G.y ^ hi_m;
++    const uint M = 0x807F807Fu;
++    return uint4(lo & M, rotate(lo, 24u) & M, hi & M, rotate(hi, 24u) & M);
++}
+ 
+ template<int nr0, typename args_t>
+ void kernel_mul_mv_iq2_xxs_f32_impl(
+@@ -2330,6 +2340,7 @@ void kernel_mul_mv_iq3_xxs_f32_impl(
+ 
+     device const float * y4 = y + 32 * ix;
+ 
++#ifdef IQ_KD2_TABLE_DECODE
+     for (int ib32 = ix; ib32 < nb32; ib32 += ntx) {
+         for (short i = 0; i < 32; ++i) {
+             yl[i] = y4[i];
+@@ -2367,13 +2378,52 @@ void kernel_mul_mv_iq3_xxs_f32_impl(
+ 
+         y4 += 32 * ntx;
+     }
++#else
++    // LOCAL (qwen4): the IQ2_XXS sign/subnormal decode (iq2xxs_kd_*, patch 0021): two 4-value grid words = one 8-value
++    // group, same 7-bit sign index + parity; scale (0.5 + s) = subnormal half (2s + 1) * 2^-24 * 2^23, row sum * 2^46 at the end
++    float4 xv[8];
++    const threadgroup uint * gt3 = (const threadgroup uint *) svalues;
++    for (int ib32 = ix; ib32 < nb32; ib32 += ntx) {
++        for (short i = 0; i < 8; ++i) {
++            xv[i] = ((device const float4 *) y4)[i];
++        }
++
++        const int ibl = ib32 / (QK_K / 32);
++        const int ib  = ib32 % (QK_K / 32);
++
++        device const block_iq3_xxs * xr = x + ibl;
++        device const uint8_t  * q3 = xr->qs + 8 * ib;
++        device const uint16_t * gas = (device const uint16_t *)(xr->qs + QK_K/4) + 2 * ib;
++        device const half * dh = &xr->d;
++
++        for (short row = row0; row < row1; row++) {
++            const uint aux32 = gas[0] | ((uint) gas[1] << 16);
++            float s = iq2xxs_kd_fma8(iq2xxs_kd_dec8(uint2(gt3[q3[0]], gt3[q3[1]]), aux32 & 127u), xv[0], xv[1], 0.0f);
++            s = iq2xxs_kd_fma8(iq2xxs_kd_dec8(uint2(gt3[q3[2]], gt3[q3[3]]), (aux32 >>  7) & 127u), xv[2], xv[3], s);
++            s = iq2xxs_kd_fma8(iq2xxs_kd_dec8(uint2(gt3[q3[4]], gt3[q3[5]]), (aux32 >> 14) & 127u), xv[4], xv[5], s);
++            s = iq2xxs_kd_fma8(iq2xxs_kd_dec8(uint2(gt3[q3[6]], gt3[q3[7]]), (aux32 >> 21) & 127u), xv[6], xv[7], s);
++            const float sub = float(as_type<half>(ushort(2u * (aux32 >> 28) + 1u)));
++            sumf[row] = fma((float) dh[0] * sub, s, sumf[row]);
++
++            dh  += args.nb01/2;
++            q3  += args.nb01;
++            gas += args.nb01/2;
++        }
++
++        y4 += 32 * ntx;
++    }
++#endif
+ 
+     device float * dst_f32 = (device float *) dst + (uint64_t)im*args.ne0*args.ne1 + (uint64_t)r1*args.ne0;
+ 
+     for (int row = 0; row < nr0 && first_row + row < args.ne0; ++row) {
+         float sum_all = simd_sum(sumf[row]);
+         if (tiisg == 0) {
++#ifdef IQ_KD2_TABLE_DECODE
+             dst_f32[first_row + row] = sum_all * 0.5f;
++#else
++            dst_f32[first_row + row] = sum_all * 70368744177664.0f; // 2^46
++#endif
+         }
+     }
+ }
+@@ -2598,6 +2648,7 @@ void kernel_mul_mv_iq2_s_f32_impl(
+ 
+     device const float * y4 = y + 32 * ix;
+ 
++#ifdef IQ_KD2_TABLE_DECODE
+     for (int ib32 = ix; ib32 < nb32; ib32 += ntx) {
+         for (short i = 0; i < 32; ++i) {
+             yl[i] = y4[i];
+@@ -2640,13 +2691,58 @@ void kernel_mul_mv_iq2_s_f32_impl(
+ 
+         y4 += 32 * ntx;
+     }
++#else
++    // LOCAL (qwen4): the IQ2_XXS sign/subnormal decode (patch 0021) with 8 explicit signs (iq2s_kd_dec8); grid stays in
++    // constant memory as in the table decode; two 16-value scales like IQ2_XS, row sum * 2^45 at the end
++    float4 xv[8];
++    constant uint2 * g2s = (constant uint2 *) iq2s_grid;
++    for (int ib32 = ix; ib32 < nb32; ib32 += ntx) {
++        for (short i = 0; i < 8; ++i) {
++            xv[i] = ((device const float4 *) y4)[i];
++        }
++
++        const int ibl = ib32 / (QK_K / 32);
++        const int ib  = ib32 % (QK_K / 32);
++
++        device const block_iq2_s * xr = x + ibl;
++        device const uint8_t * qs = xr->qs + 4 * ib;
++        device const uint8_t * qh = xr->qh + ib;
++        device const uint8_t * sc = xr->scales + ib;
++        device const uint8_t * signs = qs + QK_K/8;
++        device const half * dh = &xr->d;
++
++        for (short row = row0; row < row1; row++) {
++            const uint h = qh[0];
++            float s1 = iq2xxs_kd_fma8(iq2s_kd_dec8(g2s[qs[0] | ((h << 8) & 0x300u)], signs[0]), xv[0], xv[1], 0.0f);
++            s1 = iq2xxs_kd_fma8(iq2s_kd_dec8(g2s[qs[1] | ((h << 6) & 0x300u)], signs[1]), xv[2], xv[3], s1);
++            float s2 = iq2xxs_kd_fma8(iq2s_kd_dec8(g2s[qs[2] | ((h << 4) & 0x300u)], signs[2]), xv[4], xv[5], 0.0f);
++            s2 = iq2xxs_kd_fma8(iq2s_kd_dec8(g2s[qs[3] | ((h << 2) & 0x300u)], signs[3]), xv[6], xv[7], s2);
++            const uint ls = sc[0];
++            const float sub1 = float(as_type<half>(ushort(2u * (ls & 0xfu) + 1u)));
++            const float sub2 = float(as_type<half>(ushort(2u * (ls >> 4) + 1u)));
++            sumf[row] = fma((float) dh[0], fma(sub1, s1, sub2 * s2), sumf[row]);
++
++            dh    += args.nb01/2;
++            qs    += args.nb01;
++            qh    += args.nb01;
++            sc    += args.nb01;
++            signs += args.nb01;
++        }
++
++        y4 += 32 * ntx;
++    }
++#endif
+ 
+     device float * dst_f32 = (device float *) dst + (uint64_t)im*args.ne0*args.ne1 + (uint64_t)r1*args.ne0;
+ 
+     for (int row = 0; row < nr0 && first_row + row < args.ne0; ++row) {
+         float sum_all = simd_sum(sumf[row]);
+         if (tiisg == 0) {
++#ifdef IQ_KD2_TABLE_DECODE
+             dst_f32[first_row + row] = sum_all * 0.25f;
++#else
++            dst_f32[first_row + row] = sum_all * 35184372088832.0f; // 2^45
++#endif
+         }
+     }
+ }
+-- 
+2.50.1 (Apple Git-155)
+

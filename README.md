@@ -24,7 +24,7 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
 > of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
 > ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 28 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 29 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -76,6 +76,7 @@ Each change on its own, measured in interleaved A/B runs (FINDINGS.md):
 | patch 0009: sparse attention prefill on simdgroup matrices | **+14% prefill at 32k depth**; a 60k fill 362 → 306 s |
 | patch 0018: sparse attention stages K/V in 8 column passes | **+12.4% prefill at 16k** (ABBA); attention op 115 → 50 ms; bit-identical |
 | patch 0021: cheaper 2-bit expert decode arithmetic | **+3.2% decode** cool, **+2.4%** hot; equal up to rounding |
+| patch 0029: the same cheaper decode for the IQ3_XXS / IQ2_S experts, Q8_0 mat-vec uses every simdgroup on short rows | **+3.3% decode** cool, **+1.3%** hot; equal up to rounding |
 | patch 0022: sparse-attention block search in place, 2 tokens per tile | grows with context: prefill +1.2% at 24k before throttling, ~+4% hot at 50-57k; decode ~+3% at 60k (n = 2); bit-identical |
 | ub 1024 instead of 512 | **+4.3% prefill** (ABBA), ~0.1–0.2 GiB |
 | patch 0008: no f16 scratch reserved on the sparse path | GPU compute buffer at 64k 365 → 209 MiB, exact |
@@ -280,6 +281,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0026 | upstream backport b40e0def7 (#33777): a slot aborted by a failed decode drops its cached prompt | correctness: the failed batch may not have reached memory, so neither the next request nor slot swap (0024) reuses a prompt that no longer matches it |
 | 0027 | upstream PR #33645 (open): an 8-lane Gated DeltaNet prefill kernel, 4 state rows per SIMD group, for 128-wide rows on chunks of 128+ tokens. Upstream enables it on Apple10 (M5) only | inert on an M2 by itself; 0028 enables it |
 | 0028 | the 0027 kernel on every Apple family (`GGML_METAL_GDN_LANES8=0` = the old 32-lane kernel) | **+1.7% prefill** at a 16k fill (ABBA x2, 264.9–266.8 vs 260.9–262.2 t/s); decode unchanged; 92/92 GATED_DELTA_NET tests vs CPU; KL vs the old kernel 0.0034 (determinism control 0), KL vs Q8_0 unchanged (wiki 0.2088, code 0.1322) |
+| 0029 | the 0021 decode ported to IQ3_XXS (8 `ffn_down_exps`) and IQ2_S (24 expert tensors); Q8_0 mat-vec `nsg` capped by row length (a k = 512 row used 2 of 4 simdgroups: `ffn_down_shexp`, `output_hc_up`). `GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0` = the old kernels | **+3.3% decode** cool (fresh A/B, 6 runs per arm, 35.91 → 34.73 ms/token), **+1.3%** hot (44.71 vs 45.32, every pair); op time IQ3_XXS -18..-30%, IQ2_S -5..-28%, Q8_0 k=512 -28%; KL vs the old kernels 0.000012 wiki / 0.000004 code, far under the rounding control (0.0032 / 0.0011); all MUL_MAT / MUL_MAT_ID tests pass |
 
 Each effect is measured against the build before that patch.
 
@@ -301,6 +303,6 @@ coding agent designed for small local models.
   Patches 0017 and 0026 are upstream llama.cpp commits (backports), 0027 is upstream PR #33645 (not merged yet), and 0025 is from
   [unsloth's llama.cpp fork](https://github.com/unslothai/llama.cpp);
   their authors are in each patch's `From:` line, and llama.cpp's MIT license covers them.
-  Patch 0021 adapts code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
+  Patches 0021 and 0029 adapt code from [Kapitsa](https://github.com/nace-ai/kapitsa) (Apache-2.0, Copyright 2026 Nace AI;
   `patches/LICENSE-kapitsa`), and that code stays under Apache-2.0.
   The model weights are not in this repo; they keep Apache-2.0.

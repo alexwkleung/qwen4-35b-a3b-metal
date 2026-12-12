@@ -1520,3 +1520,55 @@ appends), not prefill at ub 1024 (sparse_mma). `bench/fa-sparse-ne.diff`: take N
 - **Not adopted**: same verdict as the Q2_K head kernel (12-09) -- a real op-level win that does not show end to end, and far under the
   3% bar. The skip is upstream and not M2-specific (Apple7-9 all have NE 4 rows for these shapes); it would matter more on a chip where
   attention is a bigger share of the token. Worth reporting upstream.
+
+## 2026-12-11: Metal fast math vs safe math -- fast math is not a source of error here (closed)
+
+Metal release builds compile the embedded shader library with the default `MTLCompileOptions`, i.e. fast math (reassociation,
+approximate built-ins, finite-math assumptions); only `GGML_METAL_SHADER_DEBUG` builds pass `-fno-fast-math`. The question: is fast
+math part of the 0.0016-0.0034 summation-order floor that QSA's top-k amplifies, and is it costing accuracy? `bench/safe-math.diff`
+adds `GGML_METAL_MATH=safe|relaxed` (sets `options.mathMode` for every library compiled at load time), same binary both arms.
+
+- Correctness: MUL_MAT, MUL_MAT_ID, GATED_DELTA_NET, TOP_K, TOP_K_MASK, LIGHTNING_INDEXER, ARGSORT, SOFT_MAX, RMS_NORM, GET_ROWS,
+  SSM_CONV all pass vs CPU in both modes.
+- Op cost of safe math (`Q4_PERF=1`, `QSA_PERF=2`, one rep, `results/2026-12-11-safe-math/op-perf.txt`): Q4_K mat-vec +40-110% (the
+  hot qkv_gate and hc_up shapes), Q5_K/Q5_1 +6-57%, Q6_K/Q8_0 +4-18%, IQ2/IQ3 experts -6..+12%, sparse decode FA (q4_0) +11-56%,
+  GATED_DELTA_NET +3.7%, LIGHTNING_INDEXER +1.5%, TOP_K +0.3% (sums over all cases). Arithmetic-heavy decode shapes pay; large
+  memory-bound shapes barely move. A whole-library switch is out on speed alone.
+- Output (`bench/safe-math.sh`; exact head as served, f16 KV unless noted; 6 x 2048 for q8/floor, 2 x 8192 at ub 1024 q4_0 KV for deep):
+
+  | question | fast | safe |
+  |---|---|---|
+  | KL vs the Q8_0 CPU reference, wiki | 0.2088 | 0.2077 (± 0.005) |
+  | KL vs the Q8_0 CPU reference, code | 0.1322 | 0.1316 (± 0.006) |
+  | summation-order floor: GDN 8-lane on vs off (control 0 in both) | 0.00343 | 0.00348 |
+  | safe vs fast directly at 8k, QSA engaged (control 0) | -- | code 0.0021 / wiki 0.0062 |
+
+- **Fast math is not the floor and costs no accuracy**: safe math is tied with fast against Q8_0, and the GDN on/off floor is the same
+  in both modes -- the floor comes from deliberate summation-order differences between kernels, which exact IEEE ordering inside
+  each kernel cannot remove. Switching modes is itself a one-time shift of about floor size (larger on wiki at 8k), with no quality
+  gain. The fast arm reproduces the 12-10 served number (wiki 0.2088) exactly.
+- A scoped version (safe math only for the indexer / top-k / router softmax / argsort, ~free by the op numbers) has nothing to buy
+  given the above. Closed.
+
+## 2026-12-11: patch 0029 -- 0021's decode on the IQ3_XXS / IQ2_S experts, Q8_0 short rows on every simdgroup (+3.3% cool, +1.3% hot, adopted)
+
+From a review of where decode time still goes: 0021 covered the IQ2_XXS / IQ2_XS experts (32 of 40 layers), but the other 8 layers
+carry IQ2_S gate/up/down (24 tensors, 1.97 GiB) and IQ3_XXS down (8 tensors, 0.78 GiB) on the old table decode. Separately, the Q8_0
+mat-vec starts each of its 4 simdgroups 8 blocks apart, so a 512-wide row (16 blocks: `ffn_down_shexp` x 40, k = 256 `output_hc_up`)
+left 2-3 simdgroups idle.
+
+- IQ3_XXS shares IQ2_XXS's 7-bit sign index + parity, so 0021's helpers apply as-is (grid from the threadgroup copy, scale
+  0.5 + s as subnormal half 2s + 1, row sum x 2^46). IQ2_S has 8 explicit sign bits: `iq2s_kd_dec8` spreads only the low 7 by
+  multiply (8-bit copies overlap and carry into sign bits -- the first version failed 3 of 49 tests for exactly that; checked
+  exhaustively on the host for all 256 sign bytes after the fix) and puts bit 7 where the parity went.
+- Q8_0: `nsg = min(4, ceil(blocks / 8))`, same per-lane work.
+- Correctness: MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209 on the rebuilt served build.
+- Op time (`Q4_PERF=1`, 2 interleaved reps, `results/2026-12-11-kd2/op-perf*.txt`): IQ3_XXS MUL_MAT_ID -21% / -24%, IQ2_S -8% / -15%,
+  Q8_0 2048 x 512 21.4 -> 15.4 us, 8192 x 256 66 -> 30 us; other Q8_0 shapes unchanged (isolated in a 3-arm run).
+- KL (`bench/kd2-kl.sh`, kd-kl2.sh method: decode path -ub 1, 6 x 1024, q4_0 KV): wiki 0.000012, code 0.000004, control 0 -- ~250x
+  under 0021's reverse-sum rounding control (0.0032 / 0.0011).
+- End to end: fresh A/B (`fresh-ab.sh`, 6 per arm) 35.91 -> 34.73 ms/token median, **+3.3%**, greedy text identical; hot A/B
+  (`hot-ab.sh`, 8 min soak) 45.32 -> 44.71, **+1.3%**, all three base/new/new/base blocks -1.2..-1.5%; greedy text diverged within
+  768 tokens (QSA top-k at a near-tie, as with 0025/0027). Memory level 8-11 during the hot run (other apps), equal across arms.
+- The hot gain is smaller than 0021's (2.4%): part of this is an occupancy fix whose saving is latency the throttled, memory-bound
+  regime partly hides. Adopted: real in both regimes, exact in math, revert = `GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0`.
