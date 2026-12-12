@@ -1520,3 +1520,32 @@ appends), not prefill at ub 1024 (sparse_mma). `bench/fa-sparse-ne.diff`: take N
 - **Not adopted**: same verdict as the Q2_K head kernel (12-09) -- a real op-level win that does not show end to end, and far under the
   3% bar. The skip is upstream and not M2-specific (Apple7-9 all have NE 4 rows for these shapes); it would matter more on a chip where
   attention is a bigger share of the token. Worth reporting upstream.
+
+## 2026-12-11: Metal fast math vs safe math -- fast math is not a source of error here (closed)
+
+Metal release builds compile the embedded shader library with the default `MTLCompileOptions`, i.e. fast math (reassociation,
+approximate built-ins, finite-math assumptions); only `GGML_METAL_SHADER_DEBUG` builds pass `-fno-fast-math`. The question: is fast
+math part of the 0.0016-0.0034 summation-order floor that QSA's top-k amplifies, and is it costing accuracy? `bench/safe-math.diff`
+adds `GGML_METAL_MATH=safe|relaxed` (sets `options.mathMode` for every library compiled at load time), same binary both arms.
+
+- Correctness: MUL_MAT, MUL_MAT_ID, GATED_DELTA_NET, TOP_K, TOP_K_MASK, LIGHTNING_INDEXER, ARGSORT, SOFT_MAX, RMS_NORM, GET_ROWS,
+  SSM_CONV all pass vs CPU in both modes.
+- Op cost of safe math (`Q4_PERF=1`, `QSA_PERF=2`, one rep, `results/2026-12-11-safe-math/op-perf.txt`): Q4_K mat-vec +40-110% (the
+  hot qkv_gate and hc_up shapes), Q5_K/Q5_1 +6-57%, Q6_K/Q8_0 +4-18%, IQ2/IQ3 experts -6..+12%, sparse decode FA (q4_0) +11-56%,
+  GATED_DELTA_NET +3.7%, LIGHTNING_INDEXER +1.5%, TOP_K +0.3% (sums over all cases). Arithmetic-heavy decode shapes pay; large
+  memory-bound shapes barely move. A whole-library switch is out on speed alone.
+- Output (`bench/safe-math.sh`; exact head as served, f16 KV unless noted; 6 x 2048 for q8/floor, 2 x 8192 at ub 1024 q4_0 KV for deep):
+
+  | question | fast | safe |
+  |---|---|---|
+  | KL vs the Q8_0 CPU reference, wiki | 0.2088 | 0.2077 (± 0.005) |
+  | KL vs the Q8_0 CPU reference, code | 0.1322 | 0.1316 (± 0.006) |
+  | summation-order floor: GDN 8-lane on vs off (control 0 in both) | 0.00343 | 0.00348 |
+  | safe vs fast directly at 8k, QSA engaged (control 0) | -- | code 0.0021 / wiki 0.0062 |
+
+- **Fast math is not the floor and costs no accuracy**: safe math is tied with fast against Q8_0, and the GDN on/off floor is the same
+  in both modes -- the floor comes from deliberate summation-order differences between kernels, which exact IEEE ordering inside
+  each kernel cannot remove. Switching modes is itself a one-time shift of about floor size (larger on wiki at 8k), with no quality
+  gain. The fast arm reproduces the 12-10 served number (wiki 0.2088) exactly.
+- A scoped version (safe math only for the indexer / top-k / router softmax / argsort, ~free by the op numbers) has nothing to buy
+  given the above. Closed.

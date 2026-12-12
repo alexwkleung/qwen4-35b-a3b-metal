@@ -1,0 +1,26 @@
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
+index d5488c62b..1c79ec650 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.m
++++ b/ggml/src/ggml-metal/ggml-metal-device.m
+@@ -210,6 +210,21 @@ static void ggml_metal_library_build_index(ggml_metal_library_t lib) {
+ 
+ // the tensor API headers are exposed to the shader compiler only at Metal language version 4.0
+ static void ggml_metal_compile_options_set_lang(MTLCompileOptions * options, bool has_tensor) {
++    // LOCAL (qwen4): GGML_METAL_MATH=safe|relaxed sets the shader math mode (default: Metal's fast math, which allows
++    // reassociation and finite-math assumptions). Applies to every library compiled at load time.
++    {
++        const char * math = getenv("GGML_METAL_MATH");
++        if (math && strcmp(math, "safe") == 0) {
++            options.mathMode = MTLMathModeSafe;
++        } else if (math && strcmp(math, "relaxed") == 0) {
++            options.mathMode = MTLMathModeRelaxed;
++        }
++        static bool logged = false;
++        if (math && !logged) {
++            logged = true;
++            GGML_LOG_INFO("%s: GGML_METAL_MATH=%s (mathMode %d)\n", __func__, math, (int) options.mathMode);
++        }
++    }
+     if (!has_tensor) {
+         return;
+     }
