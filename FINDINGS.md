@@ -1640,8 +1640,11 @@ summation order kept, every term scaled by exactly 2^-24. Built in `~/Git/llama.
 - **Attribution re-run** (fresh-ab.sh, served binary / new binary forced to the old kernel / new kernel, 4 each, straight after):
   36.12 / 36.10 / 36.23 ms median -- **the cool gain did not reproduce**. The env arm's text hash equals the served binary's, so
   the switch restores the old kernel exactly. Cool spread in this run (34.6-36.7) is twice the first run's.
-- Verdict: hot ~+1.5% passed exactly at the threshold; cool is noise. Same shape as the Q2_K head before its repeat failed.
-  Needs a fresh-boot repeat (q4kd-e2e.sh, same rules) before adopting.
+- **Fresh-boot repeat (2026-12-12, bench/results/q4kd-e2e-2026-12-12-*, 2 min uptime, swap 0, boot load ~40 during the first cool arms):**
+  cool 35.62 (35.18-37.21) -> 35.48 (34.82-36.53), ranges overlap (fails the cool rule); **hot -0.88 ms (se 0.22), faster in 11 of 12
+  pairs (passes)**. Both hot runs together: 21 of 24 pairs, mean -0.78 ms of ~44.5, **~+1.8% sustained decode**.
+- Verdict: unlike the Q2_K head, the hot gain reproduced; the cool gain is within noise (the op mix also says ~0 cool: bandwidth-bound).
+  Before adopting: full 6-chunk KL vs the old kernel and vs Q8_0 (0029's procedure).
 
 ## 2026-12-11: HEAD_N=128 (guard on) at 64k -- no gain, closed (bench/head-n-64k.sh)
 
