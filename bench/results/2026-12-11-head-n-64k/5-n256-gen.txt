@@ -1,0 +1,42 @@
+The user wants a step-by-step explanation of B-tree insertion including node splits, plus a short Python implementation. Let me give a thorough but clear explanation.
+
+Key concepts:
+- B-tree of order/degree t (CLRS) or max children / min keys (Knuth / Wikipedia). I'll use the "minimum degree t" formulation (CLRS): each node has at most 2t−1 keys and 2t children; non-leaf nodes have at least t−1 keys; root has at least 1 key (unless empty).
+- Insertion: always insert into a leaf. If a leaf is full (2t−1 keys), split it: promote the middle key to the parent, split into two nodes of t−1 keys each. Propagate upward (top-down split approach). Root split increases tree height by 1.
+- Alternative: bottom-up approach (B+-tree style) where you split during the downward traversal and split only as needed. CLRS uses top-down.
+- Also mention: B+ trees always split at t−1 keys (even numbers), and that duplicate keys are allowed by convention, and that in practice a node may need to be split before descending into it.
+
+Let me structure:
+
+1. Invariants / definitions
+2. The algorithm step by step (top-down, CLRS style):
+   - Start at root
+   - Walk down, finding the child that will contain the key
+   - Before descending, check whether that child is full; if so, split it (top-down split: the full child gets split, median promoted, key placed in the parent, then decide which side the new key belongs to)
+   - If root is full, split root first
+   - When at a leaf, insert key into the leaf keeping sorted order
+3. Why splits propagate upward, height grows only at root
+4. Complexity: O(log n), insert O(t log n)
+5. Edge cases: empty tree, duplicates, max keys, degree 2
+6. Python implementation with nodes having keys[], children[], leaf flag. Also a split function and insert.
+
+Let me write the code carefully.
+
+```python
+class BTreeNode:
+    def __init__(self, leaf=False):
+        self.leaf = leaf
+        self.keys = []      # sorted
+        self.children = []  # len(keys)+1 unless leaf
+
+def split_child(parent, i):
+    """Split parent.children[i] (which is full) into two."""
+    t = ...  # t passed globally or stored
+    child = parent.children[i]
+    mid = t - 1
+    new = BTreeNode(child.leaf)
+    # new gets keys[mid:] and children after mid
+    new.keys = child.keys[mid:]
+    if not child.leaf:
+        new.children = child.children[mid:]
+=====

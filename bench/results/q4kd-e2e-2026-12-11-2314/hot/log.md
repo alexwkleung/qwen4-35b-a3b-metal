@@ -1,0 +1,42 @@
+# hot A/B 2026-12-11 23:29:24 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 36.46 ms/token (27.43 t/s), server CPU 9.0 ms/token, thermal 0, level 9, text ad87d190
+- soak t=28s: 35.75 ms/token (27.97 t/s), server CPU 5.0 ms/token, thermal 0, level 8, text ad87d190
+- soak t=56s: 36.11 ms/token (27.70 t/s), server CPU 5.9 ms/token, thermal 0, level 8, text ad87d190
+- soak t=84s: 35.36 ms/token (28.28 t/s), server CPU 4.8 ms/token, thermal 0, level 8, text ad87d190
+- soak t=111s: 36.42 ms/token (27.46 t/s), server CPU 9.6 ms/token, thermal 1, level 8, text ad87d190
+- soak t=140s: 35.79 ms/token (27.94 t/s), server CPU 7.7 ms/token, thermal 1, level 8, text ad87d190
+- soak t=167s: 35.69 ms/token (28.02 t/s), server CPU 9.0 ms/token, thermal 1, level 8, text ad87d190
+- soak t=195s: 36.52 ms/token (27.38 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text ad87d190
+- soak t=223s: 39.18 ms/token (25.53 t/s), server CPU 11.4 ms/token, thermal 1, level 8, text ad87d190
+- soak t=253s: 41.80 ms/token (23.92 t/s), server CPU 11.8 ms/token, thermal 1, level 9, text ad87d190
+- soak t=286s: 42.04 ms/token (23.79 t/s), server CPU 10.4 ms/token, thermal 1, level 8, text ad87d190
+- soak t=318s: 44.60 ms/token (22.42 t/s), server CPU 5.0 ms/token, thermal 1, level 8, text ad87d190
+- soak t=353s: 42.95 ms/token (23.28 t/s), server CPU 11.7 ms/token, thermal 1, level 8, text ad87d190
+- soak t=386s: 44.06 ms/token (22.70 t/s), server CPU 6.2 ms/token, thermal 1, level 8, text ad87d190
+- soak t=420s: 43.75 ms/token (22.86 t/s), server CPU 4.9 ms/token, thermal 1, level 8, text ad87d190
+- soak t=454s: 43.91 ms/token (22.77 t/s), server CPU 8.0 ms/token, thermal 1, level 8, text ad87d190
+- 1-cur: 43.99 ms/token (22.73 t/s), server CPU 6.1 ms/token, thermal 1, level 8, text ad87d190
+- 2-q4kd: 43.71 ms/token (22.88 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 3-q4kd: 43.49 ms/token (22.99 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 4-cur: 44.72 ms/token (22.36 t/s), server CPU 10.8 ms/token, thermal 1, level 8, text ad87d190
+- 5-cur: 44.30 ms/token (22.57 t/s), server CPU 8.6 ms/token, thermal 1, level 8, text ad87d190
+- 6-q4kd: 44.04 ms/token (22.71 t/s), server CPU 5.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 7-q4kd: 44.30 ms/token (22.58 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 8-cur: 44.95 ms/token (22.25 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- 9-cur: 44.12 ms/token (22.66 t/s), server CPU 12.4 ms/token, thermal 1, level 8, text ad87d190
+- 10-q4kd: 44.21 ms/token (22.62 t/s), server CPU 9.4 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 11-q4kd: 45.11 ms/token (22.17 t/s), server CPU 7.5 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 12-cur: 46.09 ms/token (21.70 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- 13-cur: 46.06 ms/token (21.71 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- 14-q4kd: 45.77 ms/token (21.85 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 15-q4kd: 46.18 ms/token (21.65 t/s), server CPU 5.9 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 16-cur: 47.99 ms/token (20.84 t/s), server CPU 6.3 ms/token, thermal 1, level 9, text ad87d190
+- 17-cur: 46.53 ms/token (21.49 t/s), server CPU 8.0 ms/token, thermal 1, level 9, text ad87d190
+- 18-q4kd: 45.71 ms/token (21.88 t/s), server CPU 5.4 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 19-q4kd: 45.67 ms/token (21.89 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 20-cur: 46.31 ms/token (21.59 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text ad87d190
+- 21-cur: 44.48 ms/token (22.48 t/s), server CPU 12.8 ms/token, thermal 1, level 9, text ad87d190
+- 22-q4kd: 44.52 ms/token (22.46 t/s), server CPU 9.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 23-q4kd: 45.07 ms/token (22.19 t/s), server CPU 11.5 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 24-cur: 46.41 ms/token (21.55 t/s), server CPU 5.4 ms/token, thermal 1, level 8, text ad87d190
+DONE 23:57:25

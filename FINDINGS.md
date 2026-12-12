@@ -1623,3 +1623,28 @@ Results (stock cost; the other two models move every row by <= 0.01x): bench/res
 - Speculation on this model stays closed. Tools kept: spec-sim.py (drafters + cost models, pickle cache of tokens kept LOCAL --
   it is session data) and spec-split.py (per-stream attribution); both need a tokenizer llama-server on :8099
   (-ngl 0 -c 512 --no-warmup --no-repack, ~3 s to tokenize everything).
+
+## 2026-12-11: Q4_K mat-vec without int -> float (bench/q4k-kernel.diff) -- hot gain borderline, cool not reproducible; NOT adopted yet
+
+0021's subnormal-half decode applied to the dense Q4_K mat-vec (qkv_gate, hc_up): one 32-bit AND unpacks two nibbles, products and
+summation order kept, every term scaled by exactly 2^-24. Built in `~/Git/llama.cpp-q4kd` (served HEAD + this diff);
+`GGML_METAL_PREP=Q4K_INT_DECODE=1` restores the old kernel in the same binary.
+
+- **Correctness**: test-backend-ops MUL_MAT and MUL_MAT_ID all pass. Not bit-identical despite the design (fast math reorders the
+  FMAs): decode-path KL vs the old kernel 0.0030 wiki / 0.0010 code (2 chunks; bench/q4kd-kl.sh), ctl 0.000000 -- equal to 0029's
+  rounding control (0.0032 / 0.0011).
+- **Op mix** (bench/opsoak/q4k-op.sh): cool Q4_K -0.05 ms (2 pairs). Hot Q4_K -1.26 ms (6 of 6) but the other matmuls +0.7 ms in
+  the new arms, total -0.50 ms (pairs -3.8 .. +2.5).
+- **End to end** (bench/q4kd-e2e.sh, q2k-repeat.sh's rules; NOT a fresh boot, 1:41 uptime, 2.2 GB swap at start): cool 35.61
+  (34.74-36.90) -> 34.62 (34.36-34.69) ms/token, ranges just clear; hot -0.68 ms (se 0.17), faster in 10 of 12 pairs (rule 10).
+- **Attribution re-run** (fresh-ab.sh, served binary / new binary forced to the old kernel / new kernel, 4 each, straight after):
+  36.12 / 36.10 / 36.23 ms median -- **the cool gain did not reproduce**. The env arm's text hash equals the served binary's, so
+  the switch restores the old kernel exactly. Cool spread in this run (34.6-36.7) is twice the first run's.
+- Verdict: hot ~+1.5% passed exactly at the threshold; cool is noise. Same shape as the Q2_K head before its repeat failed.
+  Needs a fresh-boot repeat (q4kd-e2e.sh, same rules) before adopting.
+
+## 2026-12-11: HEAD_N=128 (guard on) at 64k -- no gain, closed (bench/head-n-64k.sh)
+
+Served config, LLAMA_HEAD_STATS, palindrome n256/n128 x3. Exact-row re-score 950 -> 640 us/row, but the guard flags 34% of rows
+(was 4%) and re-scores 22.5 extra rows per row (60 -> 320 us): total head 1.09 -> 1.06 ms/row, decode t/s overlapping.
+0 tokens caught in either arm. HEAD_N stays 256.
