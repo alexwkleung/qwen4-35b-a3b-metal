@@ -1,0 +1,30 @@
+# hot A/B 2026-12-11 20:19:29 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 37.25 ms/token (26.84 t/s), server CPU 8.5 ms/token, thermal 0, level 8, text d2dd3fbe
+- soak t=29s: 36.44 ms/token (27.44 t/s), server CPU 7.1 ms/token, thermal 0, level 8, text d2dd3fbe
+- soak t=57s: 37.03 ms/token (27.00 t/s), server CPU 7.0 ms/token, thermal 0, level 8, text d2dd3fbe
+- soak t=86s: 37.05 ms/token (26.99 t/s), server CPU 6.1 ms/token, thermal 1, level 9, text d2dd3fbe
+- soak t=115s: 36.50 ms/token (27.40 t/s), server CPU 8.2 ms/token, thermal 1, level 10, text d2dd3fbe
+- soak t=143s: 35.83 ms/token (27.91 t/s), server CPU 9.5 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=170s: 36.16 ms/token (27.66 t/s), server CPU 9.2 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=198s: 38.85 ms/token (25.74 t/s), server CPU 9.7 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=228s: 42.31 ms/token (23.63 t/s), server CPU 4.6 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=261s: 43.85 ms/token (22.81 t/s), server CPU 4.6 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=295s: 43.36 ms/token (23.06 t/s), server CPU 12.3 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=329s: 43.91 ms/token (22.78 t/s), server CPU 4.6 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=363s: 44.21 ms/token (22.62 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text d2dd3fbe
+- soak t=397s: 43.21 ms/token (23.14 t/s), server CPU 11.1 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=430s: 43.59 ms/token (22.94 t/s), server CPU 4.6 ms/token, thermal 1, level 11, text d2dd3fbe
+- soak t=464s: 43.53 ms/token (22.98 t/s), server CPU 9.4 ms/token, thermal 1, level 11, text d2dd3fbe
+- 1-base: 44.39 ms/token (22.53 t/s), server CPU 6.2 ms/token, thermal 1, level 11, text d2dd3fbe
+- 2-kd2: 44.21 ms/token (22.62 t/s), server CPU 10.7 ms/token, thermal 1, level 10, text ad87d190
+- 3-kd2: 43.13 ms/token (23.18 t/s), server CPU 12.6 ms/token, thermal 1, level 11, text ad87d190
+- 4-base: 44.06 ms/token (22.70 t/s), server CPU 12.3 ms/token, thermal 1, level 11, text d2dd3fbe
+- 5-base: 45.30 ms/token (22.08 t/s), server CPU 7.9 ms/token, thermal 1, level 10, text d2dd3fbe
+- 6-kd2: 44.75 ms/token (22.35 t/s), server CPU 4.7 ms/token, thermal 1, level 11, text ad87d190
+- 7-kd2: 44.67 ms/token (22.39 t/s), server CPU 4.8 ms/token, thermal 1, level 11, text ad87d190
+- 8-base: 45.47 ms/token (21.99 t/s), server CPU 4.7 ms/token, thermal 1, level 11, text d2dd3fbe
+- 9-base: 46.37 ms/token (21.57 t/s), server CPU 4.7 ms/token, thermal 1, level 10, text d2dd3fbe
+- 10-kd2: 45.26 ms/token (22.09 t/s), server CPU 9.8 ms/token, thermal 1, level 11, text ad87d190
+- 11-kd2: 45.33 ms/token (22.06 t/s), server CPU 8.2 ms/token, thermal 1, level 10, text ad87d190
+- 12-base: 45.33 ms/token (22.06 t/s), server CPU 13.0 ms/token, thermal 1, level 11, text d2dd3fbe
+DONE 20:37:36

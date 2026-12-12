@@ -1549,3 +1549,26 @@ adds `GGML_METAL_MATH=safe|relaxed` (sets `options.mathMode` for every library c
   gain. The fast arm reproduces the 12-10 served number (wiki 0.2088) exactly.
 - A scoped version (safe math only for the indexer / top-k / router softmax / argsort, ~free by the op numbers) has nothing to buy
   given the above. Closed.
+
+## 2026-12-11: patch 0029 -- 0021's decode on the IQ3_XXS / IQ2_S experts, Q8_0 short rows on every simdgroup (+3.3% cool, +1.3% hot, adopted)
+
+From a review of where decode time still goes: 0021 covered the IQ2_XXS / IQ2_XS experts (32 of 40 layers), but the other 8 layers
+carry IQ2_S gate/up/down (24 tensors, 1.97 GiB) and IQ3_XXS down (8 tensors, 0.78 GiB) on the old table decode. Separately, the Q8_0
+mat-vec starts each of its 4 simdgroups 8 blocks apart, so a 512-wide row (16 blocks: `ffn_down_shexp` x 40, k = 256 `output_hc_up`)
+left 2-3 simdgroups idle.
+
+- IQ3_XXS shares IQ2_XXS's 7-bit sign index + parity, so 0021's helpers apply as-is (grid from the threadgroup copy, scale
+  0.5 + s as subnormal half 2s + 1, row sum x 2^46). IQ2_S has 8 explicit sign bits: `iq2s_kd_dec8` spreads only the low 7 by
+  multiply (8-bit copies overlap and carry into sign bits -- the first version failed 3 of 49 tests for exactly that; checked
+  exhaustively on the host for all 256 sign bytes after the fix) and puts bit 7 where the parity went.
+- Q8_0: `nsg = min(4, ceil(blocks / 8))`, same per-lane work.
+- Correctness: MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209 on the rebuilt served build.
+- Op time (`Q4_PERF=1`, 2 interleaved reps, `results/2026-12-11-kd2/op-perf*.txt`): IQ3_XXS MUL_MAT_ID -21% / -24%, IQ2_S -8% / -15%,
+  Q8_0 2048 x 512 21.4 -> 15.4 us, 8192 x 256 66 -> 30 us; other Q8_0 shapes unchanged (isolated in a 3-arm run).
+- KL (`bench/kd2-kl.sh`, kd-kl2.sh method: decode path -ub 1, 6 x 1024, q4_0 KV): wiki 0.000012, code 0.000004, control 0 -- ~250x
+  under 0021's reverse-sum rounding control (0.0032 / 0.0011).
+- End to end: fresh A/B (`fresh-ab.sh`, 6 per arm) 35.91 -> 34.73 ms/token median, **+3.3%**, greedy text identical; hot A/B
+  (`hot-ab.sh`, 8 min soak) 45.32 -> 44.71, **+1.3%**, all three base/new/new/base blocks -1.2..-1.5%; greedy text diverged within
+  768 tokens (QSA top-k at a near-tie, as with 0025/0027). Memory level 8-11 during the hot run (other apps), equal across arms.
+- The hot gain is smaller than 0021's (2.4%): part of this is an occupancy fix whose saving is latency the throttled, memory-bound
+  regime partly hides. Adopted: real in both regimes, exact in math, revert = `GGML_METAL_PREP=IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0`.
