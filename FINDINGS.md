@@ -1591,3 +1591,35 @@ on the 8-lane kernel's eligibility (128-wide, scalar gate, one sequence, one sna
   ranges apart; decode 23.6-24.0 both. The run stopped after 6 of 8 arms on the script's memory guard (level 23, other apps).
 - Not done: the 16 simdgroups of a head each recompute the same K K^T and Q K^T; sharing them through threadgroup memory is ~30% of the
   matrix ops, so at best ~1.2x more on the op, ~+0.5% prefill -- below what this A/B resolves.
+
+## 2026-12-11: could a speculator built for this cost curve win? (tools/spec-sim.py, tools/spec-split.py) -- no: ceiling 1.18x, realistic ~1.07x simulated (closed)
+
+Question: ngram-mod's drafting is ~free, so would a drafter designed around THIS model's verify cost turn speculation into a
+gain? The verify curve (decode loop; 12-07 verify-cost, 12-08 batch-cost, 12-09 pass trace) has a trough: 2-3 rows cost
+~57 / ~64 ms against a 38.4 ms step (K-quant mat-vec re-reads weights per row below 4 rows), then ~9.5 ms per extra token from
+4 rows on (shared-read matmuls). So 4 tokens cost about what 2 do, and a tuned drafter should draft >= 3 or nothing.
+
+Offline replay over all local Qwen4 reika sessions (37 sessions, 1,677 assistant turns, 1,230,917 generated tokens), every
+pass charged c(k) ms for k verified tokens (models: stock; +5 ms per drafted pass; 2-row K-quant kernels). Decode only.
+Results (stock cost; the other two models move every row by <= 0.01x): bench/results/2026-12-11-spec-sim/sim.md
+
+| drafter | speedup | accepted, % of generated |
+|---|---|---|
+| ngram-mod 6/4 (best stock setting) | 1.070x | 13.5% |
+| ngram-mod 8/4 | 1.064x | 10.6% |
+| context copy, fixed L 4-16 / adaptive L (double on full accept) | 1.025-1.064x | 6-15% |
+| cost-aware copy (learns P(run >= j) per match-length bucket, drafts the L that maximises tokens/ms, min L 3) | 1.066x | 10.4% |
+| ORACLE copy, match 4 / 6 / 8 (knows the true run, drafts only when it pays) | 1.18 / 1.13 / 1.10x | 22 / 16 / 13% |
+
+- Shaping the policy to the cost curve buys nothing: the cost-aware drafter ties plain ngram-mod. What separates realistic from
+  the oracle is knowing WHICH short matches turn into long copies -- most of the oracle's extra comes from 4-token matches, most
+  of which are false starts. Match length does not predict it.
+- The sim over-predicts live: on 12-07 the same model predicted ~+4% for the edit run and live measured ~+0.5% (per-pass cost
+  beyond the batch cost, not explained). Realistic live: ~+2-4%, under this machine's floor.
+- By output stream (spec-split.md, ngram-mod 6/4): reasoning is 73.8% of generated tokens, 7.9% copyable, 36% of the saving;
+  `edit` tool args 9.7% of tokens, 42% copyable, 37%; `bash` args 7.2%, 32%, 19%; content 3.9%, 4%, 0%. A tool-arg-aware drafter
+  (e.g. long drafts inside `edit`'s old text, copied from a file just read) is the one target left, but tool args are ~19% of
+  output and even the oracle stays at 1.18x overall.
+- Speculation on this model stays closed. Tools kept: spec-sim.py (drafters + cost models, pickle cache of tokens kept LOCAL --
+  it is session data) and spec-split.py (per-stream attribution); both need a tokenizer llama-server on :8099
+  (-ngl 0 -c 512 --no-warmup --no-repack, ~3 s to tokenize everything).
