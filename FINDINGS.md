@@ -1713,3 +1713,26 @@ order ggml, mlx 0.31.2, ggml, mlx 0.32.5 (latest, scratch venv), mlx 0.31.2 ([`b
   ~65% of prefill that is matmul, the best case is ~2-3% of prefill: not worth porting a GEMM. The MLX version makes no difference.
 - **The 12-08 entry's ceiling was low**: cool, ggml F16 reaches 2.4-3.1 TFLOPS, ~85% of the M2's ~3.6 nominal on the big shapes
   (12-08 measured 2.1-2.5, likely warm). Prefill matmuls are at the chip, not at ggml; what is left there is heat.
+
+## 2026-12-12: low-rank f16 first pass for the output head -- gate FAILED, closed (tools/route-dump/lowrank-gate.py)
+
+Idea (outside review): replace the Q2_K shortlist head (167 MB/token, the most heat-sensitive decode matmul, 1.65x hot) with
+logits ~= A (B h), A [248320 x r] f16, so stage 1 reads ~32-127 MB; the exact Q5_K re-score + guard keep the top 20 exact.
+Gate on the 12-06 capture (`route-data/hidden.f32`, 8,192 reika tokens; fit on the first half, scored on 4,096 held-out), three
+ways to pick B: SVD of W, PCA of the hidden states, and the data-optimal rank-r projection (eigvecs of S^1/2 W^T W S^1/2).
+"guard rows" = rows the exact re-score must touch so the top 20 is exact by construction (M = max near-cutoff error, as patch 0011)
+([`bench/results/2026-12-12-lowrank-gate/gate.txt`](bench/results/2026-12-12-lowrank-gate/gate.txt)):
+
+| B | rank | MB | all-20 @256 | @1024 | @4096 | near-cutoff err p99 / max | guard rows |
+|---|---|---|---|---|---|---|---|
+| svd | 128 | 64 | 3.7% | 10.4% | 29.2% | 10.0 / 33.0 | whole vocab |
+| pca | 128 | 64 | 25.5% | 61.1% | 85.3% | 5.8 / 28.4 | whole vocab |
+| opt | 128 | 64 | 23.9% | 59.2% | 75.0% | 5.8 / 25.6 | whole vocab |
+| opt | 256 | 127 | 42.0% | 77.6% | 92.4% | 4.9 / 19.4 | whole vocab |
+| (Q2_K head, 12-06) | -- | 167 | **100%** | | | -- / 3.1 | 256 + ~18 |
+
+- **The head is far from low rank where it matters**: even rank 256 (127 MB, most of Q2_K's bytes) misses part of the exact top 20
+  on 58% of tokens at N=256 and on 8% at N=4096, and its worst near-cutoff error (19) makes an exact guard re-score every row.
+  SVD of W alone is useless (it ignores which directions the hidden states use); PCA and the optimal projection tie.
+- A low-rank stage 1 feeding the Q2_K head (stage 2 over ~2k rows) would also not be exact: the 2k-row cut itself has no bound.
+  Q2_K keeps all the rank and drops bits, which is the right trade for this head. **Closed.**
