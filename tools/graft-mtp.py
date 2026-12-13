@@ -7,7 +7,8 @@ Replace the MTP layer (blk.40.*) of our trunk with the one in a donor GGUF (unsl
 The output starts as an APFS clone of the trunk (cp -c: no extra disk until written) and is patched in place, so
 every other byte stays identical. Each donor tensor must match ours in name, shape and type, except the MoE router
 (ffn_gate_inp), which we store as BF16 and unsloth as F32: it is converted only if every F32 value is exactly
-BF16-representable (low 16 bits zero), else the script refuses.
+BF16-representable (low 16 bits zero), else the script refuses -- unless BF16_ROUND=1 (round to nearest even, max error
+printed; for fine-tuned donors whose router is true F32).
 """
 import os, struct, subprocess, sys, urllib.request
 import numpy as np
@@ -82,8 +83,15 @@ with open(out, "r+b") as f:
         elif ty == F32 and int(t.tensor_type) == BF16:
             raw = np.frombuffer(fetch(off, 2 * n), dtype=np.uint32)
             if np.any(raw & 0xFFFF):
-                sys.exit(f"{name}: donor F32 is not BF16-exact ({int(np.count_nonzero(raw & 0xFFFF))} values)")
-            b = (raw >> 16).astype(np.uint16).tobytes()
+                if os.environ.get("BF16_ROUND") != "1":
+                    sys.exit(f"{name}: donor F32 is not BF16-exact ({int(np.count_nonzero(raw & 0xFFFF))} values); BF16_ROUND=1 rounds")
+                r = ((raw + 0x7FFF + ((raw >> 16) & 1)) >> 16).astype(np.uint32)   # round to nearest even
+                x = raw.view(np.float32); y = (r << 16).view(np.float32)
+                print(f"  {name}: BF16_ROUND max |err| {float(np.max(np.abs(x - y))):.3g}, max rel "
+                      f"{float(np.max(np.abs(x - y) / np.maximum(np.abs(x), 1e-30))):.3g}", flush=True)
+                b = r.astype(np.uint16).tobytes()
+            else:
+                b = (raw >> 16).astype(np.uint16).tobytes()
         else:
             sys.exit(f"{name}: type {ty} vs ours {int(t.tensor_type)}")
         assert len(b) == n

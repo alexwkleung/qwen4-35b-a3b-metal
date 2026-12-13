@@ -1,0 +1,8 @@
+accepted /   123 generated), mean len =  2.12
+accepted /   478 generated), mean len =  2.49
+accepted /   288 generated), mean len =  2.32
+accepted /   282 generated), mean len =  2.47
+accepted /   297 generated), mean len =  2.67
+accepted /   360 generated), mean len =  2.39
+accepted /   473 generated), mean len =  2.53
+accepted /   249 generated), mean len =  2.27
