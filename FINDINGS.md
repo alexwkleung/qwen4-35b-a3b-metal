@@ -1809,3 +1809,32 @@ target, accepted 0.513 -> 0.747, decode +19-27%) and zjj1993's chain-tuned v3/v5
 - The one untested lever is zjj1993's chain-tune recipe (public code, frozen experts, ~1 GPU-hour) applied to the 12-07 head on
   this trunk's own reika outputs. It would need ~0.80 per position (chain-draft-sim break-even for +10%) vs 0.505 here. Not
   pursued. Both downloaded heads and the grafted trunk were deleted.
+
+## 2026-12-12: patch 0032 -- Q6_K mat-vec without int -> float (+1.5% hot decode, cool unchanged, adopted 2026-12-13)
+
+From an outside review's list (hot op table above: Q6_K is 413 MB/token -- ssm_out 206, attn_q 138, attn_out 69 -- at 85 -> 70 GB/s
+cool -> hot, and still the fattest integer path in the tree: mask, or, int8 cast, -32, convert, FMA per weight). Built in
+`~/Git/llama.cpp-q6kd` (served HEAD + the diff), one binary, `GGML_METAL_PREP=Q6K_DECODE=<n>`: 0 = stock, 1 = 0031's subnormal
+(v * 2^-24) with the -32 bias as -32 * sum(y) per 16-weight group, computed once per block and shared by every row, 2 = exact
+(v - 32) as the half (1024 + v) - 1056 (same products and accumulator order as stock). A lane's four bytes are one 32-bit word,
+read as two 16-bit loads (Q6_K blocks are 210 bytes, so a 32-bit load can be misaligned). `N_R0_Q6_K` / `N_SG_Q6_K` made PREP-tunable.
+
+- **Correctness**: test-backend-ops MUL_MAT 71/71 q6_K, MUL_MAT_ID 5/5, all three variants.
+- **Op mix** (bench/opsoak/q6k-op.sh, arms 0 1 2 2 1 0; results/2026-12-12-q6kd/op): cool Q6_K 4.85 ms -> -0.08 (v1) / -0.11 (v2);
+  **hot 6.36 -> -1.28 (v1) / -1.18 (v2)**, every new arm faster than its stock neighbour by 1.0-1.7 ms; all matmuls -1.21 / -0.88.
+  v1 hot ~81 GB/s on Q6_K bytes vs ~65 stock (hot memory control ~90). Far above the reviewers' estimate (0.3-1.0 ms).
+- **KL vs stock** (bench/q6kd-kl.sh, decode path -ub 1, 6 x 1024, q4_0 KV; results/2026-12-12-q6kd/kl): ctl 0 / 0; v1 0.00387
+  wiki / 0.00111 code, ln PPL ratio +0.0042 +- 0.0021 (wiki); **v2 0.00339 / 0.00117, ln PPL +0.0010 +- 0.0017**; same top 97.8 /
+  99.5%. Not bit-identical (fast math reorders the FMAs, as in 0031); v2 = the reverse-sum rounding control (0.0032 / 0.0011), v1
+  slightly above it on wiki. **v2 chosen** (same speed), v1 left selectable.
+- **End to end** (bench/q6kd-e2e.sh = q4kd-e2e.sh's rules, arms in ~/Git/llama.cpp-q6kd/arms, served binary vs v2-default build):
+  - run 1 (2026-12-12 23:18, 3:42 up, 2.9 GB swap, level 8-10 in the hot arms): cool overlap (35.26-36.34 vs 34.69-36.36, fails);
+    hot -0.69 ms (se 0.27), **8 of 12 pairs (FAILED the >= 10 rule)**.
+  - run 2, fresh boot (2026-12-13 00:10, 5 min up after waiting for boot load < 4, swap 0, level 12-13): cool overlap again
+    (33.83-35.70 vs 34.17-34.32; v2 far tighter, not a gain); **hot -0.64 ms (se 0.15), 11 of 12 pairs (passes), the 12th a tie.**
+  - Together: **19 of 24 pairs, -0.66 ms of ~44 = ~+1.5% sustained decode**; cool unchanged (bandwidth-bound), as with 0031.
+    About half the op-mix saving reached decode -- the same shrinkage as 0031 (-1.26 op -> -0.78 e2e).
+- Text hashes: greedy text changes (hot 7b4ba0aa -> 1aea259c, cool a1bae18f -> 9617b5ff), as expected from a rounding change.
+- Not done: an nr0/nsg sweep for the Q4_K/Q6_K mat-vecs (now PREP-tunable for Q6_K; at ~81 of ~90 GB/s hot little is left there).
+- **Adopted 2026-12-13 as patches/0032** (user OK). Served build rebuilt (base + 32 patches, Metal source identical to the tested tree):
+  MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209; greedy smoke text 9617b5ff (= the tested v2 arm), with Q6K_DECODE=0 a1bae18f (= the old build).

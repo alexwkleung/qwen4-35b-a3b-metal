@@ -1,0 +1,43 @@
+# hot A/B 2026-12-13 00:26:24 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 35.74 ms/token (27.98 t/s), server CPU 10.1 ms/token, thermal 0, level 11, text 7b4ba0aa
+- soak t=28s: 34.25 ms/token (29.20 t/s), server CPU 4.6 ms/token, thermal 0, level 12, text 7b4ba0aa
+- soak t=54s: 34.24 ms/token (29.21 t/s), server CPU 4.6 ms/token, thermal 0, level 12, text 7b4ba0aa
+- soak t=81s: 34.25 ms/token (29.20 t/s), server CPU 4.6 ms/token, thermal 0, level 12, text 7b4ba0aa
+- soak t=107s: 34.74 ms/token (28.79 t/s), server CPU 7.5 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=134s: 34.26 ms/token (29.19 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=160s: 34.75 ms/token (28.78 t/s), server CPU 7.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=187s: 34.38 ms/token (29.09 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=214s: 36.50 ms/token (27.40 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=242s: 39.39 ms/token (25.39 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=272s: 40.65 ms/token (24.60 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=304s: 41.43 ms/token (24.14 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=336s: 41.60 ms/token (24.04 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=368s: 41.46 ms/token (24.12 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=400s: 41.87 ms/token (23.88 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=433s: 41.85 ms/token (23.90 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- soak t=465s: 41.86 ms/token (23.89 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 1-cur: 42.00 ms/token (23.81 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 2-q6kd: 41.65 ms/token (24.01 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 1aea259c
+- 3-q6kd: 41.85 ms/token (23.89 t/s), server CPU 10.8 ms/token, thermal 1, level 13, text 1aea259c
+- 4-cur: 43.61 ms/token (22.93 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 5-cur: 44.21 ms/token (22.62 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 6-q6kd: 42.99 ms/token (23.26 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 1aea259c
+- 7-q6kd: 43.53 ms/token (22.97 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 1aea259c
+- 8-cur: 43.93 ms/token (22.76 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 9-cur: 43.91 ms/token (22.77 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 7b4ba0aa
+- 10-q6kd: 43.91 ms/token (22.77 t/s), server CPU 8.1 ms/token, thermal 1, level 12, text 1aea259c
+- 11-q6kd: 43.93 ms/token (22.77 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 1aea259c
+- 12-cur: 44.49 ms/token (22.47 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 13-cur: 44.54 ms/token (22.45 t/s), server CPU 4.6 ms/token, thermal 1, level 13, text 7b4ba0aa
+- 14-q6kd: 44.39 ms/token (22.53 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 1aea259c
+- 15-q6kd: 44.62 ms/token (22.41 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 1aea259c
+- 16-cur: 44.66 ms/token (22.39 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 17-cur: 44.60 ms/token (22.42 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 7b4ba0aa
+- 18-q6kd: 43.78 ms/token (22.84 t/s), server CPU 8.0 ms/token, thermal 1, level 12, text 1aea259c
+- 19-q6kd: 44.20 ms/token (22.62 t/s), server CPU 4.6 ms/token, thermal 1, level 13, text 1aea259c
+- 20-cur: 44.87 ms/token (22.29 t/s), server CPU 4.7 ms/token, thermal 1, level 12, text 7b4ba0aa
+- 21-cur: 45.21 ms/token (22.12 t/s), server CPU 4.7 ms/token, thermal 1, level 13, text 7b4ba0aa
+- 22-q6kd: 44.56 ms/token (22.44 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 1aea259c
+- 23-q6kd: 43.86 ms/token (22.80 t/s), server CPU 9.8 ms/token, thermal 1, level 13, text 1aea259c
+- 24-cur: 44.87 ms/token (22.29 t/s), server CPU 4.6 ms/token, thermal 1, level 12, text 7b4ba0aa
+DONE 00:55:15

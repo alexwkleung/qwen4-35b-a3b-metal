@@ -1,0 +1,24 @@
+c1-v0    q6_K 4.848  other 19.86  total 24.70  alu 0.515
+c2-v1    q6_K 4.723  other 19.70  total 24.43  alu 0.478
+c3-v2    q6_K 4.740  other 19.71  total 24.45  alu 0.478
+c4-v2    q6_K 4.739  other 19.69  total 24.43  alu 0.479
+c5-v1    q6_K 4.817  other 19.88  total 24.70  alu 0.513
+c6-v0    q6_K 4.858  other 19.91  total 24.77  alu 0.526
+cool v0: q6_K 4.853 ms (+0.000 vs v0), total 24.73 (+0.000)
+cool v1: q6_K 4.770 ms (-0.083 vs v0), total 24.56 (-0.172)
+cool v2: q6_K 4.739 ms (-0.114 vs v0), total 24.44 (-0.298)
+h1-v0    q6_K 5.913  other 26.93  total 32.84  alu 0.740
+h2-v1    q6_K 4.921  other 27.57  total 32.49  alu 0.763
+h3-v2    q6_K 5.011  other 26.94  total 31.95  alu 0.879
+h4-v2    q6_K 5.050  other 28.00  total 33.05  alu 0.781
+h5-v1    q6_K 5.072  other 28.53  total 33.60  alu 0.790
+h6-v0    q6_K 6.273  other 28.04  total 34.32  alu 0.771
+h7-v0    q6_K 6.325  other 28.34  total 34.67  alu 0.780
+h8-v1    q6_K 5.125  other 28.67  total 33.79  alu 0.799
+h9-v2    q6_K 5.177  other 28.95  total 34.13  alu 0.785
+h10-v2   q6_K 5.484  other 31.08  total 36.56  alu 0.842
+h11-v1   q6_K 5.201  other 29.27  total 34.47  alu 0.819
+h12-v0   q6_K 6.913  other 30.46  total 37.38  alu 0.860
+hot v0: q6_K 6.356 ms (+0.000 vs v0), total 34.80 (+0.000)
+hot v1: q6_K 5.080 ms (-1.276 vs v0), total 33.59 (-1.213)
+hot v2: q6_K 5.181 ms (-1.175 vs v0), total 33.92 (-0.878)

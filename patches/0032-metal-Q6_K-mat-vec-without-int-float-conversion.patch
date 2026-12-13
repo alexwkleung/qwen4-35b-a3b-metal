@@ -1,0 +1,150 @@
+From 97598b5d74327f723c6e356d760e8a3b91b562c7 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Sun, 13 Dec 2026 01:00:02 -0700
+Subject: [PATCH] metal : Q6_K mat-vec without int -> float conversion
+
+Patch 0031's idea for the dense Q6_K mat-vec (ssm_out, attn_q, attn_output in Qwen4-35B-A3B): the four 6-bit fields
+of a lane are assembled with 32-bit ops (16-bit loads: Q6_K blocks are 210 bytes), split into half2 lanes and turned
+into the exact value (v - 32) as the half (1024 + v) - 1056, so the per-weight integer subtract and conversion go
+away. Products and per-accumulator order are the integer version's; fast math still reorders the FMAs, so results
+change at rounding level only. Qwen4-35B-A3B decode: hot (sustained) -0.66 ms/token of ~44 (~+1.5%, faster in 19 of
+24 pairs over two runs, 11 of 12 on a fresh boot), cool unchanged (bandwidth-bound); decode-path KL vs the old kernel
+0.0034 wiki / 0.0012 code = the reverse-sum rounding control. Variant 1 (v * 2^-24 subnormals with the -32 bias
+folded into a per-group sum of y) is equally fast but sat slightly above the rounding floor; kept selectable.
+GGML_METAL_PREP=Q6K_DECODE=0 restores the old kernel; N_R0_Q6_K / N_SG_Q6_K are now GGML_METAL_PREP-tunable.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ggml/src/ggml-metal/ggml-metal-device.cpp |  8 ++--
+ ggml/src/ggml-metal/ggml-metal-impl.h     |  4 ++
+ ggml/src/ggml-metal/kernels/mul_mv.metal  | 54 +++++++++++++++++++++++
+ 3 files changed, 62 insertions(+), 4 deletions(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index cd8023a2e..4f84837c8 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -1191,8 +1191,8 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv(ggml_meta
+             } break;
+         case GGML_TYPE_Q6_K:
+             {
+-                nsg = N_SG_Q6_K;
+-                nr0 = N_R0_Q6_K;
++                nsg = ggml_metal_prep_int("N_SG_Q6_K", N_SG_Q6_K);
++                nr0 = ggml_metal_prep_int("N_R0_Q6_K", N_R0_Q6_K);
+             } break;
+         case GGML_TYPE_IQ2_XXS:
+             {
+@@ -1503,8 +1503,8 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_id(ggml_m
+             } break;
+         case GGML_TYPE_Q6_K:
+             {
+-                nsg = N_SG_Q6_K;
+-                nr0 = N_R0_Q6_K;
++                nsg = ggml_metal_prep_int("N_SG_Q6_K", N_SG_Q6_K);
++                nr0 = ggml_metal_prep_int("N_R0_Q6_K", N_R0_Q6_K);
+             } break;
+         case GGML_TYPE_IQ2_XXS:
+             {
+diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
+index 23c4cedc7..3e690062a 100644
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -67,8 +67,12 @@
+ #define N_R0_Q5_K 1
+ #define N_SG_Q5_K 2
+ 
++#ifndef N_R0_Q6_K
+ #define N_R0_Q6_K 2
++#endif
++#ifndef N_SG_Q6_K
+ #define N_SG_Q6_K 2
++#endif
+ 
+ #define N_R0_IQ1_S 4
+ #define N_SG_IQ1_S 2
+diff --git a/ggml/src/ggml-metal/kernels/mul_mv.metal b/ggml/src/ggml-metal/kernels/mul_mv.metal
+index 93a7c4c94..712a35bf2 100644
+--- a/ggml/src/ggml-metal/kernels/mul_mv.metal
++++ b/ggml/src/ggml-metal/kernels/mul_mv.metal
+@@ -1826,6 +1826,12 @@ kernel void kernel_mul_mv_q5_K_f32(
+     kernel_mul_mv_q5_K_f32_impl<N_R0_Q5_K, constant ggml_metal_kargs_mul_mv &>(args, src0, src1, dst, nullptr, tgpig, tiisg, sgitg);
+ }
+ 
++// LOCAL (qwen4): Q6_K mat-vec decode. 0 = stock integer path, 1 = subnormal + per-group sum(y) bias,
++// 2 = exact half (1024 + v) - 1056 (default, measured). GGML_METAL_PREP=Q6K_DECODE=<n> picks one at library load.
++#ifndef Q6K_DECODE
++#define Q6K_DECODE 2
++#endif
++
+ template<int nr0, typename args_t>
+ void kernel_mul_mv_q6_K_f32_impl(
+         args_t args,
+@@ -1891,9 +1897,19 @@ void kernel_mul_mv_q6_K_f32_impl(
+             yl[4*l + 3] = y[l + 96];
+         }
+ 
++#if Q6K_DECODE == 1
++        // -32 bias as -32 * sum(y) per 16-weight group, once per block (shared by every row), pre-scaled by 2^-24
++        float4 sy = {0.f, 0.f, 0.f, 0.f};
++        FOR_UNROLL (short l = 0; l < 4; ++l) {
++            sy[0] += yl[4*l + 0]; sy[1] += yl[4*l + 1]; sy[2] += yl[4*l + 2]; sy[3] += yl[4*l + 3];
++        }
++        sy *= 32.f * 0x1p-24f;
++#endif
++
+         for (short row = 0; row < nr0; ++row) {
+             float4 sums = {0.f, 0.f, 0.f, 0.f};
+ 
++#if Q6K_DECODE == 0
+             FOR_UNROLL (short l = 0; l < 4; ++l) {
+                 sums[0] += yl[4*l + 0] * ((int8_t)((q1[l] & 0xF) | ((qh[l] & kmask1) << 4)) - 32);
+                 sums[1] += yl[4*l + 1] * ((int8_t)((q2[l] & 0xF) | ((qh[l] & kmask2) << 2)) - 32);
+@@ -1902,6 +1918,44 @@ void kernel_mul_mv_q6_K_f32_impl(
+             }
+ 
+             sumf[row] += dh[0] * (sums[0] * sc[0] + sums[1] * sc[2] + sums[2] * sc[4] + sums[3] * sc[6]);
++#else
++            // LOCAL (qwen4): 0031's decode for Q6_K. The four weights of a lane (l = 0..3) are four consecutive bytes; assemble
++            // all four 6-bit fields with 32-bit ops (blocks are 210 bytes, so read 16 bits at a time), then split bytes 0/2 and
++            // 1/3 into half2 lanes. Products are added in the integer loop's order (l = 0, 1, 2, 3).
++            device const ushort * p1 = (device const ushort *) q1;
++            device const ushort * p2 = (device const ushort *) q2;
++            device const ushort * ph = (device const ushort *) qh;
++            const uint Q1 = uint(p1[0]) | (uint(p1[1]) << 16);
++            const uint Q2 = uint(p2[0]) | (uint(p2[1]) << 16);
++            const uint QH = uint(ph[0]) | (uint(ph[1]) << 16);
++            const uint V[4] = {
++                ( Q1       & 0x0F0F0F0Fu) | ((QH & 0x03030303u) << 4),
++                ( Q2       & 0x0F0F0F0Fu) | ((QH & 0x0C0C0C0Cu) << 2),
++                ((Q1 >> 4) & 0x0F0F0F0Fu) |  (QH & 0x30303030u),
++                ((Q2 >> 4) & 0x0F0F0F0Fu) | ((QH >> 2) & 0x30303030u),
++            };
++#if Q6K_DECODE == 1
++            // a 6-bit field read as a half is the subnormal v * 2^-24, exactly
++#define Q6_F(w) float2(as_type<half2>((w) & 0x00FF00FFu))
++#else
++            // exact (v - 32): 0x6400 | v is the half 1024 + v; minus 1056 in half is exact
++#define Q6_F(w) float2(as_type<half2>(((w) & 0x00FF00FFu) | 0x64006400u) - half2(1056.h))
++#endif
++            FOR_UNROLL (short k = 0; k < 4; ++k) {
++                const float2 lo = Q6_F(V[k]), hi = Q6_F(V[k] >> 8);  // lo = l 0, 2; hi = l 1, 3
++                sums[k] += yl[k +  0] * lo.x;
++                sums[k] += yl[k +  4] * hi.x;
++                sums[k] += yl[k +  8] * lo.y;
++                sums[k] += yl[k + 12] * hi.y;
++            }
++#undef Q6_F
++#if Q6K_DECODE == 1
++            sums -= sy;
++            sumf[row] += (float(dh[0]) * 0x1p24f) * (sums[0] * sc[0] + sums[1] * sc[2] + sums[2] * sc[4] + sums[3] * sc[6]);
++#else
++            sumf[row] += dh[0] * (sums[0] * sc[0] + sums[1] * sc[2] + sums[2] * sc[4] + sums[3] * sc[6]);
++#endif
++#endif
+ 
+             q1 += args.nb01;
+             q2 += args.nb01;
+-- 
+2.50.1 (Apple Git-155)
+
