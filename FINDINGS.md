@@ -1850,10 +1850,12 @@ github.com/nethangabrielb/qwen4-ad107-forge (MIT, RTX 4050 / Windows, on the Bas
   other than ours; 8 was already instantiated), `pin-kv-keep-nonfinite-out` (CUDA fusion; our q4_0 KV already stores NaN rows
   as finite), `pin-server-lazy-yield` (matters only with speculation), `pin-ckpt-tail-fuse` (overlaps 0002/0023; revisit on a
   rebase only), the MoE cache / grammar / CUDA / Vulkan / HIP pins.
-- unsloth, open (small): `pin-gen-checkpoints` (a checkpoint every 1024 generated tokens). Helps only when the next request
-  diverges INSIDE the previous answer (e.g. a re-rendered tool call). 12-10's note turns re-read a median 842 tokens (~350 of
-  them the discarded note) and were 6.5% of model time, so the ceiling is a fraction of that. Check where the change point sits
-  relative to the previous reply in `bench/reika-reread.py` before porting.
+- unsloth `pin-gen-checkpoints` (a checkpoint every 1024 generated tokens): **closed, ceiling 0.03% of model time.** It helps only when
+  the next request diverges INSIDE the previous answer. `bench/gen-ckpt-bound.py` (best case: divergence at the reply's end) on the 68
+  Qwen4 reika sessions since the pins went live (10.8 h of model time): of 406 append-only turns, 15 lost the previous reply and 1 of those
+  replies was >= 1024 tokens -> 2,048 tokens, 12 s, **0.03%**. Mid-history / system / tools changes kept the reply every time. The 401
+  trailing-note turns also discard the reply (1.65% of model time if it were all recoverable), but there the divergence is the note,
+  which sits BEFORE the reply: any checkpoint taken during generation already contains the note, so it cannot be restored. Not reachable.
 - forge: its gains rest on VRAM/RAM KV paging, a VRAM expert cache and DFlash2 (+15-20% on CUDA; a loss here and OOM at 64k,
   12-11), none of which applies to unified memory. Two ideas carry over, both low priority: (1) K q8_0 / V q4_0 ("k8v4") --
   Metal FA requires K type == V type (`ggml-metal-device.m`, `src[1]->type != src[2]->type`), so it needs mixed-type kernels,
