@@ -1,0 +1,18 @@
+--- a/common/sampling.cpp
++++ b/common/sampling.cpp
+@@ common_sampler_sample
+     llama_synchronize(ctx);
+ 
++    { // TEMP instrumentation: mean CPU sampling time per call (sampled tokens only)
++        static int64_t n_calls = 0, last_us = 0;
++        if (n_calls > 0 && n_calls % 256 == 0) {
++            LOG_INF("SAMPLE_TIME calls=%lld mean_us=%.1f last256_us=%.1f n_vocab_path=%s\n", (long long) n_calls,
++                    (double) gsmpl->t_total_us / n_calls, (double) (gsmpl->t_total_us - last_us) / 256,
++                    llama_get_sampled_logits_ith(ctx, idx) ? "device" : "full");
++            last_us = gsmpl->t_total_us;
++        }
++        n_calls++;
++    }
++
+     // start measuring sampling time after the llama_context synchronization in order to not measure any ongoing async operations
+     const auto tm = gsmpl->tm();
