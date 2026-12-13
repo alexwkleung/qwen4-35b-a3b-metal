@@ -1655,3 +1655,41 @@ summation order kept, every term scaled by exactly 2^-24. Built in `~/Git/llama.
 Served config, LLAMA_HEAD_STATS, palindrome n256/n128 x3. Exact-row re-score 950 -> 640 us/row, but the guard flags 34% of rows
 (was 4%) and re-scores 22.5 extra rows per row (60 -> 320 us): total head 1.09 -> 1.06 ms/row, decode t/s overlapping.
 0 tokens caught in either arm. HEAD_N stays 256.
+
+## 2026-12-12: a fused MTP drafter (draft step inside the target's graph) -- measured on paper + real acceptance: ~+2-5% net (closed)
+
+Proposal (from three agent write-ups, which turned out to be one idea): run blk.40 inside the trunk's decode graph so a pass is
+one command buffer -- no draft context (its 330 MiB compute buffer, 45 MiB KV, ~10 ms per call), no draft re-score, r2 kernels
+on the 2-row verify. The write-ups had the draft coming out of THIS pass's graph; that cannot work: the next draft is
+MTP(h, emb(next token)) and the next token is sampled on the CPU from the exact two-stage head after the graph ends (either the
+bonus token on accept or the corrected one on reject). MTP(h_t, emb(d)) predicts the position the target's own d-row already
+covers. Workable form: the draft step at the START of the next pass's graph (h carried on the device, token known), draft sampled
+on the GPU and fed to trunk row 1 with get_rows, q read back for min(1, p/q); the MTP block must also process every accepted row
+to keep its KV complete. An argmax draft = greedy drafting (12-07: 42% vs 50% probabilistic at n3), so it needs GPU sampling.
+
+Measured before building anything:
+- **Time split of real sessions** (reika debug logs since pins + slot swap went live, 2026-12-10 09:13: 60 sessions, 786 requests,
+  344k generated / 2.04M prefilled tokens): decode 60% of model time, prefill 40% (all Qwen4 logs: 53 / 47).
+- **Acceptance on real reika work** (bench/mtp-accept-real.sh: the existing MTP build, n_max 1 probabilistic, draft KV q4_0,
+  served sampler, thinking on; 14 replayed turns from 6 real sessions, 400 tokens max each; 16k ctx): **0.737** (1367/1854),
+  per request 0.59-0.87, median 0.75 -- a little under 12-09's 0.76-0.83 on the btree / merge() prompts. Early turns only (16k).
+- **Memory**: this build at 16k loads to 13.14-13.19 GiB wired, memory level 4-7 (boot with 1.5 GB swap). At 32k the level fell
+  73 -> 1 during load, twice (watchdog kill). Fusion removes ~375 MiB of that; the 64k served config stays at the edge.
+- **Adjacent-token expert overlap** (route-data/routes.bin, 126,420 reika tokens): 2.61 of 8 experts shared (random 0.25), per
+  layer 0.89-3.33; a 2-row pass reading the union would skip 16.3% of routed-expert reads, ~2.6 ms/pass if the kernel can share
+  them (unverified: the SLC may already absorb part of it).
+
+Net model (tools/mtp-fused-sim.py; per real request, decode x (1+e)/(1+a), prefill x (1+tau); e from the 12-09 pass trace:
+step 37.7 ms, 2-row target GPU 52.5 r2 / 54.3 stock vs 34.4, + MTP row 3-4.5 ms, + 0-3 ms gaps), a = 0.737, since-12-10 logs:
+
+| pass cost | prefill +0% (MTP KV from decode only) | +5.5% (MTP layer over the prompt) | +12.1% (+ the unexplained 12-09 target ubatch +6.6%) |
+|---|---|---|---|
+| optimistic (r2 on Q4_K/Q6_K/Q2_K, no gap) | 1.081x | 1.056x | 1.028x |
+| central (r2 Q4_K, +1.5 ms gap) | **1.045x** | **1.022x** | 0.995x |
+| central + expert-union read | 1.072x | 1.047x | 1.019x |
+| pessimistic (stock kernels, +3 ms gap) | 1.004x | 0.982x | 0.957x |
+
+All at 16k, cool; hot regime shrinks shared-read gains (0021/0031 pattern). Central ~+2-5% total model time, under this machine's
+end-to-end floor, for days of engine work (qwen4exp graph + the server's decode loop) and most of the memory margin. **Closed.**
+The +6.6% prefill question was not isolated: even the zero-tax column is under the floor in the central row. The expert-union
+kernel only pays with 2-row decode batches, so it closes with this.

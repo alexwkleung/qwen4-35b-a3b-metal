@@ -135,6 +135,9 @@ and llama.cpp's own source (code). Lower is better
   #544, `bench/dflash-taps.diff`, not in the series) DFlash2 is +20% on copy-heavy output at 16k but a loss on new text at
   every draft length, and it does not fit at the served 64k (memory level 86 → 0, the Mac crashed). Verifying several
   tokens at once is the limit here: a 3-token DFlash pass costs ~2.6 plain steps, and new text never accepts enough.
+  A fused MTP drafter (draft step inside the main graph, no second context) was costed before building: 74% acceptance
+  on real agent turns, and ~+2–5% of total model time once prefill is counted, with the 16k MTP build already at
+  13.2 GiB wired. Not built.
 - **No looping observed in real use.** 28 agent sessions in the [reika](https://github.com/alexwkleung/reika)
   harness (2026-12-05 to 12-10; 1,759 turns, ~1.27M generated tokens) at the served settings: its repetition and
   reasoning-spiral detectors never fired. On the same harness they cut an expert-pruned Qwen3.6-35B-A3B 48 times in
