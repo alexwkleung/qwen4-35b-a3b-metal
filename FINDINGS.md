@@ -1779,3 +1779,33 @@ Break-even constant acceptance per position (trace anchor, 4-6 ms draft): k = 1 
   Gated DeltaNet state, and llama.cpp verifies chains only.
 - **Reopen only if** a drafter publishes acceptance measured on a quantized target or on agentic/tool-call work at >= ~0.75 per
   position at temp 1.0. Speculation on this model stays closed.
+
+## 2026-12-12: a community-tuned MTP head (wolfiesch/Qwen4-35B-A3B-mtp-tuned-GGUF) vs ours -- better than the OLD head, worse than 12-07's (closed)
+
+An HF sweep for Qwen4 drafters (after the EAGLE entry above) found two retuned MTP heads that pass that entry's reopen bar on
+paper: wolfiesch's (fine-tuned on the model's own coding-agent outputs; card: llama.cpp on an M5 Pro, n_max 3, greedy, Q4_K_M
+target, accepted 0.513 -> 0.747, decode +19-27%) and zjj1993's chain-tuned v3/v5 (self-distilled for draft steps 2-4, temp 1.0,
+69/62/56% at 2/3/4 drafts). The sweep also showed the EAGLE drafter's own publisher measured it live at 0.69x on an H100.
+
+- **The wolfiesch head is a fine-tune of the OLD MTP head, not Qwen's 12-07 update**: router, indexer and nextn.enorm are
+  byte-identical to our trunk's original blk.40; every other tensor differs. Its card's baseline is that old head.
+- Grafted with tools/graft-mtp.py after `llama-quantize` pinned every blk.40 tensor to our types (11 differed: 4 Q6_K and 7 BF16
+  -> Q4_K), so all arms run at the same precision; only the weights differ. `BF16_ROUND=1` (new, opt-in) was not needed: the
+  router was BF16-exact.
+- bench/mtp-accept-real.sh (now takes `M=` / `MTP_N=`), same 6 real sessions (nori, reika x3, this repo x2), same turns and
+  seeds per arm, MTP n_max 3 probabilistic, served sampler, thinking on, 16k, MAXCTX 12000 (22000 overflowed 16k). Only 4 turns
+  qualified, ~1.2k generated tokens per arm ([`bench/results/2026-12-12-mtp-heads-ab/`](bench/results/2026-12-12-mtp-heads-ab/);
+  `-try1` = a first run cut at 8 turns by the overflow, 12-07 arm killed at load by the watchdog: old 0.384, wolfiesch 0.482):
+
+| MTP head | drafted accepted | tokens/pass | median decode |
+|---|---|---|---|
+| old (wolfiesch's base) | 0.327 | 1.97 | 20.4 t/s |
+| wolfiesch tuned | 0.445 | 2.33 | 23.8 t/s |
+| **12-07 (MTP=1)** | **0.505** | **2.50** | **25.4 t/s** |
+
+- **Its tuning transfers to the 2-bit trunk at temp 1.0 (+12 points over its base, +10 in try1; the card said +24 greedy on Q4),
+  but Qwen's 12-07 update is a bigger step**: 12-07 beat it on 3/4 turns for acceptance and 4/4 for speed. And 12-07 itself only
+  ties plain decode at 16k (~25 t/s; 12-07 measured 42-50% acceptance), for ~1 GiB wired, so neither head changes the verdict.
+- The one untested lever is zjj1993's chain-tune recipe (public code, frozen experts, ~1 GPU-hour) applied to the 12-07 head on
+  this trunk's own reika outputs. It would need ~0.80 per position (chain-draft-sim break-even for +10%) vs 0.505 here. Not
+  pursued. Both downloaded heads and the grafted trunk were deleted.

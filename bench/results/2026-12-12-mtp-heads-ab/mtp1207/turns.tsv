@@ -1,0 +1,5 @@
+session	turn	prompt_n	cache_n	gen_n	tg_tps	draft_n	draft_acc	finish
+0	3	2077	0	185	24.68	225	110	stop
+0	6	6703	2073	400	25.37	482	237	length
+3	3	1653	13	400	26.92	459	246	length
+4	3	6822	13	217	17.42	264	129	stop
