@@ -809,7 +809,7 @@ F16: fewer bytes to stage); served types qkvz Q4_K 2.27, ssm_out Q6_K 1.82, hc_g
 - The one structural gap: MUL_MAT_ID's own F16 is ~20-25% below the dense F16 shapes (small per-expert batches +
   routing gathers). Experts are ~21-27% of prefill, so closing all of it would be ~5% prefill, in generic upstream
   code. Not pursued.
-Prefill is now close to the ceiling on every measured part.
+Prefill is now close to the ceiling on every measured part. (2026-12-12: cool, F16 reaches 2.4-3.1 TFLOPS and MLX's GEMM is no faster -- see that entry.)
 
 ## 2026-12-08: fresh-boot re-sweep (bench/sweep-final.sh, results/2026-12-08-sweep/)
 
@@ -1693,3 +1693,23 @@ All at 16k, cool; hot regime shrinks shared-read gains (0021/0031 pattern). Cent
 end-to-end floor, for days of engine work (qwen4exp graph + the server's decode loop) and most of the memory margin. **Closed.**
 The +6.6% prefill question was not isolated: even the zero-tax column is under the floor in the central row. The expert-union
 kernel only pays with 2-row decode batches, so it closes with this.
+
+## 2026-12-12: ggml's F16 mul_mm vs MLX at the prefill shapes (bench/mlx-mm.py) -- no lever, closed
+
+Question (from an outside review): is ggml's mul_mm the GPU's limit, or would a better GEMM (MLX's) speed up every quant type's
+prefill, since they all run at ~F16 rate (12-08)? Same shapes, 1024 tokens per call, no model loaded, memory level 84, cool;
+order ggml, mlx 0.31.2, ggml, mlx 0.32.5 (latest, scratch venv), mlx 0.31.2 ([`bench/results/2026-12-12-mlx-mm/`](bench/results/2026-12-12-mlx-mm/)):
+
+| shape (out x in) | ggml (2 runs) | mlx 0.31.2 (2 runs) | mlx 0.32.5 |
+|---|---|---|---|
+| 12288 x 2048 | 3.10 / 3.10 TFLOPS | 3.23 / 3.21 | 3.23 |
+| 2048 x 4096 | 3.07 / 3.07 | 3.09 / 3.02 | 3.01 |
+| 248320 x 2048 | 3.13 / 3.13 | 3.28 / 3.28 | 3.27 |
+| 8192 x 256 | 2.88 / 2.87 | 2.18-2.58 | 2.03 |
+| 260 x 8192 | 2.40 / 2.39 | 2.18-2.20 | 1.98 |
+| 256 x 2048 | 2.87 / 2.85 | 1.39-1.60 | 1.60 |
+
+- **MLX is 0-5% faster on the large shapes and slower on the small ones** (partly its per-call eval sync in this loop). On the
+  ~65% of prefill that is matmul, the best case is ~2-3% of prefill: not worth porting a GEMM. The MLX version makes no difference.
+- **The 12-08 entry's ceiling was low**: cool, ggml F16 reaches 2.4-3.1 TFLOPS, ~85% of the M2's ~3.6 nominal on the big shapes
+  (12-08 measured 2.1-2.5, likely warm). Prefill matmuls are at the chip, not at ggml; what is left there is heat.

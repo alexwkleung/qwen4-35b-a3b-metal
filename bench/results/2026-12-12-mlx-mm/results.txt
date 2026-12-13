@@ -1,0 +1,42 @@
+2026-12-12, no model loaded, memory level 84, machine cool. Order: ggml, mlx 0.31.2, ggml, mlx 0.32.5, mlx 0.31.2.
+test-backend-ops sha256 fbeb3dc01cd901ce... (recipe build). MLX timings include one eval sync per call.
+
+== ggml run 1 (Q4_PERF=1 Q4_PERF_BS=1024 Q4_PERF_TYPES=f16 test-backend-ops perf -o MUL_MAT -b MTL0)
+m=8192,n=1024,k=256      1490.23 us  2.88 TFLOPS
+m=260,n=1024,k=8192      1813.85 us  2.40 TFLOPS
+m=256,n=1024,k=2048       373.97 us  2.87 TFLOPS
+m=12288,n=1024,k=2048   16613.50 us  3.10 TFLOPS
+m=2048,n=1024,k=4096     5591.63 us  3.07 TFLOPS
+m=248320,n=1024,k=2048 332316.50 us  3.13 TFLOPS
+
+== mlx 0.31.2 run 1 (bench/mlx-mm.py)
+m=  8192 n=1024 k=  256  f16 x@W.T    1973.7 us  2.18 TF | x@Wkm  2.56 TF | f32 in, cast    1707.8 us  2.51 TF
+m=   260 n=1024 k= 8192  f16 x@W.T    1983.9 us  2.20 TF | x@Wkm  1.87 TF | f32 in, cast    2549.7 us  1.71 TF
+m=   256 n=1024 k= 2048  f16 x@W.T     670.7 us  1.60 TF | x@Wkm  1.58 TF | f32 in, cast     839.2 us  1.28 TF
+m= 12288 n=1024 k= 2048  f16 x@W.T   15974.5 us  3.23 TF | x@Wkm  3.23 TF | f32 in, cast   16177.9 us  3.19 TF
+m=  2048 n=1024 k= 4096  f16 x@W.T    5565.3 us  3.09 TF | x@Wkm  3.09 TF | f32 in, cast    5884.6 us  2.92 TF
+m=248320 n=1024 k= 2048  f16 x@W.T  317651.0 us  3.28 TF | x@Wkm  2.76 TF | f32 in, cast  319753.7 us  3.26 TF
+
+== ggml run 2
+m=8192,n=1024,k=256      1497.58 us  2.87 TFLOPS
+m=260,n=1024,k=8192      1821.99 us  2.39 TFLOPS
+m=256,n=1024,k=2048       376.47 us  2.85 TFLOPS
+m=12288,n=1024,k=2048   16640.94 us  3.10 TFLOPS
+m=2048,n=1024,k=4096     5591.23 us  3.07 TFLOPS
+m=248320,n=1024,k=2048 332361.75 us  3.13 TFLOPS
+
+== mlx 0.32.5 (scratch venv)
+m=  8192 n=1024 k=  256  f16 x@W.T    2120.4 us  2.03 TF | x@Wkm  2.66 TF | f32 in, cast    2078.9 us  2.07 TF
+m=   260 n=1024 k= 8192  f16 x@W.T    2202.6 us  1.98 TF | x@Wkm  1.90 TF | f32 in, cast    2551.4 us  1.71 TF
+m=   256 n=1024 k= 2048  f16 x@W.T     672.4 us  1.60 TF | x@Wkm  1.60 TF | f32 in, cast     836.9 us  1.28 TF
+m= 12288 n=1024 k= 2048  f16 x@W.T   15943.2 us  3.23 TF | x@Wkm  3.16 TF | f32 in, cast   16644.0 us  3.10 TF
+m=  2048 n=1024 k= 4096  f16 x@W.T    5701.4 us  3.01 TF | x@Wkm  3.03 TF | f32 in, cast    6117.8 us  2.81 TF
+m=248320 n=1024 k= 2048  f16 x@W.T  318427.5 us  3.27 TF | x@Wkm  2.72 TF | f32 in, cast  317501.9 us  3.28 TF
+
+== mlx 0.31.2 run 2
+m=  8192 n=1024 k=  256  f16 x@W.T    1664.0 us  2.58 TF | x@Wkm  2.72 TF | f32 in, cast    1735.5 us  2.47 TF
+m=   260 n=1024 k= 8192  f16 x@W.T    2002.5 us  2.18 TF | x@Wkm  1.86 TF | f32 in, cast    2675.1 us  1.63 TF
+m=   256 n=1024 k= 2048  f16 x@W.T     775.0 us  1.39 TF | x@Wkm  1.50 TF | f32 in, cast     877.8 us  1.22 TF
+m= 12288 n=1024 k= 2048  f16 x@W.T   16031.4 us  3.21 TF | x@Wkm  3.15 TF | f32 in, cast   16325.9 us  3.16 TF
+m=  2048 n=1024 k= 4096  f16 x@W.T    5688.6 us  3.02 TF | x@Wkm  2.98 TF | f32 in, cast    5986.4 us  2.87 TF
+m=248320 n=1024 k= 2048  f16 x@W.T  317535.9 us  3.28 TF | x@Wkm  2.53 TF | f32 in, cast  317620.3 us  3.28 TF
