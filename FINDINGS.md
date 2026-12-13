@@ -1838,3 +1838,34 @@ read as two 16-bit loads (Q6_K blocks are 210 bytes, so a 32-bit load can be mis
 - Not done: an nr0/nsg sweep for the Q4_K/Q6_K mat-vecs (now PREP-tunable for Q6_K; at ~81 of ~90 GB/s hot little is left there).
 - **Adopted 2026-12-13 as patches/0032** (user OK). Served build rebuilt (base + 32 patches, Metal source identical to the tested tree):
   MUL_MAT 2782/2782, MUL_MAT_ID 1209/1209; greedy smoke text 9617b5ff (= the tested v2 arm), with Q6K_DECODE=0 a1bae18f (= the old build).
+
+## 2026-12-13: upstream + unsloth's fork + qwen4-ad107-forge since 12-10; CPU sampler time measured (0.8% of a token) -- nothing taken
+
+Survey: upstream master `5e2a182d8` (68 commits past the 12-10 survey), unsloth's fork (~70 branches pushed since 12-09), and
+github.com/nethangabrielb/qwen4-ad107-forge (MIT, RTX 4050 / Windows, on the Basalt-Ada CUDA engine, not llama.cpp).
+- Upstream: one Metal commit (d820375bd, PLE direct conv, a tiny op, seen 12-10). qwen4exp: 60322a5cc pins the hc norm to the
+  layer's device (multi-device splits only), c0c90515a load-time sanity check. 038fad827 (server drops the prompt running hash)
+  is a refactor that may conflict with 0024 on the next rebase. The rest is other backends, other models, server features.
+- unsloth, not taken: `pin-kv-resident` (CUDA VMM paging of QSA K/V), `pin-metal-mmid-map0` (crash fix for top-k values
+  other than ours; 8 was already instantiated), `pin-kv-keep-nonfinite-out` (CUDA fusion; our q4_0 KV already stores NaN rows
+  as finite), `pin-server-lazy-yield` (matters only with speculation), `pin-ckpt-tail-fuse` (overlaps 0002/0023; revisit on a
+  rebase only), the MoE cache / grammar / CUDA / Vulkan / HIP pins.
+- unsloth, open (small): `pin-gen-checkpoints` (a checkpoint every 1024 generated tokens). Helps only when the next request
+  diverges INSIDE the previous answer (e.g. a re-rendered tool call). 12-10's note turns re-read a median 842 tokens (~350 of
+  them the discarded note) and were 6.5% of model time, so the ceiling is a fraction of that. Check where the change point sits
+  relative to the previous reply in `bench/reika-reread.py` before porting.
+- forge: its gains rest on VRAM/RAM KV paging, a VRAM expert cache and DFlash2 (+15-20% on CUDA; a loss here and OOM at 64k,
+  12-11), none of which applies to unified memory. Two ideas carry over, both low priority: (1) K q8_0 / V q4_0 ("k8v4") --
+  Metal FA requires K type == V type (`ggml-metal-device.m`, `src[1]->type != src[2]->type`), so it needs mixed-type kernels,
+  and `KVQ=q8_0` already gives KL 0.0009 (vs 0.0029) for ~0.4 GiB more at 64k (estimated from the 128k numbers);
+  (2) a Q8_0 n-gram table -- its "14x lower RMSE" is against IQ4_NL, which we left on 12-06 for Q5_1; Q8_0 costs several GiB
+  of internal disk for an unmeasured, likely small, gain.
+
+**CPU sampler time** (the case for unsloth `pin-spec-sampler-topk-scan` / `pin-sampling-penalty-scan`, which read the top-k
+straight from the logits instead of filling and processing all 248k tokens): `bench/sampler-time.diff` logs the mean
+`common_sampler_sample` time every 256 tokens; built in a throwaway worktree of the served tree (the served binary untouched),
+run through the stack's serve-qwen4.sh with its defaults (32k / ub 512, HEAD=2, guard 3.5, q4_0 KV, thinking on, temp 1.0 /
+top_p 0.95 / top_k 20 / presence 0), one 1600-token answer, raw in `bench/results/2026-12-13-sampler/`:
+- **275 -> 287 us per token** (mean over 256-token windows; the rise is likely heat), every token on the full-vocab path.
+- Decode over the same run 36.2 ms/token, so the sampler is **~0.8% of a token**; a shortcut removes at most that. Under the 3% bar:
+  closed. The sampler's work depends only on vocab and chain, not on ctx or ub, so the 32k launch does not change the answer.

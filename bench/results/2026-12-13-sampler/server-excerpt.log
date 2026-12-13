@@ -1,0 +1,8 @@
+[serve-qwen4] /private/tmp/claude-501/s/569688199944/scratchpad/samp/wt/build/bin/llama-server  /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf  --ple /Users/alex/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file  exact head /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf
+0.19.407.671 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 32768, kv_unified = 'false'
+0.36.792.985 I SAMPLE_TIME calls=256 mean_us=275.4 last256_us=275.4 n_vocab_path=full
+0.46.020.166 I SAMPLE_TIME calls=512 mean_us=279.2 last256_us=283.0 n_vocab_path=full
+0.55.202.754 I SAMPLE_TIME calls=768 mean_us=283.1 last256_us=290.9 n_vocab_path=full
+1.04.379.315 I SAMPLE_TIME calls=1024 mean_us=286.1 last256_us=294.9 n_vocab_path=full
+1.13.723.309 I SAMPLE_TIME calls=1280 mean_us=286.2 last256_us=286.6 n_vocab_path=full
+1.23.001.522 I SAMPLE_TIME calls=1536 mean_us=286.5 last256_us=287.9 n_vocab_path=full
