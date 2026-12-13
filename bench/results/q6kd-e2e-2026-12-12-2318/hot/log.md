@@ -1,0 +1,42 @@
+# hot A/B 2026-12-12 23:34:39 soak 480s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 35.56 ms/token (28.12 t/s), server CPU 6.1 ms/token, thermal 0, level 8, text 7b4ba0aa
+- soak t=28s: 35.87 ms/token (27.88 t/s), server CPU 5.1 ms/token, thermal 0, level 8, text 7b4ba0aa
+- soak t=55s: 35.75 ms/token (27.97 t/s), server CPU 5.5 ms/token, thermal 0, level 8, text 7b4ba0aa
+- soak t=83s: 35.05 ms/token (28.53 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- soak t=110s: 35.45 ms/token (28.21 t/s), server CPU 7.2 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=138s: 35.11 ms/token (28.48 t/s), server CPU 5.5 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=165s: 36.34 ms/token (27.52 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=193s: 42.99 ms/token (23.26 t/s), server CPU 4.8 ms/token, thermal 1, level 10, text 7b4ba0aa
+- soak t=226s: 43.54 ms/token (22.97 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=260s: 42.90 ms/token (23.31 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=293s: 42.54 ms/token (23.51 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=326s: 42.67 ms/token (23.43 t/s), server CPU 10.1 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=359s: 41.71 ms/token (23.97 t/s), server CPU 9.5 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=391s: 42.49 ms/token (23.53 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- soak t=424s: 42.29 ms/token (23.65 t/s), server CPU 8.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+- soak t=457s: 46.41 ms/token (21.55 t/s), server CPU 4.9 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 1-cur: 43.52 ms/token (22.98 t/s), server CPU 4.7 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 2-q6kd: 42.54 ms/token (23.51 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 1aea259c
+- 3-q6kd: 43.19 ms/token (23.15 t/s), server CPU 4.7 ms/token, thermal 1, level 8, text 1aea259c
+- 4-cur: 45.02 ms/token (22.21 t/s), server CPU 5.9 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 5-cur: 44.39 ms/token (22.53 t/s), server CPU 7.7 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 6-q6kd: 41.84 ms/token (23.90 t/s), server CPU 12.4 ms/token, thermal 1, level 9, text 1aea259c
+- 7-q6kd: 43.67 ms/token (22.90 t/s), server CPU 4.8 ms/token, thermal 1, level 10, text 1aea259c
+- 8-cur: 43.67 ms/token (22.90 t/s), server CPU 4.7 ms/token, thermal 1, level 10, text 7b4ba0aa
+- 9-cur: 44.43 ms/token (22.51 t/s), server CPU 4.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 10-q6kd: 43.63 ms/token (22.92 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 1aea259c
+- 11-q6kd: 44.77 ms/token (22.34 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 1aea259c
+- 12-cur: 44.38 ms/token (22.54 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 13-cur: 45.18 ms/token (22.13 t/s), server CPU 4.9 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 14-q6kd: 44.46 ms/token (22.49 t/s), server CPU 6.4 ms/token, thermal 1, level 9, text 1aea259c
+- 15-q6kd: 43.74 ms/token (22.86 t/s), server CPU 11.7 ms/token, thermal 1, level 9, text 1aea259c
+- 16-cur: 43.99 ms/token (22.73 t/s), server CPU 4.8 ms/token, thermal 1, level 10, text 7b4ba0aa
+- 17-cur: 43.53 ms/token (22.97 t/s), server CPU 12.7 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 18-q6kd: 44.00 ms/token (22.73 t/s), server CPU 7.3 ms/token, thermal 1, level 9, text 1aea259c
+- 19-q6kd: 45.85 ms/token (21.81 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 1aea259c
+- 20-cur: 45.55 ms/token (21.96 t/s), server CPU 8.0 ms/token, thermal 1, level 8, text 7b4ba0aa
+- 21-cur: 46.07 ms/token (21.71 t/s), server CPU 4.8 ms/token, thermal 1, level 9, text 7b4ba0aa
+- 22-q6kd: 44.78 ms/token (22.33 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 1aea259c
+- 23-q6kd: 44.64 ms/token (22.40 t/s), server CPU 10.5 ms/token, thermal 1, level 8, text 1aea259c
+- 24-cur: 45.71 ms/token (21.87 t/s), server CPU 4.8 ms/token, thermal 1, level 8, text 7b4ba0aa
+DONE 00:04:01

@@ -1,0 +1,45 @@
+0.09.730.808 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.09.730.815 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.09.730.830 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.09.730.861 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.09.730.864 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.09.730.876 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.09.730.919 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.09.730.930 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.09.730.941 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.09.730.957 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.09.730.966 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.09.730.968 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.09.730.971 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.09.730.982 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.09.730.992 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.09.730.994 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.09.730.996 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.09.731.006 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.09.731.027 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.09.731.037 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.09.731.047 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.09.731.058 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.09.731.068 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.09.731.078 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.09.731.089 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.09.731.100 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.09.731.102 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.09.731.104 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.09.731.107 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.09.731.118 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.11.495.024 I cmn          init: llama threadpool init, n_threads = 4
+0.11.897.715 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+0.11.901.950 I 
+0.11.902.009 I system_info: n_threads = 4 (n_threads_batch = 4) / 8 | MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | ACCELERATE = 1 | REPACK = 1 | 
+0.11.971.414 I perplexity: saving all logits to /Volumes/SanDisk/llm-models/gguf/Qwen4-35B-A3B/kld/tmp/q6kdb-code.kld
+0.11.971.430 I perplexity: tokenizing the input ..
+0.12.028.792 I perplexity: tokenization took 57.359 ms
+0.12.028.858 I perplexity: calculating perplexity over 6 chunks, n_ctx=1024, batch_size=1024, n_seq=1
+0.53.522.421 I perplexity: 41.44 seconds per pass - ETA 4.13 minutes
+[1]1.5919,1.37.505.747 W head_rescore_row: two-stage head guard: 1024 rows, flagged 11.2%, extra rows/row 11.8, mean 58.7 us/row, CAUGHT 0 tokens in 0 rows
+[2]1.6509,[3]1.7816,3.04.441.542 W head_rescore_row: two-stage head guard: 2048 rows, flagged 12.9%, extra rows/row 17.6, mean 110.1 us/row, CAUGHT 0 tokens in 0 rows
+[4]1.8640,[5]1.7626,4.32.910.057 W head_rescore_row: two-stage head guard: 3072 rows, flagged 13.2%, extra rows/row 15.9, mean 91.3 us/row, CAUGHT 0 tokens in 0 rows
+[6]1.7005,
+4.33.119.545 I Final estimate: PPL = 1.7005 +/- 0.04339
+

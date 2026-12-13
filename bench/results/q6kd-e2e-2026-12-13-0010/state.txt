@@ -1,0 +1,5 @@
+ 0:10  up 5 mins, 16 users, load averages: 3.74 16.82 10.42
+vm.swapusage: total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+kern.memorystatus_level: 90
+67d48f23cea1d26e6b3021604d44202ada470a45  /Users/alex/Git/llama.cpp-q6kd/arms/server-cur
+073e781bcee412859a0ed3822341bf70ea369052  /Users/alex/Git/llama.cpp-q6kd/arms/server-q6kd
