@@ -1736,3 +1736,46 @@ ways to pick B: SVD of W, PCA of the hidden states, and the data-optimal rank-r 
   SVD of W alone is useless (it ignores which directions the hidden states use); PCA and the optimal projection tie.
 - A low-rank stage 1 feeding the Q2_K head (stage 2 over ~2k rows) would also not be exact: the 2k-row cut itself has no bound.
   Q2_K keeps all the rank and drops bits, which is the right trade for this head. **Closed.**
+
+## 2026-12-12: an EAGLE-3 chain drafter (augen6/Qwen4-35B-A3B-LookAtMyQuant-drafter) -- a loss on paper, not tested (closed)
+
+Question: speculation was closed for MTP, DFlash2 and ngram, but not for EAGLE. Candidate: augen6's 52 MB EAGLE-3 drafter
+(card, unverified: 2 layers, d 2048, 4 KV heads, fed the target's last-layer hidden state + next-token embedding, predicts through
+the target's own output head, `nvfp4r` weights for the LookAtMyQuant MLX/CUDA runtime). Card acceptance on held-out long-thinking
+traces against the BF16 target, conditional per position: **0.598 / 0.376 / 0.223 = 1.873 tokens per pass at k = 3**.
+Card's own context: it now recommends the publisher's 3-bit MTP head (3.05 tokens/pass) and keeps this drafter for "ultra-tight
+mobile RAM"; on H100 it reports quantized targets decoding SLOWER with drafting; its M5 Max speedups are "summed across measured
+per-layer Metal kernels", not wall clock.
+
+Why it was a fair question here: memory, not speed, is what rules MTP out at the served 64k (16k already 13.2 GiB wired, level
+4-7; 32k hit level 1 during load). This drafter fits: 52 MB + ~256 MiB f16 KV at 64k (~70 MiB q4_0), head shared. But with MTP
+off the table its opponent is plain decode, not MTP.
+
+Net model (tools/chain-draft-sim.py; mtp-fused-sim.py generalised to a chain of k: decode x pass_cost(k) / tokens_per_pass(k),
+prefill x (1 + tau); 786 real reika requests since 2026-12-10 09:13, decode 60% of model time;
+[`bench/results/2026-12-12-chain-draft-sim/sim.md`](bench/results/2026-12-12-chain-draft-sim/sim.md)). Verify cost has two
+anchors that disagree: 12-08 batch-cost (2 rows +0.9 ms) and the 12-09 pass trace (2 rows +18.1 ms, then ~9.6 ms/row). **Only
+the trace matches a live measurement**: for MTP n1 with a ~10 ms draft step it predicts 0.995x decode, live measured a wash;
+12-08's anchor predicts 1.35x. Draft step fused into the trunk graph, 4-6 ms (drafter + Q2_K head shortlist 2.26 ms + attention).
+
+| drafter (acceptance) | tokens/pass | net, trace anchor, 4-6 ms draft, prefill tax 0-3% |
+|---|---|---|
+| augen6 EAGLE-3 (card, BF16) | 1.873 | **0.83-0.88x** |
+| Qwen MTP n1, real reika (12-12) | 1.737 | 1.02-1.06x |
+| Qwen MTP n3 probabilistic (12-07) | 2.48 | 0.99-1.04x |
+| publisher's 3-bit MTP head (card claim, BF16) | 3.05 | 1.12-1.17x |
+
+Break-even constant acceptance per position (trace anchor, 4-6 ms draft): k = 1 0.59-0.67, k = 2 0.59-0.66, k = 3 0.64-0.70;
++10% net needs 0.75-0.81 at k = 2-3 -- above Qwen's own MTP head on this quant (0.737 n1, ~0.69 flat at n3).
+
+- **Bound that made a live test pointless**: at k = 3 a pass costs 87-93 ms = 2.31-2.47 plain steps, so break-even is 0.40-0.43
+  passes per generated token. Reasoning is 73.8% of output (12-11 spec-split) -- the regime the card measured -- and at 1.873
+  tokens/pass it alone uses 0.394. The other 26% would need ~7-24 accepted tokens per pass to break even; a 3-token chain yields
+  at most 4. The drafter only pays if it beats its own card on reasoning against a 2-bit target it was not trained on.
+- Not run: the LookAtMyQuant runtime with their smallest tier on this M2 (~10 GB download, third-party code, a ~10 GB load on a
+  machine that has crashed twice from experiments, and it measures acceptance against their quant, not this one).
+- Retraining (tier 3, pod) is the only lever on acceptance, and it would need to beat Qwen's own MTP head on this quant. Trees
+  (EAGLE-2/3's real win on GPUs) are worse here: wide verify batches touch more of the 256 experts, every branch needs its own
+  Gated DeltaNet state, and llama.cpp verifies chains only.
+- **Reopen only if** a drafter publishes acceptance measured on a quantized target or on agentic/tool-call work at >= ~0.75 per
+  position at temp 1.0. Speculation on this model stays closed.
