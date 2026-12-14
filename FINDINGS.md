@@ -2080,6 +2080,6 @@ the buffer lines). Wired delta after load, pass 1 / pass 2: 64k ub1024 10.92 / 1
   (2 B) + the F32 indexer score over blocks [n_kv/4, n_tokens] (1 B) + the pool mask. Upstream's row lists (#33007, CPU/CUDA only) would
   replace the [n_kv, n_tokens] mask with [~2051, n_tokens] I32 lists: est. ~-0.13 GiB at 128k ub1024, unmeasured, needs Metal kernels.
 - Levers that exist today, no I/O: ub 512 at 128k = 11.43 GiB (-0.23 vs ub 1024, costs the 4.3% prefill of 12-08). Even then 128k sits
-  at level ~7 on an idle fresh boot: still not a daily setting with Chrome/Nori open.
+  at level ~7 on an idle fresh boot: still not a daily setting with other apps open.
 - MFlashKV, read for this: a GPU-initiated NVMe 4 KiB block I/O library (Hopper CUDA / Ascend, Linux, kernel module owns the drive), not a
   KV policy. Mooncake / LMCache store KV for reuse across requests -- here that is SLOT_SWAP (patch 0024), already served.
