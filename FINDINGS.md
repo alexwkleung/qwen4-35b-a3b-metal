@@ -2052,3 +2052,34 @@ served build), the one-token path (`-ub 1`, so every token goes through the mat-
   same to 0.00004. A rounding-order change replaces one draw of rounding error with another of the same size; it does not add one.
 - With the prefill side (previous entry: 0.2053 / 0.1312 today vs 0.2053 / 0.1310 on 12-06), the patched build is where the
   12-06 build was on both paths. What does stack is removed precision (q4_0 KV, the Q5_1 table), each measured on its own.
+
+## 2026-12-14: what 64k -> 128k costs, by buffer -- an SSD-backed KV tier would save at most 0.35 GiB (bench/ctxmem-split.sh)
+
+Question: could an SSD-backed KV tier (MFlashKV / LMCache-style) give 128k at 64k's footprint? Served config (q4_0 KV, two-stage
+head, FA_MMA, 8 checkpoints), fresh boot, apps closed, load + one 2k-token prefill per server, two passes (second with `-lv 4` for
+the buffer lines). Wired delta after load, pass 1 / pass 2: 64k ub1024 10.92 / 10.96 GiB, 96k ub1024 11.36, 128k ub1024 11.67 / 11.66,
+64k ub512 10.83 / 10.84, 128k ub512 11.44 / 11.43. Memory level minimum during the prefill: 64k 10, 128k **5-6** (ub1024) / 7 (ub512).
+
+| 64k -> 128k, MiB | ub 1024 | ub 512 |
+|---|---|---|
+| KV, K + V q4_0 (10 layers) | 360 -> 720 (+360) | +360 |
+| QSA indexer cache | 90 -> 180 (+90) | +90 |
+| MTL0 compute buffer | 384 -> 642 (+258) | 209 -> 355 (+146) |
+| CPU compute buffer | 73 -> 106 (+33) | 37 -> 54 (+17) |
+| **sum** | **+741 (0.72 GiB)** | **+613 (0.60 GiB)** |
+| measured wired delta | +0.72 GiB | +0.60 GiB |
+
+- The buffer lines account for the whole wired difference. Weights (10.2 GiB Metal), RS state (63 MiB) and checkpoints (63 MiB each)
+  do not depend on context.
+- **KV is half the 64k -> 128k delta.** An SSD tier holding everything past 64k saves at most the +360 MiB of K/V. The indexer cache
+  must stay resident (the block search scores every block every ubatch), and the compute growth is not KV at all. 128k with a perfect
+  tier = ~11.3 GiB vs 64k's 10.95. Not 64k's footprint, and on Metal the tier needs a CPU round trip per QSA layer per token (GPU picks
+  the blocks, Metal cannot read storage itself; a GPU-visible file-backed buffer is made resident whenever referenced, see stack gotcha
+  22). Not built.
+- **The compute growth is ~4 bytes per (KV cell x ubatch token)** (258 MiB / (64k x 1024)): the F16 `indexer_sel` mask [n_kv, n_tokens]
+  (2 B) + the F32 indexer score over blocks [n_kv/4, n_tokens] (1 B) + the pool mask. Upstream's row lists (#33007, CPU/CUDA only) would
+  replace the [n_kv, n_tokens] mask with [~2051, n_tokens] I32 lists: est. ~-0.13 GiB at 128k ub1024, unmeasured, needs Metal kernels.
+- Levers that exist today, no I/O: ub 512 at 128k = 11.43 GiB (-0.23 vs ub 1024, costs the 4.3% prefill of 12-08). Even then 128k sits
+  at level ~7 on an idle fresh boot: still not a daily setting with other apps open.
+- MFlashKV, read for this: a GPU-initiated NVMe 4 KiB block I/O library (Hopper CUDA / Ascend, Linux, kernel module owns the drive), not a
+  KV policy. Mooncake / LMCache store KV for reuse across requests -- here that is SLOT_SWAP (patch 0024), already served.
