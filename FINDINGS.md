@@ -1940,3 +1940,40 @@ each a 600 s continuous soak after 600 s idle and thermal state 0; AC power, ~2 
   throttled plateau). Power grows faster than clock, so alternating a fast and a slow state costs more energy per token than the steady
   clock in between; and LPM's 12.9 t/s is below that plateau. Changing it also needs root. Closes the last unmeasured knob of 12-10:
   the sustained regime's remaining levers are fewer bytes/ops per token and heat removal.
+
+## 2026-12-13: sparse decode attention at depth (bench/decode-fa-depth.sh) -- ~5-7% of a token, a new kernel would buy ~2-3% (closed)
+
+An outside review listed five decode/prefill ideas; the only one with a ceiling above 3% was the sparse FA vec kernel at decode,
+which reads ~2 MiB of unique K/V per call (2048 cells, q4_0, 2 KV heads) in ~200 us, ~10 GB/s. Proposed: (1a) dispatch the small-batch
+sparse path as nwg 8 / nsg 4 instead of nwg 32 / nsg 1 (`ggml-metal-ops.cpp`, small sparse batch branch: `2*nwg*nsg*ncpsg` already
+equals 2048 at nsg 1, so nsg never grows); (1b) decode on the sparse MMA kernel with the cell list split over 8-16 threadgroups per KV
+head and an M/S merge; (1c) a repacked K+V copy for the 10 QSA layers. Gate: what the op costs inside the real decode graph at depth.
+
+- Method: served config (64k, ub 1024, q4_0 KV, two-stage head, FA_MMA), fresh boot, all apps closed, load < 4, swap 0, memory guard
+  (kill below level 5; min seen 9). `GGML_METAL_PROFILE=4` (every op its own command buffer, serialized: read SHARES), 24 greedy
+  decode tokens after a 16,384- and a 61,440-token prompt, then an unprofiled server for real ms/token. Binary hash in the results.
+  (A first attempt on a machine with Chrome open and 1.3 GB swap hit memory level 1 during LOAD and was killed by the guard:
+  `results/2026-12-13-decode-fa-depth-guard-killed/`.)
+- Real decode: 39.31 ms/token at 16k, 42.22 at 61k. Per token, profiled (mean of 23 / 22 decode graphs):
+
+  | op | 16k | 61k |
+  |---|---|---|
+  | FLASH_ATTN_EXT (10 calls, incl. mask compaction) | 2.57 ms, **5.4%** | 3.27 ms, **6.7%** |
+  | LIGHTNING_INDEXER + TOP_K + TOP_K_MASK | 0.61 ms, 1.3% | 1.35 ms, 2.8% |
+  | for scale: Q2_K head | 2.32 ms, 4.9% | 2.27 ms, 4.7% |
+
+  On the real GPU time (~36 / ~39 ms after ~3 ms of CPU-side idle, 12-09) that is ~2.0 ms of FA at 16k and ~2.6 ms at 61k. Unchanged
+  from 12-08 (2.57 ms at 16k): patches 0021-0032 did not touch it.
+- The op is not all kernel: per call it grows 257 -> 327 us from 16k to 61k, the same growth as the op benchmark (222 -> 274 us), and
+  that growth is the O(n_kv) mask compaction -- the attention over 2048 selected cells is flat. The vec kernel itself is ~200 us per
+  call, ~1.6 ms real per token, and only that part is what (1a)-(1c) could change.
+- The review's "32 threadgroups, most of the GPU idles" is wrong: the vec dispatch is `ceil(ne01/nqptg) x ceil(ne02/nhptg) x nwg`,
+  ~16 query heads x 32 = ~512 threadgroups. The cost is the 12-04 diagnosis: each KV group's 8 query heads re-read the same cells
+  and run scalar dots. (1b) is the form that addresses that.
+- Ceiling: halving the vec kernel (optimistic) saves ~0.8 ms at 16k, ~1.1 ms at 61k = **~2-2.7%**; the unique-bytes memory floor would
+  be ~4% and is not reachable with 8x re-reads. At or under the 3% bar, for a multi-day kernel, in the area where two op-level wins
+  (Q2_K head 12-09, NE 12-11) did not show end to end. **Not built.** (1a) stays a 30-minute op-level check (`QSA_PERF=2`) if anyone
+  wants it; build (1b) only if (1a) moves the op far more than NE 4 did. The review's other items were already below the bar:
+  GDN state in f16 (= patch 0020's trap), Q8_0 split-K for `shexp down` (~0.3 ms hot, 12-13 table), a no-op tail kernel for the
+  "wake-up" gap (that ~0.8 ms is wake-up AND encode, 12-09, every CPU gap < 1 ms), f16 accumulate in the block search (prefill at
+  depth, <= ~2% at 60k, 12-10).
