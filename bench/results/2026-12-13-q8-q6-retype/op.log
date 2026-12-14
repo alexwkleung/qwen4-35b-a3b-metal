@@ -1,0 +1,100 @@
+ggml_metal_has_tensor: tensor API disabled for pre-M5 and pre-A19 devices
+ggml_metal_library_init: using embedded metal library
+ggml_metal_library_compile_all: compiled 'fa_aux' library in 0.049 sec
+ggml_metal_library_compile_all: compiled 'fa_f16' library in 0.073 sec
+ggml_metal_library_compile_all: compiled 'fa_f32' library in 0.069 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_0' library in 0.085 sec
+ggml_metal_library_compile_all: compiled 'fa_q4_1' library in 0.083 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_0' library in 0.084 sec
+ggml_metal_library_compile_all: compiled 'fa_q5_1' library in 0.066 sec
+ggml_metal_library_compile_all: compiled 'fa_q8_0' library in 0.042 sec
+ggml_metal_library_compile_all: compiled 'fa_tensor' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f16' library in 0.055 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_f32' library in 0.070 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_0' library in 0.047 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q4_1' library in 0.064 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_0' library in 0.081 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q5_1' library in 0.033 sec
+ggml_metal_library_compile_all: compiled 'fa_vec_q8_0' library in 0.021 sec
+ggml_metal_library_compile_all: compiled 'mul_mv' library in 0.016 sec
+ggml_metal_library_compile_all: compiled 'mul_mv_mma' library in 0.028 sec
+ggml_metal_library_compile_all: compiled 'mul_mm' library in 0.041 sec
+ggml_metal_library_compile_all: compiled 'mul_mm_tensor' library in 0.049 sec
+ggml_metal_library_compile_all: compiled 'quantize' library in 0.058 sec
+ggml_metal_library_compile_all: compiled 'softmax' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'norm' library in 0.084 sec
+ggml_metal_library_compile_all: compiled 'unary' library in 0.086 sec
+ggml_metal_library_compile_all: compiled 'binbcast' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'reduce' library in 0.074 sec
+ggml_metal_library_compile_all: compiled 'tri' library in 0.073 sec
+ggml_metal_library_compile_all: compiled 'ssm' library in 0.073 sec
+ggml_metal_library_compile_all: compiled 'wkv' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'gated_delta_net' library in 0.085 sec
+ggml_metal_library_compile_all: compiled 'solve_tri' library in 0.047 sec
+ggml_metal_library_compile_all: compiled 'rope' library in 0.009 sec
+ggml_metal_library_compile_all: compiled 'conv' library in 0.070 sec
+ggml_metal_library_compile_all: compiled 'upscale' library in 0.010 sec
+ggml_metal_library_compile_all: compiled 'argsort' library in 0.070 sec
+ggml_metal_library_compile_all: compiled 'pool' library in 0.059 sec
+ggml_metal_library_compile_all: compiled 'misc' library in 0.059 sec
+ggml_metal_library_compile_all: loaded 37 libraries from embedded data in 0.086 sec (max single = 0.086 sec)
+ggml_metal_rsets_init: creating a residency set collection (keep_alive = 180 s)
+ggml_metal_device_init: GPU name:   MTL0 (Apple M2)
+ggml_metal_device_init: GPU family: MTLGPUFamilyApple8  (1008)
+ggml_metal_device_init: GPU family: MTLGPUFamilyMetal4  (5002)
+ggml_metal_device_init: simdgroup reduction   = true
+ggml_metal_device_init: simdgroup matrix mul. = true
+ggml_metal_device_init: has unified memory    = true
+ggml_metal_device_init: has bfloat            = true
+ggml_metal_device_init: has tensor            = false
+ggml_metal_device_init: use residency sets    = true
+ggml_metal_device_init: use shared buffers    = true
+ggml_metal_device_init: recommendedMaxWorkingSetSize  = 15032.39 MB
+ggml_metal_init: allocating
+ggml_metal_init: found device: Apple M2
+ggml_metal_init: picking default device: Apple M2
+ggml_metal_init: use fusion         = true
+ggml_metal_init: use concurrency    = true
+ggml_metal_init: use graph optimize = true
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mv_q4_K_f32', name = 'kernel_mul_mv_q4_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=1'
+ggml_metal_library_compile_pipeline: loaded kernel_mul_mv_q4_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=1      0x1015f2400 | th_max =  704 | th_width =   32
+Testing 3 devices
+
+Backend 1/3: MTL0
+  Device description: Apple M2
+  Device memory: 14336 MB (14335 MB free)
+
+  MUL_MAT(type_a=q4_K,type_b=f32,m=8192,n=1,k=256,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   73728 runs -    14.44 us/run -   4.19 MFLOP/run - [1;34m290.53 GFLOPS[0m
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mv_q4_K_f32', name = 'kernel_mul_mv_q4_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=0'
+ggml_metal_library_compile_pipeline: loaded kernel_mul_mv_q4_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=0      0x1015ef6a0 | th_max =  704 | th_width =   32
+  MUL_MAT(type_a=q4_K,type_b=f32,m=260,n=1,k=8192,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   73728 runs -    14.53 us/run -   4.26 MFLOP/run - [1;34m293.13 GFLOPS[0m
+  MUL_MAT(type_a=q4_K,type_b=f32,m=256,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  180224 runs -     5.67 us/run -   1.05 MFLOP/run - [1;34m184.78 GFLOPS[0m
+  MUL_MAT(type_a=q4_K,type_b=f32,m=12288,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  5961 runs -   179.39 us/run -  50.33 MFLOP/run - [1;34m280.57 GFLOPS[0m
+  MUL_MAT(type_a=q4_K,type_b=f32,m=2048,n=1,k=4096,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  29805 runs -    41.11 us/run -  16.78 MFLOP/run - [1;34m408.13 GFLOPS[0m
+  MUL_MAT(type_a=q4_K,type_b=f32,m=248320,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  396 runs -  3097.47 us/run -   1.02 GFLOP/run - [1;34m328.37 GFLOPS[0m
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mv_q6_K_f32', name = 'kernel_mul_mv_q6_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=0'
+ggml_metal_library_compile_pipeline: loaded kernel_mul_mv_q6_K_f32_nsg=2_ne12=1_r2=1_r3=1_split=0      0x1015f1680 | th_max = 1024 | th_width =   32
+  MUL_MAT(type_a=q6_K,type_b=f32,m=8192,n=1,k=256,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   32768 runs -    31.01 us/run -   4.19 MFLOP/run - [1;34m135.25 GFLOPS[0m
+  MUL_MAT(type_a=q6_K,type_b=f32,m=260,n=1,k=8192,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   73728 runs -    14.90 us/run -   4.26 MFLOP/run - [1;34m285.93 GFLOPS[0m
+  MUL_MAT(type_a=q6_K,type_b=f32,m=256,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  188416 runs -     5.43 us/run -   1.05 MFLOP/run - [1;34m193.05 GFLOPS[0m
+  MUL_MAT(type_a=q6_K,type_b=f32,m=12288,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  5961 runs -   224.58 us/run -  50.33 MFLOP/run - [1;34m224.12 GFLOPS[0m
+  MUL_MAT(type_a=q6_K,type_b=f32,m=2048,n=1,k=4096,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  17883 runs -    62.17 us/run -  16.78 MFLOP/run - [1;34m269.85 GFLOPS[0m
+  MUL_MAT(type_a=q6_K,type_b=f32,m=248320,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  297 runs -  4505.96 us/run -   1.02 GFLOP/run - [1;34m225.73 GFLOPS[0m
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mv_q8_0_f32', name = 'kernel_mul_mv_q8_0_f32_nsg=1_ne12=1_r2=1_r3=1_split=0'
+ggml_metal_library_compile_pipeline: loaded kernel_mul_mv_q8_0_f32_nsg=1_ne12=1_r2=1_r3=1_split=0      0x1015eefa0 | th_max = 1024 | th_width =   32
+  MUL_MAT(type_a=q8_0,type_b=f32,m=8192,n=1,k=256,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   40960 runs -    28.88 us/run -   4.19 MFLOP/run - [1;34m145.21 GFLOPS[0m
+ggml_metal_library_compile_pipeline: compiling pipeline: base = 'kernel_mul_mv_q8_0_f32', name = 'kernel_mul_mv_q8_0_f32_nsg=4_ne12=1_r2=1_r3=1_split=0'
+ggml_metal_library_compile_pipeline: loaded kernel_mul_mv_q8_0_f32_nsg=4_ne12=1_r2=1_r3=1_split=0      0x1015ef2a0 | th_max = 1024 | th_width =   32
+  MUL_MAT(type_a=q8_0,type_b=f32,m=260,n=1,k=8192,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                   65536 runs -    15.73 us/run -   4.26 MFLOP/run - [1;34m270.77 GFLOPS[0m
+  MUL_MAT(type_a=q8_0,type_b=f32,m=256,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  155648 runs -     6.63 us/run -   1.05 MFLOP/run - [1;34m158.22 GFLOPS[0m
+  MUL_MAT(type_a=q8_0,type_b=f32,m=12288,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  3974 runs -   282.70 us/run -  50.33 MFLOP/run - [1;34m178.04 GFLOPS[0m
+  MUL_MAT(type_a=q8_0,type_b=f32,m=2048,n=1,k=4096,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  11922 runs -    95.13 us/run -  16.78 MFLOP/run - [1;34m176.35 GFLOPS[0m
+  MUL_MAT(type_a=q8_0,type_b=f32,m=248320,n=1,k=2048,bs=[1,1],nr=[1,1],per=[0,1,2,3],k_v=0,o=1,src_overlap=0,m_v=0,pad=0,offset_a=0,scale_gran=0,scale_view=0):                  198 runs -  5681.15 us/run -   1.02 GFLOP/run - [1;34m179.03 GFLOPS[0m
+ggml_metal_free: deallocating
+  Backend MTL0: [1;32mOK[0m
+Backend 2/3: BLAS
+  Skipping
+Backend 3/3: CPU
+  Skipping
+3/3 backends passed
+[1;32mOK[0m
