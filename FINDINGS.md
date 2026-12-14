@@ -2083,3 +2083,77 @@ the buffer lines). Wired delta after load, pass 1 / pass 2: 64k ub1024 10.92 / 1
   at level ~7 on an idle fresh boot: still not a daily setting with other apps open.
 - MFlashKV, read for this: a GPU-initiated NVMe 4 KiB block I/O library (Hopper CUDA / Ascend, Linux, kernel module owns the drive), not a
   KV policy. Mooncake / LMCache store KV for reuse across requests -- here that is SLOT_SWAP (patch 0024), already served.
+
+## 2026-12-14: weight bytes have no exact savings left; a short residency keep-alive frees ~10.4 GiB of wired memory while idle (bench/keepalive-probe.sh)
+
+Question: can the weights take less wired memory at no quality cost? Served trunk by bucket (gguf-py header read): routed experts 8.67 GiB
+(IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS), always-on ~1.3, Q2_K shortlist head 0.16; token_embd (0.27) and blk.40 (0.46) are not wired.
+
+- **No lossless recode**: five 32 MiB samples of the file compress to 0.996-1.000 (zlib -9, lzma), byte entropy 7.92-7.96 of 8 bits.
+- **No dead experts**: 21 of 10,240 (layer, expert) pairs are never picked in the 126,420-token reika routing log = 18 MiB; <= 100 picks:
+  311 experts, 0.27 GiB, 0.03% of routing (that is pruning, declined).
+- **The lever is time, not bytes.** ggml-metal re-requests residency for 180 s after the last graph (`GGML_METAL_RESIDENCY_KEEP_ALIVE_S`),
+  longer than most reika tool runs, so the weights stay wired through `tsc` / vitest and while the user reads. Probe: served launcher at
+  -c 8192, q4_0 KV, fresh boot, apps closed, no swap in either arm; 4 requests of ~25 prompt + 24 generated tokens, `cache_prompt` off:
+
+  | keep-alive | wired while idle (system total) | memory level idle | next request, prompt phase | decode |
+  |---|---|---|---|---|
+  | 180 s (default) | 11.76 GiB for the whole 40 s | 17-18 | 0.38 s | 28.5 t/s |
+  | 5 s | 11.76 -> **1.35 GiB** from ~9 s idle | **84** | 0.59 s (+0.2 s re-wire, pages still cached) | 28.6 t/s |
+  | 5 s, after another process took and freed 6 GiB | 1.5 GiB | 82 | **3.79 s** (evicted pages re-read) | 26.8, then 28.7 t/s |
+
+- Everything unwires, KV and compute buffers included (those become ordinary anonymous memory; the weights are clean file pages over
+  the mmap, dropped without swap). Wired returns to 11.95 GiB on the next request. Output is not affected: no weight or kernel changes.
+- Not measured: the served 64k config, a real reika session (how often the re-wire is cold, and whether apps that grew into the freed
+  memory are pushed to swap when the model returns), and KV restored after being compressed or swapped.
+- n=1 per cell. Opt-in in the stack launcher: `KEEP_ALIVE=5` on serve-qwen4.sh.
+- Other exact levers, sized but not built: context checkpoints as SSD files (8 x 63 MiB of f32 host memory, like patch 0024), the QSA
+  selection mask (~0.25 of the 0.375 GiB compute buffer at 64k ub 1024; row lists, #33007), KV grown on demand (0.44 GiB + mask wired
+  for 64k from the first token).
+
+## 2026-12-14: patch 0033 -- context checkpoints in unlinked mapped files (LLAMA_CKPT_DIR): 0.5 GiB less process memory, restores bit-identical (bench/ckpt-file.sh)
+
+A checkpoint state is 63.1 MiB of f32 in anonymous memory, 8 of them at the served count. Under pressure float data compresses
+badly and goes to swap. Patch 0033 gives `common_prompt_checkpoint::data_tgt` an allocator that maps an unlinked 0600 file in
+`LLAMA_CKPT_DIR` (shared mapping), so the kernel can write a state to its own file and drop it. No other code changes: the
+vector's bytes are the mapping. Unlinked, so the space returns when the mapping goes, also after a kill. Under 10 GiB free on the
+disk, or on any failure, the state stays in anonymous memory.
+
+- **Exact and smaller** (served config: 64k, ub 1024, q4_0 KV, 8 checkpoints, pins on; `ckpt-q8-kl.py` over 6 points from 3 reika
+  sessions, depth 5.7k-30.6k: cache a history, edit its last message, restore; same binary, env only):
+
+  | arm | restored top-20 logprobs vs ram | server phys_footprint |
+  |---|---|---|
+  | ram | -- | 1294 MB |
+  | file | 6/6 identical, max diff 0 | 797 MB |
+  | file + keep-alive 5 s + another process takes 6 GiB before each restore | 6/6 identical, max diff 0 | 797 MB |
+
+  The third arm is also the first keep-alive run at 64k: KV and checkpoints survive being unwired and evicted bit for bit; its
+  restores took ~3-4 s longer each (re-wire after eviction; heat between arms makes that approximate).
+- **Write cost, one 63 MiB state** (standalone timing of the same calls, 30-40 states, 8 kept): heap 6.5 ms; file with
+  `F_PREALLOCATE` + `msync(MS_ASYNC)` (first version) 175-186 ms; file with `F_PREALLOCATE` only 160-164; **file, no preallocation
+  45-48 ms (served form)**; heap copy + `pwrite` + read-only map 32-40. A cached read-through of the mapping is 3-5 ms.
+- **No msync**: nothing is written while memory is spare, and most checkpoints are evicted from the list before they would be
+  needed from disk. With the eager write every checkpoint created was 63 MiB to the SSD.
+- Final form re-checked on 2 points: file and press arms identical to ram, footprint 792-793 MB.
+- **Prefill time between arms is not usable** (ram ran first and coolest: fill 480 s vs 546 / 537, restores 106 vs 118 / 128 s);
+  the per-state timing above is the cost: ~40 ms per checkpoint created.
+- Not measured: a restore at 50-60k depth, a real session, the SSD read of an evicted state on its own, 12 checkpoints with files
+  (12 was -11.6% prompt tokens vs -10.2% for 8 on the 12-09 replay, then for +505 MiB of anonymous memory).
+- Opt-in: `CKPT_FILES=1` on serve.sh / the stack's serve-qwen4.sh.
+
+## 2026-12-14: slot swap with a 5 s keep-alive: exact, +0.3 s on the return turn
+
+`bench/swap-keepalive.py`, served 64k config, fresh boot (0 swap), one server per arm, n=1. A 17.7k-token conversation, an
+unrelated 1.8k request (the conversation goes to the SSD, 375 MiB), a 20 s pause, then the conversation continues with 769 new
+tokens. Results in `bench/results/2026-12-14-swap-keepalive/`.
+
+| arm | wired after 14 s idle | level | return turn (wall) | logprobs vs never swapped |
+|---|---|---|---|---|
+| never swapped, keep-alive 180 s | 12.27 GiB | 12 | 3.59 s | reference |
+| swapped, keep-alive 180 s | 12.26 GiB | 13 | 3.82 s | 8/8 identical |
+| swapped, keep-alive 5 s | 1.12 GiB | 85 | 4.11 s | 8/8 identical |
+| swapped, keep-alive 5 s, 6 GiB taken by another process in the pause | 1.11 GiB | 85 | 7.34 s | 8/8 identical |
+
+The save took 412-456 ms and the read-back 238-274 ms in every arm. No guard trip, swap stayed 0. Not measured: a 44k
+conversation (state ~2.5x larger), and a read-back that itself outlasts the 5 s keep-alive.

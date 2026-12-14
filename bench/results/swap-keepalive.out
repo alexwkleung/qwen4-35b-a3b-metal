@@ -1,0 +1,33 @@
+== ref  (level 90, wired 1.44 GiB)
+  main         cache_n      0  prompt_n  17735  wall  66.68 s  (prompt 66.33 s)
+  after 14 s idle: wired 12.27 GiB, level 12
+  main return  cache_n  17731  prompt_n    769  wall   3.59 s  (prompt 3.27 s)
+  end: level 10, swap 0.00M
+== ka180  (level 86, wired 1.33 GiB)
+  main         cache_n      0  prompt_n  17735  wall  66.50 s  (prompt 66.16 s)
+  side         cache_n      0  prompt_n   1757  wall   7.65 s  (prompt 6.92 s)
+  after 14 s idle: wired 12.26 GiB, level 13
+  main return  cache_n  17731  prompt_n    769  wall   3.82 s  (prompt 3.21 s)
+  end: level 12, swap 0.00M
+  slot swap: saved 17742 tokens, 375 MiB in 412 ms
+  slot swap: restored 17742 tokens in 274 ms
+== ka5  (level 85, wired 1.25 GiB)
+  main         cache_n      0  prompt_n  17735  wall  66.48 s  (prompt 66.13 s)
+  side         cache_n      0  prompt_n   1757  wall   7.59 s  (prompt 6.84 s)
+  after 14 s idle: wired 1.12 GiB, level 85
+  main return  cache_n  17731  prompt_n    769  wall   4.11 s  (prompt 3.55 s)
+  end: level 10, swap 0.00M
+  slot swap: saved 17742 tokens, 375 MiB in 456 ms
+  slot swap: restored 17742 tokens in 242 ms
+== ka5press  (level 85, wired 1.11 GiB)
+  main         cache_n      0  prompt_n  17735  wall  67.08 s  (prompt 66.72 s)
+  side         cache_n      0  prompt_n   1757  wall   8.36 s  (prompt 7.59 s)
+  after 14 s idle: wired 1.11 GiB, level 85
+  press: holding 6.00 GiB
+  main return  cache_n  17731  prompt_n    769  wall   7.34 s  (prompt 6.77 s)
+  end: level 12, swap 0.00M
+  slot swap: saved 17742 tokens, 375 MiB in 445 ms
+  slot swap: restored 17742 tokens in 238 ms
+ka180: logprob steps identical to ref 8/8, cache_n 17731 (ref 17731)
+ka5: logprob steps identical to ref 8/8, cache_n 17731 (ref 17731)
+ka5press: logprob steps identical to ref 8/8, cache_n 17731 (ref 17731)

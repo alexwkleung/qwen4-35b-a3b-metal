@@ -1,0 +1,14 @@
+0 5707 2258 3449
+1 30553 29375 1178
+0.02.893.000 I srv    load_model: context checkpoints are stored in files in '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/qwen4-ckpt-test' (LLAMA_CKPT_DIR)
+arm file done
+  press: holding 6.00 GiB
+0 5707 2258 3449
+  press: holding 6.00 GiB
+1 30553 29375 1178
+0.02.238.851 I srv    load_model: context checkpoints are stored in files in '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/qwen4-ckpt-test' (LLAMA_CKPT_DIR)
+arm press done
+bench/results/2026-12-14-ckpt-file/ram/kl.json: 6/6 points identical (max |dlogprob| 0.00e+00) | fill 115474 tok 480.1 s | restores 24704 tok 106.0 s
+/Users/alex/Git/qwen4-35b-a3b-metal/bench/results/2026-12-14-ckpt-file-lazy/file/kl.json: 2/2 points identical (max |dlogprob| 0.00e+00) | fill 35961 tok 157.1 s | restores 4627 tok 19.5 s
+/Users/alex/Git/qwen4-35b-a3b-metal/bench/results/2026-12-14-ckpt-file-lazy/press/kl.json: 2/2 points identical (max |dlogprob| 0.00e+00) | fill 35961 tok 152.0 s | restores 4627 tok 26.2 s
+ALLDONE

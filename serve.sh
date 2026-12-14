@@ -51,6 +51,12 @@ if [ "${CKPT:-1}" = 1 ]; then
   export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS="${CKPT_N:-8}"
   export LLAMA_CKPT_PIN="${LLAMA_CKPT_PIN:-1}"   # patch 0023: cheaper harness sheds; 0 = off
 fi
+# CKPT_FILES=1 (patch 0033, opt-in): checkpoint states in unlinked files in the per-user temp folder instead of process memory.
+if [ "${CKPT_FILES:-0}" = 1 ]; then
+  CKD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-ckpt"; mkdir -p -m 700 "$CKD" && export LLAMA_CKPT_DIR="$CKD"
+fi
+# KEEP_ALIVE=<seconds> (opt-in; ggml-metal default 180): how long the Metal buffers stay wired after the last request.
+[ -n "${KEEP_ALIVE:-}" ] && export GGML_METAL_RESIDENCY_KEEP_ALIVE_S="$KEEP_ALIVE"
 if [ "${SLOT_SWAP:-1}" = 1 ]; then
   SWAPD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-slot-swap"; mkdir -p -m 700 "$SWAPD" && export LLAMA_SLOT_SWAP="$SWAPD"
 fi

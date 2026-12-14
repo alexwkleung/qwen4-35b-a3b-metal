@@ -1,0 +1,61 @@
+== ka180  (before load: wired 1.45 GiB, level 90, swap 0.00M)
+  loaded: wired 12.01 level 16
+  r1: wall 1.22 s | prompt 25 tok 0.35 s | gen 24 tok 0.81 s (28.4 t/s)
+  after r1: wired 11.96 level 16
+    idle 2s wired 11.77 level 18
+    idle 4s wired 11.76 level 18
+    idle 6s wired 11.76 level 18
+    idle 8s wired 11.76 level 18
+    idle 10s wired 11.76 level 18
+    idle 12s wired 11.76 level 18
+    idle 14s wired 11.77 level 18
+    idle 16s wired 11.78 level 18
+    idle 18s wired 11.76 level 18
+    idle 20s wired 11.76 level 18
+    idle 22s wired 11.76 level 18
+    idle 24s wired 11.75 level 18
+    idle 26s wired 11.75 level 18
+    idle 28s wired 11.75 level 18
+    idle 30s wired 11.76 level 18
+    idle 32s wired 11.76 level 17
+    idle 34s wired 11.76 level 17
+    idle 36s wired 11.76 level 17
+    idle 38s wired 11.76 level 17
+    idle 40s wired 11.80 level 17
+  r2: wall 1.24 s | prompt 27 tok 0.38 s | gen 24 tok 0.81 s (28.5 t/s)
+  after r2: wired 12.00 level 16 swap 0.00M
+== ka5  (before load: wired 1.34 GiB, level 86, swap 0.00M)
+  loaded: wired 11.95 level 16
+  r1: wall 1.19 s | prompt 25 tok 0.33 s | gen 24 tok 0.80 s (28.7 t/s)
+  after r1: wired 11.96 level 15
+    idle 2s wired 11.76 level 17
+    idle 4s wired 11.76 level 17
+    idle 6s wired 11.75 level 17
+    idle 8s wired 11.75 level 17
+    idle 10s wired 1.35 level 84
+    idle 12s wired 1.35 level 84
+    idle 14s wired 1.35 level 84
+    idle 16s wired 1.35 level 84
+    idle 18s wired 1.35 level 84
+    idle 20s wired 1.35 level 84
+    idle 22s wired 1.35 level 84
+    idle 24s wired 1.35 level 84
+    idle 26s wired 1.35 level 84
+    idle 28s wired 1.35 level 84
+    idle 30s wired 1.35 level 84
+    idle 32s wired 1.35 level 84
+    idle 34s wired 1.40 level 84
+    idle 36s wired 1.40 level 84
+    idle 38s wired 1.40 level 84
+    idle 40s wired 1.40 level 84
+  r2: wall 1.45 s | prompt 27 tok 0.59 s | gen 24 tok 0.80 s (28.6 t/s)
+  after r2: wired 11.95 level 16 swap 0.00M
+  idle again: wired 1.50 level 83; taking 6 GiB
+  press: holding 6.00 GiB
+  after pressure: wired 1.52 level 82 swap 0.00M
+Pages free:                                   413980.
+File-backed pages:                            397876.
+  r3: wall 4.70 s | prompt 25 tok 3.79 s | gen 24 tok 0.86 s (26.8 t/s)
+  after r3 (cold re-wire): wired 11.97 level 16 swap 0.00M
+  r4: wall 1.15 s | prompt 25 tok 0.30 s | gen 24 tok 0.80 s (28.7 t/s)
+  after r4 (warm again)

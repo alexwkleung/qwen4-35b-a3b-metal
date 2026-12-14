@@ -1,0 +1,162 @@
+From ba20bcd06f7af3fcb8e4205f891c159bce991859 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 14 Dec 2026 12:51:12 -0700
+Subject: [PATCH] server : LLAMA_CKPT_DIR=<dir> keeps context checkpoint states
+ in unlinked mapped files
+
+A checkpoint state is float data in anonymous memory: under memory pressure it compresses badly and goes to swap.
+With LLAMA_CKPT_DIR the target state lives in an unlinked 0600 file in <dir>, mapped shared, so the kernel can write
+it to its file and drop it, and read it back on a restore. Same bytes: restores are unchanged. Nothing is written
+while memory is spare (no msync). Not preallocated (170 ms per 63 MiB state instead of 45); under 10 GiB free on the
+disk, or on any failure, the state stays in anonymous memory. Unset = heap, as upstream.
+---
+ common/common.cpp               | 68 +++++++++++++++++++++++++++++++++
+ common/common.h                 | 31 ++++++++++++++-
+ tools/server/server-context.cpp |  3 ++
+ 3 files changed, 101 insertions(+), 1 deletion(-)
+
+diff --git a/common/common.cpp b/common/common.cpp
+index 9ea6b51ee..e563fc0e4 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -2423,6 +2423,74 @@ bool common_prompt_batch_decode(
+     return true;
+ }
+ 
++#if !defined(_WIN32)
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/statvfs.h>
++#include <unistd.h>
++#endif
++
++static const std::string & ckpt_dir() {
++#if defined(_WIN32)
++    static const std::string dir;
++#else
++    static const std::string dir = [] { const char * e = getenv("LLAMA_CKPT_DIR"); return std::string(e ? e : ""); }();
++#endif
++    return dir;
++}
++
++bool common_ckpt_file_backed() {
++    return !ckpt_dir().empty();
++}
++
++void * common_ckpt_alloc(size_t n) {
++    if (ckpt_dir().empty()) {
++        return ::operator new(n);
++    }
++#if !defined(_WIN32)
++    static constexpr uint64_t MIN_FREE = 10ull << 30; // leave the disk room for macOS swap
++    void * p = MAP_FAILED;
++    std::string path = ckpt_dir() + "/ckpt-XXXXXX";
++    struct statvfs vfs;
++    const bool room = statvfs(ckpt_dir().c_str(), &vfs) == 0 && (uint64_t) vfs.f_bavail * vfs.f_frsize >= MIN_FREE + n;
++    const int fd = room ? mkstemp(path.data()) : -1; // mode 0600
++    if (fd >= 0) {
++        // unlinked: the space is returned when the mapping goes, also if the process is killed
++        unlink(path.c_str());
++        // not preallocated (F_PREALLOCATE made a 63 MiB state cost 170 ms instead of 45): the free-space floor above is
++        // what keeps a write to the mapping from hitting a full disk
++        if (ftruncate(fd, (off_t) n) == 0) {
++            p = mmap(nullptr, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++        }
++        close(fd);
++    }
++    if (p == MAP_FAILED) {
++        static bool warned = false;
++        if (!warned) {
++            warned = true;
++            LOG_WRN("%s: cannot store a context checkpoint in '%s' (missing, or disk nearly full) - using memory\n", __func__, ckpt_dir().c_str());
++        }
++        p = mmap(nullptr, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    }
++    if (p == MAP_FAILED) {
++        throw std::bad_alloc();
++    }
++    return p;
++#else
++    return nullptr;
++#endif
++}
++
++void common_ckpt_free(void * p, size_t n) {
++    if (ckpt_dir().empty()) {
++        ::operator delete(p);
++        return;
++    }
++#if !defined(_WIN32)
++    munmap(p, n);
++#endif
++}
++
+ size_t common_prompt_checkpoint::size() const {
+     return data_tgt.size() + data_dft.size() + data_spec.size();
+ }
+diff --git a/common/common.h b/common/common.h
+index fb1d6a7f8..551892045 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -1354,6 +1354,35 @@ struct common_no_init_allocator : std::allocator<T> {
+ // sequence state data, filled by llama_state_seq_get_data_ext()
+ using common_state_data = std::vector<uint8_t, common_no_init_allocator<uint8_t>>;
+ 
++// LLAMA_CKPT_DIR=<dir>: context checkpoint states are stored in unlinked files in <dir>, mapped shared, instead of
++// in anonymous memory. Under memory pressure the kernel writes them to the file and drops them, and reads them again on
++// a restore, with no compression or swap; with memory to spare nothing is written (no msync: most checkpoints are
++// evicted before they would ever be needed from disk). The bytes are the same, so restores are unchanged.
++// Unset = heap, as upstream. Falls back to anonymous memory when the file cannot be made. Local patch.
++void * common_ckpt_alloc(size_t n);
++void   common_ckpt_free(void * p, size_t n);
++bool   common_ckpt_file_backed();
++
++template <typename T>
++struct common_ckpt_allocator {
++    using value_type = T;
++
++    common_ckpt_allocator() = default;
++    template <typename U> common_ckpt_allocator(const common_ckpt_allocator<U> &) {}
++
++    T * allocate(size_t n) { return static_cast<T *>(common_ckpt_alloc(n * sizeof(T))); }
++    void deallocate(T * p, size_t n) { common_ckpt_free(p, n * sizeof(T)); }
++
++    // leave default-inserted elements uninitialized, like common_no_init_allocator
++    template <typename U> void construct(U * p) { ::new ((void *) p) U; }
++    template <typename U, typename... Args> void construct(U * p, Args &&... args) { ::new ((void *) p) U(std::forward<Args>(args)...); }
++
++    template <typename U> bool operator==(const common_ckpt_allocator<U> &) const { return true; }
++    template <typename U> bool operator!=(const common_ckpt_allocator<U> &) const { return false; }
++};
++
++using common_ckpt_data = std::vector<uint8_t, common_ckpt_allocator<uint8_t>>;
++
+ struct common_prompt_checkpoint {
+     int64_t n_tokens;
+ 
+@@ -1363,7 +1392,7 @@ struct common_prompt_checkpoint {
+     llama_pos pos_min;
+     llama_pos pos_max;
+ 
+-    common_state_data data_tgt;
++    common_ckpt_data  data_tgt; // file-backed with LLAMA_CKPT_DIR
+     common_state_data data_dft;
+ 
+     // (optional) speculative-decoding implementation state stashed with the checkpoint
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 6e4dec877..9040afe42 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1734,6 +1734,9 @@ private:
+         if (params_base.n_ctx_checkpoints > 0) {
+             SRV_TRC("context checkpoints enabled, max = %d, min spacing = %d\n",
+                     params_base.n_ctx_checkpoints, params_base.checkpoint_min_step);
++            if (common_ckpt_file_backed()) {
++                SRV_INF("context checkpoints are stored in files in '%s' (LLAMA_CKPT_DIR)\n", getenv("LLAMA_CKPT_DIR"));
++            }
+         } else {
+             SRV_TRC("%s", "context checkpoints disabled\n");
+         }
+-- 
+2.50.1 (Apple Git-155)
+
