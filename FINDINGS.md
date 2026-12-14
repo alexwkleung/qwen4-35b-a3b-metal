@@ -1977,3 +1977,78 @@ head and an M/S merge; (1c) a repacked K+V copy for the 10 QSA layers. Gate: wha
   GDN state in f16 (= patch 0020's trap), Q8_0 split-K for `shexp down` (~0.3 ms hot, 12-13 table), a no-op tail kernel for the
   "wake-up" gap (that ~0.8 ms is wake-up AND encode, 12-09, every CPU gap < 1 ms), f16 accumulate in the block search (prefill at
   depth, <= ~2% at 60k, 12-10).
+
+## 2026-12-13: prefill small-op fusion -- answered from the 12-08 profile: ~11.5% of GPU time in a dozen already-fused kernels, each under 2% (closed)
+
+The 12-09 fusion-ceiling probe ran at decode only, where small ops are latency-bound. At prefill the same ops are full passes over
+1024 tokens x 4 streams, so the question was open. No new run was needed: at prefill every op is 0.2-1 ms, so the serialized
+profiler's dispatch overhead is small and its shares can be read directly. 12-08 profile, ubatch 15 (~15k depth), 4,315 ms of GPU time:
+matmuls 56.2%, QSA 26.1%, DeltaNet scan + conv 6.3%, everything else **11.5%** (496 ms), made of:
+
+| op | calls | us/call | share |
+|---|---|---|---|
+| DSV4_HC_PRE hc_mixed | 79 | 942 | 1.7% |
+| RMS_NORM x2 (two labels) | 212 | 232-513 | 2.1% |
+| CONCAT (30 = the DeltaNet conv state + input) | 41 | 902 | 0.9% |
+| MUL x8 ffn_moe_weighted | 39 | 871 | 0.8% |
+| ADD x7 (the expert sum) | 39 | 845 | 0.8% |
+| DSV4_HC_POST x2 labels | 78 | 834-862 | 1.5% |
+| IM2COL (n-gram conv, once per ubatch) | 1 | 27,406 | 0.6% |
+| SWIGLU ffn_moe_swiglu | 39 | 637 | 0.6% |
+| CONT gate_reshaped | 10 | 2,306 | 0.5% |
+| the rest (MUL, SIGMOID, ADD, ROPE, ...) | | | ~2% |
+
+- **There is no chain to delete**: the class is a dozen kernels that upstream already fused (x8, x7, x2, HC_PRE, HC_POST).
+- What is left is removing single memory passes, each exact but each under 1% of prefill: a weighted expert sum in one kernel
+  instead of MUL x8 + ADD x7 (~0.9%), a two-source conv instead of the CONCAT (~0.9%), the norm folded into HC_PRE's output
+  (~0.7%), HC_POST + the next HC_PRE in one pass (~0.7%), upstream d820375bd's direct n-gram conv instead of IM2COL (~0.6%), a
+  view instead of CONT gate_reshaped (~0.5%). All six together would be ~4% if every one landed in full; none crosses the 3% bar.
+
+## 2026-12-13: Q8_0 -> Q6_K re-type of hc_*_down_inject + shared-expert gate/up -- about twice a rounding change, not free (closed, no speed test)
+
+The lead: patch 0032 made the Q6_K mat-vec read at 83-90 GB/s hot, while `hc_down` Q8_0 sits at 75 cool and hot (12-13 op table), so
+re-typing the Q8_0 always-on tensors would cut ~59 MiB/token and, on paper, ~1 ms (~2-3% of decode). The 12-04 re-type round predates
+that kernel and only tried `hc_*_up` and the output head.
+
+- **File**: 160 tensors, blocks 0-39 (`hc_{attn,ffn}_down_inject` [8192 -> 260] and `ffn_{gate,up}_shexp` [2048 -> 512]), extracted
+  from the served trunk (`tools/extract.py`), `llama-quantize --allow-requantize --pure` to Q6_K with unsloth's imatrix, spliced back
+  (`tools/splice.py`): 257.7 -> 198.9 MiB. `ffn_down_shexp` left Q8_0 (512-wide rows = two Q6_K blocks, the short-row case).
+- **Op benchmark is blind here**: `Q4_PERF` at the `hc_down` shape gives Q8_0 15.7 / Q6_K 14.9 / Q4_K 14.5 us -- it re-reads one cached
+  2 MB tensor, so bytes do not show (12-09 `coldread`). Only a decode A/B could have measured the speed side.
+- **KL** (`bench/q8q6-kl.sh`, results/2026-12-13-q8-q6-retype/; exact Q5_K head in both trunks, f16 KV, 6 x 2048, second half scored;
+  the baseline trunk has the published sha fc461688...):
+
+  | corpus | a6 vs served, direct | control (served twice) | rounding floor (0021/0031/0032 controls) | vs Q8_0: served | vs Q8_0: a6 |
+  |---|---|---|---|---|---|
+  | wikitext-2 | **0.0058 ± 0.0002**, same top 96.6%, 99% 0.058 | 0.000000 | ~0.0032 | 0.2053 ± 0.0051 | 0.2048 ± 0.0050 |
+  | llama.cpp source | **0.0022 ± 0.0002**, same top 98.8%, 99% 0.036 | 0.000000 | ~0.0011 | 0.1312 ± 0.0058 | 0.1315 ± 0.0059 |
+
+- **Not at the floor**: 1.8x / 2.0x a rounding change, with no measurable move relative to Q8_0 (the shift is sideways at this sample
+  size). The bar for a weight change on this file is the router re-type's kind of free (bit-identical) or, failing that, the rounding
+  floor; the Q4_K head (+0.008 / +0.003 vs Q8_0) passed a looser reading and was retired after reika use. For at most 2-3% of decode,
+  **closed without the speed test.** Both tensor groups were re-typed together, so which one carries the shift is unmeasured.
+- `hc_down_inject` is a control path: 256 rows -> SiLU -> `hc_up` -> the sigmoid gates that mix the four streams into each block's
+  input, 4 rows -> the sigmoid weights that write the block's output back. Sigmoids damp its error, but it acts at 80 sites per token
+  with QSA's top-k downstream.
+- The served baseline reproduces 12-06 (0.2053 / 0.1310) with every prefill patch since (0018-0030) in the build: the prefill path
+  has not moved from Q8_0.
+
+## 2026-12-13: do the decode kernel patches add up? No: all five on vs all five reverted are the same distance from Q8_0
+
+Each decode mat-vec patch (0005 Q4_K split, 0021 IQ2_XXS/IQ2_XS, 0029 IQ2_S/IQ3_XXS + Q8_0 nsg, 0031 Q4_K, 0032 Q6_K) was checked
+singly against a rounding control; the stack had never been measured against Q8_0. `bench/decode-stack-kl.sh`: one binary (the
+served build), the one-token path (`-ub 1`, so every token goes through the mat-vec kernels), exact Q5_K head on the GPU, f16 KV,
+6 x 2048 with the second half scored, against the 12-06 Q8_0 reference. `old` = every patch reverted by its switch
+(`GGML_METAL_PREP=IQ2XXS_TABLE_DECODE=1,IQ_KD2_TABLE_DECODE=1,Q8_0_NSG_CLAMP=0,Q4K_INT_DECODE=1,Q6K_DECODE=0 GGML_METAL_Q4K_NOSPLIT=1`).
+
+| corpus | arm | mean KL vs Q8_0 | median | 99% | same top |
+|---|---|---|---|---|---|
+| wikitext-2 | new (served) | 0.20479 ± 0.0051 | 0.0814 | 2.043 | 81.95% |
+| wikitext-2 | old (all reverted) | 0.20477 ± 0.0051 | 0.0820 | 2.041 | 81.92% |
+| llama.cpp source | new (served) | 0.13103 ± 0.0058 | 0.00150 | 2.292 | 93.14% |
+| llama.cpp source | old (all reverted) | 0.13107 ± 0.0058 | 0.00149 | 2.254 | 93.17% |
+
+- The arms differ in every digit past the fourth (PPL 5.63938 vs 5.64001), so the switches took effect; the distance to Q8_0 is the
+  same to 0.00004. A rounding-order change replaces one draw of rounding error with another of the same size; it does not add one.
+- With the prefill side (previous entry: 0.2053 / 0.1312 today vs 0.2053 / 0.1310 on 12-06), the patched build is where the
+  12-06 build was on both paths. What does stack is removed precision (q4_0 KV, the Q5_1 table), each measured on its own.

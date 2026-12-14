@@ -1,0 +1,3 @@
+f37ea0d9f791d15a0c73fbb4aa11d0c3fb5b3a57  /Users/alex/Git/qwen4-35b-a3b-metal/llama.cpp/build/bin/llama-perplexity
+vm.swapusage: total = 5120.00M  used = 4495.56M  free = 624.44M  (encrypted)
+kern.memorystatus_level: 87
