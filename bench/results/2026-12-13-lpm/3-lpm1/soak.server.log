@@ -1,0 +1,307 @@
+0.00.225.427 I srv  llama_server: initializing ...
+0.00.225.439 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.228.581 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.231.252 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf'
+0.00.766.868 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.766.877 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.766.896 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.766.952 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.766.955 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.766.978 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.767.054 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.767.078 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.767.097 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.767.125 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.767.144 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.767.148 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.767.152 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.767.171 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.767.189 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.767.193 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.767.196 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.00.767.214 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.767.249 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.767.267 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.767.286 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.767.306 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.767.326 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.767.345 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.767.363 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.767.383 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.767.389 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.767.393 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.767.397 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.767.416 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.10.279.463 I cmn          init: llama threadpool init, n_threads = 4
+0.10.667.900 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+0.10.765.525 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'
+0.10.766.694 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.10.782.527 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.10.782.544 I srv  server_run_i: model loaded
+0.10.783.078 I srv  server_on_li: listening on http://127.0.0.1:8085
+0.11.558.071 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.11.558.518 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.19.513.251 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  12.80 t/s, tg_3s =  12.93 t/s
+0.22.586.942 I slot print_timing: id  0 | task 0 | n_gen =    140, tg =  12.86 t/s, tg_3s =  13.01 t/s
+0.25.644.191 I slot print_timing: id  0 | task 0 | n_gen =    180, tg =  12.91 t/s, tg_3s =  13.08 t/s
+0.28.663.083 I slot print_timing: id  0 | task 0 | n_gen =    219, tg =  12.91 t/s, tg_3s =  12.92 t/s
+0.31.728.751 I slot print_timing: id  0 | task 0 | n_gen =    259, tg =  12.93 t/s, tg_3s =  13.05 t/s
+0.34.800.681 I slot print_timing: id  0 | task 0 | n_gen =    299, tg =  12.94 t/s, tg_3s =  13.02 t/s
+0.37.870.619 I slot print_timing: id  0 | task 0 | n_gen =    336, tg =  12.84 t/s, tg_3s =  12.05 t/s
+0.40.886.758 I slot print_timing: id  0 | task 0 | n_gen =    373, tg =  12.78 t/s, tg_3s =  12.27 t/s
+0.43.920.196 I slot print_timing: id  0 | task 0 | n_gen =    412, tg =  12.79 t/s, tg_3s =  12.86 t/s
+0.46.992.355 I slot print_timing: id  0 | task 0 | n_gen =    452, tg =  12.81 t/s, tg_3s =  13.02 t/s
+0.50.000.868 I slot print_timing: id  0 | task 0 | n_gen =    490, tg =  12.79 t/s, tg_3s =  12.63 t/s
+0.53.021.484 I slot print_timing: id  0 | task 0 | n_gen =    528, tg =  12.78 t/s, tg_3s =  12.58 t/s
+0.56.095.265 I slot print_timing: id  0 | task 0 | n_gen =    567, tg =  12.77 t/s, tg_3s =  12.69 t/s
+0.59.140.781 I slot print_timing: id  0 | task 0 | n_gen =    605, tg =  12.75 t/s, tg_3s =  12.48 t/s
+1.02.203.222 I slot print_timing: id  0 | task 0 | n_gen =    645, tg =  12.77 t/s, tg_3s =  13.06 t/s
+1.05.271.142 I slot print_timing: id  0 | task 0 | n_gen =    684, tg =  12.77 t/s, tg_3s =  12.71 t/s
+1.08.290.751 I slot print_timing: id  0 | task 0 | n_gen =    723, tg =  12.78 t/s, tg_3s =  12.92 t/s
+1.11.295.946 I slot print_timing: id  0 | task 0 | n_gen =    762, tg =  12.79 t/s, tg_3s =  12.98 t/s
+1.11.756.337 I slot print_timing: id  0 | task 0 | prompt eval time =     218.58 ms /    10 tokens (   21.86 ms per token,    45.75 tokens per second)
+1.11.756.351 I slot print_timing: id  0 | task 0 |        eval time =   59978.69 ms /   768 tokens (   78.20 ms per token,    12.79 tokens per second)
+1.11.756.353 I slot print_timing: id  0 | task 0 |       total time =   60197.27 ms /   778 tokens
+1.11.756.355 I slot print_timing: id  0 | task 0 |    graphs reused =        761
+1.11.756.357 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+1.11.757.839 I slot      release: id  0 | task 0 | stop processing: n_tokens = 777, truncated = 0
+1.11.851.962 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+1.11.852.301 I slot launch_slot_: id  0 | task 770 | processing task, is_child = 0
+1.19.931.782 I slot print_timing: id  0 | task 770 | n_gen =    100, tg =  12.78 t/s, tg_3s =  12.91 t/s
+1.22.965.895 I slot print_timing: id  0 | task 770 | n_gen =    140, tg =  12.90 t/s, tg_3s =  13.18 t/s
+1.26.014.921 I slot print_timing: id  0 | task 770 | n_gen =    179, tg =  12.87 t/s, tg_3s =  12.79 t/s
+1.29.117.782 I slot print_timing: id  0 | task 770 | n_gen =    212, tg =  12.46 t/s, tg_3s =  10.64 t/s
+1.32.153.051 I slot print_timing: id  0 | task 770 | n_gen =    241, tg =  12.02 t/s, tg_3s =   9.55 t/s
+1.33.512.792 W head_rescore_row: two-stage head guard: 1024 rows, flagged 6.0%, extra rows/row 4.6, mean 73.0 us/row, CAUGHT 0 tokens in 0 rows
+1.35.157.396 I slot print_timing: id  0 | task 770 | n_gen =    273, tg =  11.84 t/s, tg_3s =  10.65 t/s
+1.38.186.936 I slot print_timing: id  0 | task 770 | n_gen =    312, tg =  11.96 t/s, tg_3s =  12.87 t/s
+1.41.250.935 I slot print_timing: id  0 | task 770 | n_gen =    351, tg =  12.04 t/s, tg_3s =  12.73 t/s
+1.44.274.651 I slot print_timing: id  0 | task 770 | n_gen =    390, tg =  12.12 t/s, tg_3s =  12.90 t/s
+1.47.304.464 I slot print_timing: id  0 | task 770 | n_gen =    428, tg =  12.16 t/s, tg_3s =  12.54 t/s
+1.50.349.323 I slot print_timing: id  0 | task 770 | n_gen =    464, tg =  12.13 t/s, tg_3s =  11.82 t/s
+1.53.423.594 I slot print_timing: id  0 | task 770 | n_gen =    504, tg =  12.20 t/s, tg_3s =  13.01 t/s
+1.56.477.789 I slot print_timing: id  0 | task 770 | n_gen =    544, tg =  12.26 t/s, tg_3s =  13.10 t/s
+1.59.550.176 I slot print_timing: id  0 | task 770 | n_gen =    582, tg =  12.27 t/s, tg_3s =  12.37 t/s
+2.02.623.633 I slot print_timing: id  0 | task 770 | n_gen =    622, tg =  12.31 t/s, tg_3s =  13.01 t/s
+2.05.679.140 I slot print_timing: id  0 | task 770 | n_gen =    661, tg =  12.34 t/s, tg_3s =  12.76 t/s
+2.08.684.239 I slot print_timing: id  0 | task 770 | n_gen =    699, tg =  12.35 t/s, tg_3s =  12.65 t/s
+2.11.694.001 I slot print_timing: id  0 | task 770 | n_gen =    738, tg =  12.39 t/s, tg_3s =  12.96 t/s
+2.14.025.370 I slot print_timing: id  0 | task 770 | prompt eval time =     335.69 ms /    10 tokens (   33.57 ms per token,    29.79 tokens per second)
+2.14.025.375 I slot print_timing: id  0 | task 770 |        eval time =   61837.18 ms /   768 tokens (   80.62 ms per token,    12.40 tokens per second)
+2.14.025.376 I slot print_timing: id  0 | task 770 |       total time =   62172.87 ms /   778 tokens
+2.14.025.376 I slot print_timing: id  0 | task 770 |    graphs reused =       1521
+2.14.025.377 I slot print_timing: id  0 | task 770 |   graph reallocs =          0    /     0        (same size) / (changed size)
+2.14.026.613 I slot      release: id  0 | task 770 | stop processing: n_tokens = 777, truncated = 0
+2.14.107.340 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+2.14.107.675 I slot launch_slot_: id  0 | task 1540 | processing task, is_child = 0
+2.22.055.355 I slot print_timing: id  0 | task 1540 | n_gen =    100, tg =  13.05 t/s, tg_3s =  13.18 t/s
+2.25.080.991 I slot print_timing: id  0 | task 1540 | n_gen =    140, tg =  13.10 t/s, tg_3s =  13.22 t/s
+2.28.115.807 I slot print_timing: id  0 | task 1540 | n_gen =    180, tg =  13.11 t/s, tg_3s =  13.18 t/s
+2.31.176.124 I slot print_timing: id  0 | task 1540 | n_gen =    220, tg =  13.11 t/s, tg_3s =  13.07 t/s
+2.34.221.550 I slot print_timing: id  0 | task 1540 | n_gen =    260, tg =  13.11 t/s, tg_3s =  13.13 t/s
+2.37.266.329 I slot print_timing: id  0 | task 1540 | n_gen =    300, tg =  13.11 t/s, tg_3s =  13.14 t/s
+2.40.322.589 I slot print_timing: id  0 | task 1540 | n_gen =    340, tg =  13.11 t/s, tg_3s =  13.09 t/s
+2.43.369.114 I slot print_timing: id  0 | task 1540 | n_gen =    380, tg =  13.11 t/s, tg_3s =  13.13 t/s
+2.46.413.245 I slot print_timing: id  0 | task 1540 | n_gen =    420, tg =  13.12 t/s, tg_3s =  13.14 t/s
+2.49.451.881 I slot print_timing: id  0 | task 1540 | n_gen =    460, tg =  13.12 t/s, tg_3s =  13.16 t/s
+2.52.502.034 I slot print_timing: id  0 | task 1540 | n_gen =    499, tg =  13.09 t/s, tg_3s =  12.79 t/s
+2.53.345.384 W head_rescore_row: two-stage head guard: 2048 rows, flagged 5.5%, extra rows/row 4.3, mean 74.7 us/row, CAUGHT 0 tokens in 0 rows
+2.55.558.970 I slot print_timing: id  0 | task 1540 | n_gen =    539, tg =  13.09 t/s, tg_3s =  13.08 t/s
+2.58.625.819 I slot print_timing: id  0 | task 1540 | n_gen =    578, tg =  13.07 t/s, tg_3s =  12.72 t/s
+3.01.649.939 I slot print_timing: id  0 | task 1540 | n_gen =    617, tg =  13.06 t/s, tg_3s =  12.90 t/s
+3.04.672.095 I slot print_timing: id  0 | task 1540 | n_gen =    656, tg =  13.05 t/s, tg_3s =  12.90 t/s
+3.07.747.314 I slot print_timing: id  0 | task 1540 | n_gen =    696, tg =  13.04 t/s, tg_3s =  13.01 t/s
+3.10.785.301 I slot print_timing: id  0 | task 1540 | n_gen =    735, tg =  13.03 t/s, tg_3s =  12.84 t/s
+3.13.339.900 I slot print_timing: id  0 | task 1540 | prompt eval time =     359.00 ms /    10 tokens (   35.90 ms per token,    27.86 tokens per second)
+3.13.339.947 I slot print_timing: id  0 | task 1540 |        eval time =   58872.31 ms /   768 tokens (   76.76 ms per token,    13.03 tokens per second)
+3.13.339.959 I slot print_timing: id  0 | task 1540 |       total time =   59231.31 ms /   778 tokens
+3.13.339.962 I slot print_timing: id  0 | task 1540 |    graphs reused =       2281
+3.13.339.964 I slot print_timing: id  0 | task 1540 |   graph reallocs =          0    /     0        (same size) / (changed size)
+3.13.341.902 I slot      release: id  0 | task 1540 | stop processing: n_tokens = 777, truncated = 0
+3.13.441.705 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+3.13.442.050 I slot launch_slot_: id  0 | task 2310 | processing task, is_child = 0
+3.21.465.615 I slot print_timing: id  0 | task 2310 | n_gen =    100, tg =  12.87 t/s, tg_3s =  13.00 t/s
+3.24.501.750 I slot print_timing: id  0 | task 2310 | n_gen =    140, tg =  12.96 t/s, tg_3s =  13.17 t/s
+3.27.534.636 I slot print_timing: id  0 | task 2310 | n_gen =    180, tg =  13.01 t/s, tg_3s =  13.19 t/s
+3.30.601.317 I slot print_timing: id  0 | task 2310 | n_gen =    220, tg =  13.01 t/s, tg_3s =  13.04 t/s
+3.33.608.183 I slot print_timing: id  0 | task 2310 | n_gen =    259, tg =  13.01 t/s, tg_3s =  12.97 t/s
+3.36.654.118 I slot print_timing: id  0 | task 2310 | n_gen =    299, tg =  13.02 t/s, tg_3s =  13.13 t/s
+3.39.693.832 I slot print_timing: id  0 | task 2310 | n_gen =    339, tg =  13.04 t/s, tg_3s =  13.16 t/s
+3.42.743.281 I slot print_timing: id  0 | task 2310 | n_gen =    379, tg =  13.05 t/s, tg_3s =  13.12 t/s
+3.45.786.521 I slot print_timing: id  0 | task 2310 | n_gen =    419, tg =  13.06 t/s, tg_3s =  13.14 t/s
+3.48.824.030 I slot print_timing: id  0 | task 2310 | n_gen =    459, tg =  13.07 t/s, tg_3s =  13.17 t/s
+3.51.863.285 I slot print_timing: id  0 | task 2310 | n_gen =    498, tg =  13.05 t/s, tg_3s =  12.83 t/s
+3.54.915.978 I slot print_timing: id  0 | task 2310 | n_gen =    538, tg =  13.05 t/s, tg_3s =  13.10 t/s
+3.57.970.637 I slot print_timing: id  0 | task 2310 | n_gen =    578, tg =  13.06 t/s, tg_3s =  13.09 t/s
+4.01.019.179 I slot print_timing: id  0 | task 2310 | n_gen =    616, tg =  13.02 t/s, tg_3s =  12.47 t/s
+4.04.074.825 I slot print_timing: id  0 | task 2310 | n_gen =    656, tg =  13.02 t/s, tg_3s =  13.09 t/s
+4.07.089.109 I slot print_timing: id  0 | task 2310 | n_gen =    695, tg =  13.02 t/s, tg_3s =  12.94 t/s
+4.10.134.479 I slot print_timing: id  0 | task 2310 | n_gen =    733, tg =  12.99 t/s, tg_3s =  12.48 t/s
+4.12.685.043 W head_rescore_row: two-stage head guard: 3072 rows, flagged 5.4%, extra rows/row 4.3, mean 70.1 us/row, CAUGHT 0 tokens in 0 rows
+4.12.843.084 I slot print_timing: id  0 | task 2310 | prompt eval time =     331.71 ms /    10 tokens (   33.17 ms per token,    30.15 tokens per second)
+4.12.843.092 I slot print_timing: id  0 | task 2310 |        eval time =   59068.53 ms /   768 tokens (   77.01 ms per token,    12.98 tokens per second)
+4.12.843.138 I slot print_timing: id  0 | task 2310 |       total time =   59400.24 ms /   778 tokens
+4.12.843.149 I slot print_timing: id  0 | task 2310 |    graphs reused =       3041
+4.12.843.150 I slot print_timing: id  0 | task 2310 |   graph reallocs =          0    /     0        (same size) / (changed size)
+4.12.844.558 I slot      release: id  0 | task 2310 | stop processing: n_tokens = 777, truncated = 0
+4.12.951.543 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+4.12.952.105 I slot launch_slot_: id  0 | task 3080 | processing task, is_child = 0
+4.20.978.735 I slot print_timing: id  0 | task 3080 | n_gen =    100, tg =  12.87 t/s, tg_3s =  13.00 t/s
+4.24.022.203 I slot print_timing: id  0 | task 3080 | n_gen =    140, tg =  12.95 t/s, tg_3s =  13.14 t/s
+4.27.033.076 I slot print_timing: id  0 | task 3080 | n_gen =    179, tg =  12.95 t/s, tg_3s =  12.95 t/s
+4.30.089.777 I slot print_timing: id  0 | task 3080 | n_gen =    219, tg =  12.98 t/s, tg_3s =  13.09 t/s
+4.33.118.361 I slot print_timing: id  0 | task 3080 | n_gen =    258, tg =  12.96 t/s, tg_3s =  12.88 t/s
+4.36.165.202 I slot print_timing: id  0 | task 3080 | n_gen =    298, tg =  12.98 t/s, tg_3s =  13.13 t/s
+4.39.221.136 I slot print_timing: id  0 | task 3080 | n_gen =    338, tg =  13.00 t/s, tg_3s =  13.09 t/s
+4.42.264.974 I slot print_timing: id  0 | task 3080 | n_gen =    378, tg =  13.01 t/s, tg_3s =  13.14 t/s
+4.45.335.484 I slot print_timing: id  0 | task 3080 | n_gen =    418, tg =  13.01 t/s, tg_3s =  13.03 t/s
+4.48.344.095 I slot print_timing: id  0 | task 3080 | n_gen =    457, tg =  13.01 t/s, tg_3s =  12.96 t/s
+4.51.409.520 I slot print_timing: id  0 | task 3080 | n_gen =    496, tg =  12.98 t/s, tg_3s =  12.72 t/s
+4.54.454.941 I slot print_timing: id  0 | task 3080 | n_gen =    532, tg =  12.90 t/s, tg_3s =  11.82 t/s
+4.57.522.374 I slot print_timing: id  0 | task 3080 | n_gen =    572, tg =  12.91 t/s, tg_3s =  13.04 t/s
+5.00.560.535 I slot print_timing: id  0 | task 3080 | n_gen =    610, tg =  12.88 t/s, tg_3s =  12.51 t/s
+5.03.564.255 I slot print_timing: id  0 | task 3080 | n_gen =    649, tg =  12.89 t/s, tg_3s =  12.98 t/s
+5.06.597.548 I slot print_timing: id  0 | task 3080 | n_gen =    688, tg =  12.89 t/s, tg_3s =  12.86 t/s
+5.09.601.691 I slot print_timing: id  0 | task 3080 | n_gen =    727, tg =  12.89 t/s, tg_3s =  12.98 t/s
+5.12.645.691 I slot print_timing: id  0 | task 3080 | n_gen =    765, tg =  12.87 t/s, tg_3s =  12.48 t/s
+5.12.924.535 I slot print_timing: id  0 | task 3080 | prompt eval time =     336.09 ms /    10 tokens (   33.61 ms per token,    29.75 tokens per second)
+5.12.924.544 I slot print_timing: id  0 | task 3080 |        eval time =   59636.03 ms /   768 tokens (   77.75 ms per token,    12.86 tokens per second)
+5.12.924.545 I slot print_timing: id  0 | task 3080 |       total time =   59972.12 ms /   778 tokens
+5.12.924.546 I slot print_timing: id  0 | task 3080 |    graphs reused =       3801
+5.12.924.548 I slot print_timing: id  0 | task 3080 |   graph reallocs =          0    /     0        (same size) / (changed size)
+5.12.925.942 I slot      release: id  0 | task 3080 | stop processing: n_tokens = 777, truncated = 0
+5.13.012.919 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+5.13.013.251 I slot launch_slot_: id  0 | task 3850 | processing task, is_child = 0
+5.21.204.452 I slot print_timing: id  0 | task 3850 | n_gen =    100, tg =  12.64 t/s, tg_3s =  12.76 t/s
+5.24.271.621 I slot print_timing: id  0 | task 3850 | n_gen =    140, tg =  12.75 t/s, tg_3s =  13.04 t/s
+5.27.328.000 I slot print_timing: id  0 | task 3850 | n_gen =    180, tg =  12.82 t/s, tg_3s =  13.09 t/s
+5.30.397.323 I slot print_timing: id  0 | task 3850 | n_gen =    220, tg =  12.86 t/s, tg_3s =  13.03 t/s
+5.32.996.333 W head_rescore_row: two-stage head guard: 4096 rows, flagged 5.5%, extra rows/row 4.2, mean 69.5 us/row, CAUGHT 0 tokens in 0 rows
+5.33.476.229 I slot print_timing: id  0 | task 3850 | n_gen =    260, tg =  12.88 t/s, tg_3s =  12.99 t/s
+5.36.518.291 I slot print_timing: id  0 | task 3850 | n_gen =    288, tg =  12.40 t/s, tg_3s =   9.20 t/s
+5.39.592.391 I slot print_timing: id  0 | task 3850 | n_gen =    317, tg =  12.05 t/s, tg_3s =   9.43 t/s
+5.42.639.621 I slot print_timing: id  0 | task 3850 | n_gen =    350, tg =  11.92 t/s, tg_3s =  10.83 t/s
+5.45.670.819 I slot print_timing: id  0 | task 3850 | n_gen =    377, tg =  11.64 t/s, tg_3s =   8.91 t/s
+5.48.693.681 I slot print_timing: id  0 | task 3850 | n_gen =    407, tg =  11.49 t/s, tg_3s =   9.92 t/s
+5.51.752.992 I slot print_timing: id  0 | task 3850 | n_gen =    435, tg =  11.31 t/s, tg_3s =   9.15 t/s
+5.54.755.267 I slot print_timing: id  0 | task 3850 | n_gen =    470, tg =  11.33 t/s, tg_3s =  11.66 t/s
+5.57.815.993 I slot print_timing: id  0 | task 3850 | n_gen =    507, tg =  11.38 t/s, tg_3s =  12.09 t/s
+6.00.835.713 I slot print_timing: id  0 | task 3850 | n_gen =    537, tg =  11.29 t/s, tg_3s =   9.93 t/s
+6.03.887.807 I slot print_timing: id  0 | task 3850 | n_gen =    574, tg =  11.34 t/s, tg_3s =  12.12 t/s
+6.06.894.526 I slot print_timing: id  0 | task 3850 | n_gen =    610, tg =  11.38 t/s, tg_3s =  11.97 t/s
+6.09.904.733 I slot print_timing: id  0 | task 3850 | n_gen =    647, tg =  11.43 t/s, tg_3s =  12.29 t/s
+6.12.972.404 I slot print_timing: id  0 | task 3850 | n_gen =    686, tg =  11.49 t/s, tg_3s =  12.71 t/s
+6.16.026.716 I slot print_timing: id  0 | task 3850 | n_gen =    725, tg =  11.55 t/s, tg_3s =  12.77 t/s
+6.19.062.248 I slot print_timing: id  0 | task 3850 | n_gen =    764, tg =  11.61 t/s, tg_3s =  12.85 t/s
+6.19.414.349 I slot print_timing: id  0 | task 3850 | prompt eval time =     355.88 ms /    10 tokens (   35.59 ms per token,    28.10 tokens per second)
+6.19.414.358 I slot print_timing: id  0 | task 3850 |        eval time =   66045.01 ms /   768 tokens (   86.11 ms per token,    11.61 tokens per second)
+6.19.414.359 I slot print_timing: id  0 | task 3850 |       total time =   66400.89 ms /   778 tokens
+6.19.414.359 I slot print_timing: id  0 | task 3850 |    graphs reused =       4561
+6.19.414.360 I slot print_timing: id  0 | task 3850 |   graph reallocs =          0    /     0        (same size) / (changed size)
+6.19.415.520 I slot      release: id  0 | task 3850 | stop processing: n_tokens = 777, truncated = 0
+6.19.518.348 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+6.19.518.767 I slot launch_slot_: id  0 | task 4620 | processing task, is_child = 0
+6.27.577.367 I slot print_timing: id  0 | task 4620 | n_gen =    100, tg =  12.93 t/s, tg_3s =  13.06 t/s
+6.30.582.195 I slot print_timing: id  0 | task 4620 | n_gen =    139, tg =  12.95 t/s, tg_3s =  12.98 t/s
+6.33.629.559 I slot print_timing: id  0 | task 4620 | n_gen =    179, tg =  12.99 t/s, tg_3s =  13.13 t/s
+6.36.698.639 I slot print_timing: id  0 | task 4620 | n_gen =    219, tg =  12.99 t/s, tg_3s =  13.03 t/s
+6.39.748.514 I slot print_timing: id  0 | task 4620 | n_gen =    254, tg =  12.76 t/s, tg_3s =  11.48 t/s
+6.42.753.516 I slot print_timing: id  0 | task 4620 | n_gen =    292, tg =  12.75 t/s, tg_3s =  12.65 t/s
+6.45.781.709 I slot print_timing: id  0 | task 4620 | n_gen =    331, tg =  12.76 t/s, tg_3s =  12.88 t/s
+6.48.860.292 I slot print_timing: id  0 | task 4620 | n_gen =    371, tg =  12.79 t/s, tg_3s =  12.99 t/s
+6.51.866.410 I slot print_timing: id  0 | task 4620 | n_gen =    409, tg =  12.77 t/s, tg_3s =  12.64 t/s
+6.54.881.367 I slot print_timing: id  0 | task 4620 | n_gen =    444, tg =  12.67 t/s, tg_3s =  11.61 t/s
+6.57.881.624 I slot print_timing: id  0 | task 4620 | n_gen =    483, tg =  12.70 t/s, tg_3s =  13.00 t/s
+7.00.146.710 W head_rescore_row: two-stage head guard: 5120 rows, flagged 5.4%, extra rows/row 4.2, mean 73.9 us/row, CAUGHT 0 tokens in 0 rows
+7.00.921.367 I slot print_timing: id  0 | task 4620 | n_gen =    520, tg =  12.66 t/s, tg_3s =  12.17 t/s
+7.03.996.682 I slot print_timing: id  0 | task 4620 | n_gen =    560, tg =  12.68 t/s, tg_3s =  13.01 t/s
+7.07.046.236 I slot print_timing: id  0 | task 4620 | n_gen =    599, tg =  12.69 t/s, tg_3s =  12.79 t/s
+7.10.050.027 I slot print_timing: id  0 | task 4620 | n_gen =    638, tg =  12.71 t/s, tg_3s =  12.98 t/s
+7.13.060.911 I slot print_timing: id  0 | task 4620 | n_gen =    677, tg =  12.72 t/s, tg_3s =  12.95 t/s
+7.16.081.826 I slot print_timing: id  0 | task 4620 | n_gen =    714, tg =  12.70 t/s, tg_3s =  12.25 t/s
+7.19.088.218 I slot print_timing: id  0 | task 4620 | n_gen =    753, tg =  12.71 t/s, tg_3s =  12.97 t/s
+7.20.249.844 I slot print_timing: id  0 | task 4620 | prompt eval time =     403.92 ms /    10 tokens (   40.39 ms per token,    24.76 tokens per second)
+7.20.249.853 I slot print_timing: id  0 | task 4620 |        eval time =   60326.82 ms /   768 tokens (   78.65 ms per token,    12.71 tokens per second)
+7.20.249.854 I slot print_timing: id  0 | task 4620 |       total time =   60730.74 ms /   778 tokens
+7.20.249.855 I slot print_timing: id  0 | task 4620 |    graphs reused =       5321
+7.20.249.857 I slot print_timing: id  0 | task 4620 |   graph reallocs =          0    /     0        (same size) / (changed size)
+7.20.251.033 I slot      release: id  0 | task 4620 | stop processing: n_tokens = 777, truncated = 0
+7.20.342.335 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+7.20.342.790 I slot launch_slot_: id  0 | task 5390 | processing task, is_child = 0
+7.28.561.971 I slot print_timing: id  0 | task 5390 | n_gen =    100, tg =  12.57 t/s, tg_3s =  12.70 t/s
+7.31.617.897 I slot print_timing: id  0 | task 5390 | n_gen =    140, tg =  12.71 t/s, tg_3s =  13.09 t/s
+7.34.689.698 I slot print_timing: id  0 | task 5390 | n_gen =    180, tg =  12.78 t/s, tg_3s =  13.02 t/s
+7.37.743.869 I slot print_timing: id  0 | task 5390 | n_gen =    220, tg =  12.84 t/s, tg_3s =  13.10 t/s
+7.40.756.332 I slot print_timing: id  0 | task 5390 | n_gen =    258, tg =  12.80 t/s, tg_3s =  12.61 t/s
+7.43.820.464 I slot print_timing: id  0 | task 5390 | n_gen =    297, tg =  12.79 t/s, tg_3s =  12.73 t/s
+7.46.884.650 I slot print_timing: id  0 | task 5390 | n_gen =    337, tg =  12.82 t/s, tg_3s =  13.05 t/s
+7.49.947.781 I slot print_timing: id  0 | task 5390 | n_gen =    377, tg =  12.85 t/s, tg_3s =  13.06 t/s
+7.53.031.509 I slot print_timing: id  0 | task 5390 | n_gen =    417, tg =  12.86 t/s, tg_3s =  12.97 t/s
+7.56.061.332 I slot print_timing: id  0 | task 5390 | n_gen =    454, tg =  12.81 t/s, tg_3s =  12.21 t/s
+7.59.094.298 I slot print_timing: id  0 | task 5390 | n_gen =    491, tg =  12.76 t/s, tg_3s =  12.20 t/s
+8.02.101.292 I slot print_timing: id  0 | task 5390 | n_gen =    529, tg =  12.75 t/s, tg_3s =  12.64 t/s
+8.05.114.875 I slot print_timing: id  0 | task 5390 | n_gen =    568, tg =  12.76 t/s, tg_3s =  12.94 t/s
+8.08.154.070 I slot print_timing: id  0 | task 5390 | n_gen =    607, tg =  12.77 t/s, tg_3s =  12.83 t/s
+8.11.157.369 I slot print_timing: id  0 | task 5390 | n_gen =    646, tg =  12.78 t/s, tg_3s =  12.99 t/s
+8.14.161.327 I slot print_timing: id  0 | task 5390 | n_gen =    685, tg =  12.79 t/s, tg_3s =  12.98 t/s
+8.17.173.216 I slot print_timing: id  0 | task 5390 | n_gen =    724, tg =  12.80 t/s, tg_3s =  12.95 t/s
+8.20.181.444 I slot print_timing: id  0 | task 5390 | n_gen =    763, tg =  12.81 t/s, tg_3s =  12.96 t/s
+8.20.408.339 W head_rescore_row: two-stage head guard: 6144 rows, flagged 5.4%, extra rows/row 4.2, mean 72.3 us/row, CAUGHT 0 tokens in 0 rows
+8.20.570.257 I slot print_timing: id  0 | task 5390 | prompt eval time =     342.23 ms /    10 tokens (   34.22 ms per token,    29.22 tokens per second)
+8.20.570.264 I slot print_timing: id  0 | task 5390 |        eval time =   59884.92 ms /   768 tokens (   78.08 ms per token,    12.81 tokens per second)
+8.20.570.265 I slot print_timing: id  0 | task 5390 |       total time =   60227.14 ms /   778 tokens
+8.20.570.266 I slot print_timing: id  0 | task 5390 |    graphs reused =       6081
+8.20.570.267 I slot print_timing: id  0 | task 5390 |   graph reallocs =          0    /     0        (same size) / (changed size)
+8.20.571.393 I slot      release: id  0 | task 5390 | stop processing: n_tokens = 777, truncated = 0
+8.20.659.515 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+8.20.659.952 I slot launch_slot_: id  0 | task 6160 | processing task, is_child = 0
+8.28.752.941 I slot print_timing: id  0 | task 6160 | n_gen =    100, tg =  12.79 t/s, tg_3s =  12.92 t/s
+8.31.794.390 I slot print_timing: id  0 | task 6160 | n_gen =    140, tg =  12.89 t/s, tg_3s =  13.15 t/s
+8.34.836.271 I slot print_timing: id  0 | task 6160 | n_gen =    180, tg =  12.95 t/s, tg_3s =  13.15 t/s
+8.37.875.014 I slot print_timing: id  0 | task 6160 | n_gen =    220, tg =  12.99 t/s, tg_3s =  13.16 t/s
+8.40.942.316 I slot print_timing: id  0 | task 6160 | n_gen =    260, tg =  12.99 t/s, tg_3s =  13.04 t/s
+8.43.956.699 I slot print_timing: id  0 | task 6160 | n_gen =    299, tg =  12.99 t/s, tg_3s =  12.94 t/s
+8.47.024.665 I slot print_timing: id  0 | task 6160 | n_gen =    339, tg =  12.99 t/s, tg_3s =  13.04 t/s
+8.50.072.913 I slot print_timing: id  0 | task 6160 | n_gen =    379, tg =  13.01 t/s, tg_3s =  13.12 t/s
+8.53.123.644 I slot print_timing: id  0 | task 6160 | n_gen =    419, tg =  13.02 t/s, tg_3s =  13.11 t/s
+8.56.144.322 I slot print_timing: id  0 | task 6160 | n_gen =    458, tg =  13.01 t/s, tg_3s =  12.91 t/s
+8.59.181.343 I slot print_timing: id  0 | task 6160 | n_gen =    496, tg =  12.97 t/s, tg_3s =  12.51 t/s
+9.02.187.955 I slot print_timing: id  0 | task 6160 | n_gen =    535, tg =  12.97 t/s, tg_3s =  12.97 t/s
+9.05.252.824 I slot print_timing: id  0 | task 6160 | n_gen =    575, tg =  12.97 t/s, tg_3s =  13.05 t/s
+9.08.317.192 I slot print_timing: id  0 | task 6160 | n_gen =    614, tg =  12.96 t/s, tg_3s =  12.73 t/s
+9.11.387.006 I slot print_timing: id  0 | task 6160 | n_gen =    654, tg =  12.96 t/s, tg_3s =  13.03 t/s
+9.14.422.808 I slot print_timing: id  0 | task 6160 | n_gen =    693, tg =  12.96 t/s, tg_3s =  12.85 t/s
+9.17.431.152 I slot print_timing: id  0 | task 6160 | n_gen =    732, tg =  12.96 t/s, tg_3s =  12.96 t/s
+9.20.222.095 I slot print_timing: id  0 | task 6160 | prompt eval time =     351.42 ms /    10 tokens (   35.14 ms per token,    28.46 tokens per second)
+9.20.222.109 I slot print_timing: id  0 | task 6160 |        eval time =   59209.82 ms /   768 tokens (   77.20 ms per token,    12.95 tokens per second)
+9.20.222.111 I slot print_timing: id  0 | task 6160 |       total time =   59561.23 ms /   778 tokens
+9.20.222.114 I slot print_timing: id  0 | task 6160 |    graphs reused =       6841
+9.20.222.115 I slot print_timing: id  0 | task 6160 |   graph reallocs =          0    /     0        (same size) / (changed size)
+9.20.223.557 I slot      release: id  0 | task 6160 | stop processing: n_tokens = 777, truncated = 0
+9.20.326.731 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.013
+9.20.327.058 I slot launch_slot_: id  0 | task 6930 | processing task, is_child = 0
+9.28.263.316 I slot print_timing: id  0 | task 6930 | n_gen =    100, tg =  13.04 t/s, tg_3s =  13.17 t/s
+9.31.327.512 I slot print_timing: id  0 | task 6930 | n_gen =    140, tg =  13.04 t/s, tg_3s =  13.05 t/s
+9.34.374.936 I slot print_timing: id  0 | task 6930 | n_gen =    180, tg =  13.06 t/s, tg_3s =  13.13 t/s
+9.37.431.949 I slot print_timing: id  0 | task 6930 | n_gen =    220, tg =  13.06 t/s, tg_3s =  13.08 t/s
+9.40.107.500 W head_rescore_row: two-stage head guard: 7168 rows, flagged 5.4%, extra rows/row 4.2, mean 71.0 us/row, CAUGHT 0 tokens in 0 rows
+9.40.491.446 I slot print_timing: id  0 | task 6930 | n_gen =    259, tg =  13.02 t/s, tg_3s =  12.75 t/s
+9.43.559.284 I slot print_timing: id  0 | task 6930 | n_gen =    299, tg =  13.02 t/s, tg_3s =  13.04 t/s
+9.46.613.800 I slot print_timing: id  0 | task 6930 | n_gen =    339, tg =  13.03 t/s, tg_3s =  13.10 t/s
+9.49.669.234 I slot print_timing: id  0 | task 6930 | n_gen =    379, tg =  13.03 t/s, tg_3s =  13.09 t/s
+9.52.718.485 I slot print_timing: id  0 | task 6930 | n_gen =    419, tg =  13.04 t/s, tg_3s =  13.12 t/s
+9.55.738.092 I slot print_timing: id  0 | task 6930 | n_gen =    458, tg =  13.03 t/s, tg_3s =  12.92 t/s
+9.58.751.023 I slot print_timing: id  0 | task 6930 | n_gen =    496, tg =  13.00 t/s, tg_3s =  12.61 t/s
+10.01.781.779 I slot print_timing: id  0 | task 6930 | n_gen =    535, tg =  12.99 t/s, tg_3s =  12.87 t/s
+10.04.846.457 I slot print_timing: id  0 | task 6930 | n_gen =    575, tg =  12.99 t/s, tg_3s =  13.05 t/s
+10.07.867.416 I slot print_timing: id  0 | task 6930 | n_gen =    614, tg =  12.99 t/s, tg_3s =  12.91 t/s
+10.10.876.182 I slot print_timing: id  0 | task 6930 | n_gen =    653, tg =  12.99 t/s, tg_3s =  12.96 t/s
+10.13.898.549 I slot print_timing: id  0 | task 6930 | n_gen =    692, tg =  12.98 t/s, tg_3s =  12.90 t/s
+10.16.935.650 I slot print_timing: id  0 | task 6930 | n_gen =    729, tg =  12.94 t/s, tg_3s =  12.18 t/s
+10.19.944.402 I slot print_timing: id  0 | task 6930 | prompt eval time =     341.97 ms /    10 tokens (   34.20 ms per token,    29.24 tokens per second)
+10.19.944.410 I slot print_timing: id  0 | task 6930 |        eval time =   59274.59 ms /   768 tokens (   77.28 ms per token,    12.94 tokens per second)
+10.19.944.412 I slot print_timing: id  0 | task 6930 |       total time =   59616.55 ms /   778 tokens
+10.19.944.413 I slot print_timing: id  0 | task 6930 |    graphs reused =       7601
+10.19.944.414 I slot print_timing: id  0 | task 6930 |   graph reallocs =          0    /     0        (same size) / (changed size)
+10.19.945.867 I slot      release: id  0 | task 6930 | stop processing: n_tokens = 777, truncated = 0
+10.20.034.413 I srv    operator(): operator(): cleaning up before exit...

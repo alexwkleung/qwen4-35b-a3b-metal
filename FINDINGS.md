@@ -1871,3 +1871,72 @@ top_p 0.95 / top_k 20 / presence 0), one 1600-token answer, raw in `bench/result
 - **275 -> 287 us per token** (mean over 256-token windows; the rise is likely heat), every token on the full-vocab path.
 - Decode over the same run 36.2 ms/token, so the sampler is **~0.8% of a token**; a shortcut removes at most that. Under the 3% bar:
   closed. The sampler's work depends only on vocab and chain, not on ctx or ub, so the 32k launch does not change the answer.
+
+## 2026-12-13: hot op table on the served build (after 0029/0031/0032); single-row matmul on simdgroup matrices costed and closed
+
+`bench/opsoak` rebuilt against the served tree (`opsoak-served`, libggml-metal sha256 2b1eff82...), same run as 12-09: 480 s, reps 12,
+window 15, thermal 0 at start, ~2.1 GB swap already in use (not a fresh boot), one run; raw in `bench/results/2026-12-13-opsoak/`.
+
+| group | MB/token | cool ms | hot ms | added ms | slowdown | GB/s cool -> hot | 12-09 hot ms |
+|---|---|---|---|---|---|---|---|
+| head q2_K | 167 | 2.26 | 3.39 | +1.12 | 1.50x | 74 -> 49 | 3.74 |
+| exp down iq2_xs | 58 | 1.60 | 2.46 | +0.85 | 1.53x | 36 -> 24 | 2.56 |
+| exp g/u iq2_xxs | 104 | 2.02 | 2.86 | +0.83 | 1.41x | 51 -> 36 | 3.09 |
+| exp g/u iq2_s | 43 | 1.09 | 1.60 | +0.51 | 1.46x | 39 -> 27 | 1.84 |
+| qkv_gate q4_K | 425 | 4.59 | 4.98 | +0.39 | 1.08x | 92 -> 85 | 6.31 |
+| exp g/u iq2_xs | 39 | 0.80 | 1.18 | +0.38 | 1.48x | 49 -> 33 | 1.23 |
+| shexp down q8_0 | 45 | 0.67 | 0.97 | +0.30 | 1.45x | 67 -> 46 | 1.40 |
+| hc_up q4_K | 94 | 1.33 | 1.59 | +0.27 | 1.20x | 71 -> 59 | 1.97 |
+| exp down iq2_s | 22 | 0.60 | 0.86 | +0.26 | 1.43x | 36 -> 25 | 1.09 |
+| exp down iq3_xxs | 26 | 0.51 | 0.74 | +0.23 | 1.45x | 51 -> 35 | 1.00 |
+| shexp up q8_0 | 89 | 1.25 | 1.39 | +0.13 | 1.11x | 71 -> 64 | 1.46 |
+| ssm_out q6_K | 206 | 2.41 | 2.48 | +0.08 | 1.03x | 86 -> 83 | 2.90 |
+| router bf16 | 42 | 0.60 | 0.67 | +0.07 | 1.12x | 70 -> 62 | 0.67 |
+| attn_q q6_K | 138 | 1.52 | 1.60 | +0.07 | 1.05x | 90 -> 86 | 1.97 |
+| attn_out q6_K | 69 | 0.82 | 0.90 | +0.07 | 1.09x | 83 -> 77 | 1.01 |
+| hc_down q8_0 | 181 | 2.41 | 2.42 | +0.00 | 1.00x | 75 -> 75 | 2.46 |
+| CTL alu | 45 | 0.48 | 0.84 | +0.36 | **1.75x** | in cache | 0.75 (1.50x) |
+| CTL mem f32 | 107 | 1.12 | 1.16 | +0.04 | 1.04x | 96 -> 93 | 1.20 |
+| **all matmuls** | 1746 | 24.5 | 30.1 | +5.6 | 1.23x | | 34.7 (+9.5) |
+
+- **The patches did what they were measured to do; the machine was not cooler.** The ALU control slowed MORE than on 12-09 (1.75x vs 1.50x), yet
+  the matmuls' hot excess fell 9.5 -> 5.6 ms. Q4_K (0031) went 6.31 -> 4.98 and Q6_K (0032) is now within ~5% of the memory control hot.
+- **What is left hot is the 2-bit experts and the Q2_K head**: experts +3.06 ms of the 5.6, head +1.12 (its kernel change failed end to end
+  twice, 12-09), Q8_0 shared expert down +0.30. The dense Q4_K/Q6_K/Q8_0 types together have ~1 ms of hot excess left.
+- **The gap to the memory floor is no longer heat**: 1746 MB at the control's 93 GB/s hot is ~18.8 ms; cool already sits at 24.5. Most of
+  that is small tensors read at small-read speed (12-09 `coldread`: 40-80 GB/s below ~1 MB), which no arithmetic change touches.
+
+**Single-row decode on simdgroup matrices (an outside review's lead; upstream `mul_mv_mma.metal`): closed on paper.**
+The proposal: run the 1-token mat-vec on the 8x8 simdgroup-matrix kernels, which upstream enables only from 2-3 rows (M3 Ultra table,
+`ggml_metal_mul_mv_mma_rows_min`), filling the 7 idle token columns with k-slices so the multiplies leave the ALU that throttles hot.
+- **The packing cannot work.** C = A x B with C[i][j] = sum_k A[i][k] B[k][j]: for column j to be slice j's partial dot, A would have to
+  hold different weights per column. Any valid layout puts the wanted sums on the diagonal, 1 of 8 useful, the same waste as one token
+  in one column. A mat-vec uses each weight once; an 8x8x8 step on 64 weights does 8x the multiplies whatever the layout.
+- **M2 has no separate matrix pipe to move them to.** simdgroup_matrix on M1-M3 runs on the same shader ALUs (dedicated GPU matrix units
+  are an M5 feature), and the hot loss is the GPU clock, which slows those ops the same way. The fragment build -- the per-weight unpack
+  that IS the hot ALU cost -- would be unchanged ("same" in the proposal's own table).
+- **And the targets are gone**: the exact types it would start with (q4_K, q6_K, q2_K, q8_0) have ~2.1 ms of hot excess left in total,
+  1.1 of it the Q2_K head.
+Same review, also not taken: permuting expert ids by routing frequency "without moving bytes" reads the same addresses (clustering needs
+a repack, and experts are already contiguous 1-2 MB rows); the MMA rows-min override matters only for verify passes (speculation closed).
+
+## 2026-12-13: macOS Low Power Mode vs sustained decode (bench/lpm-soak.sh) -- a 1.8x loss, closed
+
+Served build (sha256 77fe920e...), hot-ab.sh's config (16k, q4_0 KV, ub 1024, greedy 768-token requests, same prompt), arms off / on / on / off,
+each a 600 s continuous soak after 600 s idle and thermal state 0; AC power, ~2 GB swap, memory level 7-8 in every arm; raw in
+`bench/results/2026-12-13-lpm/` (`lpm-table.py`). Fresh = requests ending by 150 s, plateau = requests starting at >= 285 s:
+
+| arm | LPM | fresh ms/token | plateau ms/token (t/s) | thermal states |
+|---|---|---|---|---|
+| 1 | off | 36.41 | 42.64 (23.45) | 0, 1 |
+| 2 | on | 78.78 | 77.38 (12.92) | 0 |
+| 3 | on | 79.31 | 77.98 (12.82) | 0 |
+| 4 | off | 36.35 | 39.84 (25.10) | 0, 1 |
+
+- **Low Power Mode is a clock cap, not a way around throttling**: flat from the first request, thermal state never left 0, and 1.8x slower
+  than the THROTTLED speed with it off. Arm 4 throttled later (from ~330 s, settling ~40.3) than arm 1 (~250 s); the ranking is not close.
+- All 61 requests produced the same text (hash 1aea259c).
+- **Toggling it dynamically would not help either**: macOS already scales the GPU clock continuously to what the chassis can shed (the
+  throttled plateau). Power grows faster than clock, so alternating a fast and a slow state costs more energy per token than the steady
+  clock in between; and LPM's 12.9 t/s is below that plateau. Changing it also needs root. Closes the last unmeasured knob of 12-10:
+  the sustained regime's remaining levers are fewer bytes/ops per token and heat removal.

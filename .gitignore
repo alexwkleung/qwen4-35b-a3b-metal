@@ -14,3 +14,4 @@ bench/opsoak/opsoak
 bench/opsoak/opsoak-q2k
 bench/opsoak/headmv
 /llama.cpp-*/
+bench/opsoak/opsoak-served

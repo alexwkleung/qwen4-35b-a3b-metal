@@ -1,0 +1,76 @@
+arm 1 lpm 0: cooling 600s from 16:24:45
+# hot A/B 2026-12-13 16:34:45 soak 600s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 36.91 ms/token (27.09 t/s), server CPU 9.3 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=29s: 36.41 ms/token (27.47 t/s), server CPU 9.9 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=57s: 36.50 ms/token (27.40 t/s), server CPU 9.6 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=85s: 36.36 ms/token (27.50 t/s), server CPU 8.5 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=113s: 35.70 ms/token (28.01 t/s), server CPU 6.2 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=141s: 35.71 ms/token (28.00 t/s), server CPU 7.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=169s: 35.18 ms/token (28.43 t/s), server CPU 7.5 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=196s: 36.18 ms/token (27.64 t/s), server CPU 9.0 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=224s: 36.23 ms/token (27.60 t/s), server CPU 9.9 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=252s: 37.68 ms/token (26.54 t/s), server CPU 10.2 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=281s: 39.75 ms/token (25.16 t/s), server CPU 8.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=312s: 40.33 ms/token (24.80 t/s), server CPU 11.0 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=343s: 41.41 ms/token (24.15 t/s), server CPU 8.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=375s: 40.95 ms/token (24.42 t/s), server CPU 11.2 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=407s: 42.64 ms/token (23.45 t/s), server CPU 8.9 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=440s: 44.18 ms/token (22.63 t/s), server CPU 10.1 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=475s: 44.73 ms/token (22.36 t/s), server CPU 8.6 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=509s: 43.76 ms/token (22.85 t/s), server CPU 8.5 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=543s: 43.19 ms/token (23.15 t/s), server CPU 9.3 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=577s: 42.58 ms/token (23.49 t/s), server CPU 9.8 ms/token, thermal 1, level 7, text 1aea259c
+DONE 16:45:24
+>>> ARM 2 needs lowpowermode 1: toggle Low Power Mode now (waiting)
+arm 2 lpm 1: cooling 600s from 16:47:15
+# hot A/B 2026-12-13 16:57:15 soak 600s ntok 768 lowpowermode 1 Now drawing from 'AC Power'
+- soak t=0s: 79.00 ms/token (12.66 t/s), server CPU 14.6 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=61s: 78.56 ms/token (12.73 t/s), server CPU 14.6 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=122s: 77.49 ms/token (12.91 t/s), server CPU 14.6 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=182s: 77.33 ms/token (12.93 t/s), server CPU 14.7 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=242s: 76.86 ms/token (13.01 t/s), server CPU 14.5 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=301s: 77.38 ms/token (12.92 t/s), server CPU 14.6 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=361s: 77.46 ms/token (12.91 t/s), server CPU 14.7 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=421s: 76.87 ms/token (13.01 t/s), server CPU 14.7 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=480s: 77.12 ms/token (12.97 t/s), server CPU 14.6 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=540s: 77.69 ms/token (12.87 t/s), server CPU 14.7 ms/token, thermal 0, level 9, text 1aea259c
+DONE 17:07:31
+arm 3 lpm 1: cooling 600s from 17:07:31
+# hot A/B 2026-12-13 17:17:31 soak 600s ntok 768 lowpowermode 1 Now drawing from 'AC Power'
+- soak t=0s: 78.10 ms/token (12.80 t/s), server CPU 14.5 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=60s: 80.52 ms/token (12.42 t/s), server CPU 14.9 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=123s: 76.66 ms/token (13.05 t/s), server CPU 14.8 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=182s: 76.91 ms/token (13.00 t/s), server CPU 15.0 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=241s: 77.65 ms/token (12.88 t/s), server CPU 15.0 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=301s: 86.00 ms/token (11.63 t/s), server CPU 14.5 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=368s: 78.55 ms/token (12.73 t/s), server CPU 14.7 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=429s: 77.98 ms/token (12.82 t/s), server CPU 14.7 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=489s: 77.10 ms/token (12.97 t/s), server CPU 14.4 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=549s: 77.18 ms/token (12.96 t/s), server CPU 14.7 ms/token, thermal 0, level 8, text 1aea259c
+DONE 17:27:52
+>>> ARM 4 needs lowpowermode 0: toggle Low Power Mode now (waiting)
+arm 4 lpm 0: cooling 600s from 17:29:48
+# hot A/B 2026-12-13 17:39:48 soak 600s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 36.20 ms/token (27.62 t/s), server CPU 8.8 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=28s: 36.35 ms/token (27.51 t/s), server CPU 9.9 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=56s: 36.40 ms/token (27.47 t/s), server CPU 9.2 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=85s: 36.40 ms/token (27.47 t/s), server CPU 9.5 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=113s: 35.91 ms/token (27.85 t/s), server CPU 10.0 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=141s: 35.01 ms/token (28.57 t/s), server CPU 8.3 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=168s: 34.93 ms/token (28.63 t/s), server CPU 8.0 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=195s: 35.19 ms/token (28.42 t/s), server CPU 9.0 ms/token, thermal 0, level 9, text 1aea259c
+- soak t=222s: 35.47 ms/token (28.19 t/s), server CPU 9.9 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=249s: 35.37 ms/token (28.27 t/s), server CPU 9.7 ms/token, thermal 1, level 9, text 1aea259c
+- soak t=277s: 35.22 ms/token (28.39 t/s), server CPU 9.6 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=304s: 35.77 ms/token (27.96 t/s), server CPU 9.5 ms/token, thermal 1, level 9, text 1aea259c
+- soak t=332s: 36.16 ms/token (27.65 t/s), server CPU 7.8 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=360s: 38.03 ms/token (26.29 t/s), server CPU 10.3 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=389s: 39.52 ms/token (25.31 t/s), server CPU 10.9 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=420s: 39.88 ms/token (25.08 t/s), server CPU 10.5 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=451s: 40.65 ms/token (24.60 t/s), server CPU 7.9 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=482s: 39.79 ms/token (25.13 t/s), server CPU 10.3 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=513s: 40.06 ms/token (24.96 t/s), server CPU 10.1 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=544s: 40.72 ms/token (24.56 t/s), server CPU 8.0 ms/token, thermal 1, level 9, text 1aea259c
+- soak t=576s: 40.26 ms/token (24.84 t/s), server CPU 9.9 ms/token, thermal 1, level 8, text 1aea259c
+DONE 17:50:08
+ALL DONE 17:50:08
