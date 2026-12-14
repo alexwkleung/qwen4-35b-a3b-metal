@@ -1,0 +1,22 @@
+# hot A/B 2026-12-13 16:34:45 soak 600s ntok 768 lowpowermode 0 Now drawing from 'AC Power'
+- soak t=0s: 36.91 ms/token (27.09 t/s), server CPU 9.3 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=29s: 36.41 ms/token (27.47 t/s), server CPU 9.9 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=57s: 36.50 ms/token (27.40 t/s), server CPU 9.6 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=85s: 36.36 ms/token (27.50 t/s), server CPU 8.5 ms/token, thermal 0, level 7, text 1aea259c
+- soak t=113s: 35.70 ms/token (28.01 t/s), server CPU 6.2 ms/token, thermal 0, level 8, text 1aea259c
+- soak t=141s: 35.71 ms/token (28.00 t/s), server CPU 7.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=169s: 35.18 ms/token (28.43 t/s), server CPU 7.5 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=196s: 36.18 ms/token (27.64 t/s), server CPU 9.0 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=224s: 36.23 ms/token (27.60 t/s), server CPU 9.9 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=252s: 37.68 ms/token (26.54 t/s), server CPU 10.2 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=281s: 39.75 ms/token (25.16 t/s), server CPU 8.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=312s: 40.33 ms/token (24.80 t/s), server CPU 11.0 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=343s: 41.41 ms/token (24.15 t/s), server CPU 8.4 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=375s: 40.95 ms/token (24.42 t/s), server CPU 11.2 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=407s: 42.64 ms/token (23.45 t/s), server CPU 8.9 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=440s: 44.18 ms/token (22.63 t/s), server CPU 10.1 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=475s: 44.73 ms/token (22.36 t/s), server CPU 8.6 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=509s: 43.76 ms/token (22.85 t/s), server CPU 8.5 ms/token, thermal 1, level 7, text 1aea259c
+- soak t=543s: 43.19 ms/token (23.15 t/s), server CPU 9.3 ms/token, thermal 1, level 8, text 1aea259c
+- soak t=577s: 42.58 ms/token (23.49 t/s), server CPU 9.8 ms/token, thermal 1, level 7, text 1aea259c
+DONE 16:45:24

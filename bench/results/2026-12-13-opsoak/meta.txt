@@ -1,0 +1,4 @@
+start 16:16:19 thermal 0 level 85 total = 3072.00M  used = 2095.50M  free = 976.50M  (encrypted)
+bf63ae2a142ecfecd534b8975fdd92076df609954967ce3af4ba4b78b7f7353d  opsoak/opsoak-served
+2b1eff82520ead63db280090dc08f7947e3872b62d829e72fc4a97d6b9aa751c  ../llama.cpp/build/ggml/src/ggml-metal/libggml-metal.a
+end 16:24:35 thermal 1 level 61
