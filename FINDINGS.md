@@ -2188,7 +2188,7 @@ look like reika's.
 
 First real session on 0034: a subagent started on the first turn, when the main conversation was 5,927 tokens, under the
 8,192 minimum, so it was not saved and its return re-read 10,068 tokens (55 s, ~4k of them new). The only save was the
-finished 38k subagent conversation, never read back. So 0034 is still unconfirmed in a real session.
+finished 38k subagent conversation, never read back. So 0034 was still unconfirmed in a real session (confirmed later the same day, last section).
 
 Patch 0035: `SWAP_MIN_TOKENS` 2,000, and a full file list drops its shortest conversation, not its oldest (more conversations
 now compete for the 4 files). `bench/swap-shared.py`, third phase added: a 12.7k conversation is saved, 5 unrelated ~2.6k
@@ -2196,4 +2196,17 @@ conversations run, 4 files exist, the long one is restored (12,733 of 13,488 tok
 0034 results. Results in `bench/results/2026-12-14-swap-shared/min2000/`.
 
 Cost seen in the test: a 2.5-2.8k conversation saves in 276-468 ms as a 270-396 MiB file (the recurrent state and its
-checkpoints do not shrink with the conversation), a 5.6-6.7k one in 332-690 ms, 291-425 MiB. Not measured: a real session.
+checkpoints do not shrink with the conversation), a 5.6-6.7k one in 332-690 ms, 291-425 MiB.
+
+## 2026-12-14: slot swap confirmed on two real reika sessions (patches 0034 + 0035)
+
+Two sessions with a prompt that names the subagent tool; `saved` and `restored` lines seen in the server output, figures
+from the reika logs:
+
+| main size when the subagent started | subagent grew to | main return kept | re-read | prompt time |
+|---|---|---|---|---|
+| 5,959 | 56k | 6,181 | 2,148 | 12 s |
+| 22,839 | 43k | 23,559 | 2,230 | 13 s |
+
+The re-read tokens are the subagent's report (new text). The first row is under the old 8,192 minimum: 0035's case. Without
+0034 the second return would have re-read all 25.8k tokens (~150 s at that session's prefill rate).
