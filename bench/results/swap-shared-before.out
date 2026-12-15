@@ -1,0 +1,15 @@
+loaded, level 13
+== side request with a distinct opening
+  main                   cache_n      0  prompt_n  13224  wall   50.0 s
+  side                   cache_n      0  prompt_n   5370  wall   20.9 s
+  side, next turn        cache_n   5366  prompt_n    870  wall    3.8 s
+  main continues         cache_n  13220  prompt_n    739  wall    3.7 s
+  -> main RESTORED
+== side request with a shared opening
+  main                   cache_n   2825  prompt_n  10931  wall   40.9 s
+  side                   cache_n   2825  prompt_n   2964  wall   11.4 s
+  side, next turn        cache_n   5785  prompt_n    967  wall    4.1 s
+  main continues         cache_n   2825  prompt_n  11773  wall   48.2 s
+  -> main RE-READ FROM 2825
+  slot swap: saved 13231 tokens, 344 MiB in 432 ms
+  slot swap: restored 13231 tokens in 257 ms

@@ -1,0 +1,78 @@
+From b2c9b35d43ba72844bfd2d509fcdafbc13c39bb5 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 14 Dec 2026 17:28:33 -0700
+Subject: [PATCH] server : slot swap treats a request as the same conversation
+ only if it shares the text up to the first assistant message
+
+A harness gives its subagents the main conversation's system prompt and tool list, so a subagent request shared more
+than SWAP_MAX_SHARED tokens with the main conversation, which was then neither saved nor restored. The position of the
+first assistant message (the task checkpoint pin) now separates the two cases; without it the old limit applies.
+---
+ tools/server/server-context.cpp | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 9040afe42..a6821461c 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -3109,6 +3109,7 @@ private:
+         std::string   path;
+         server_tokens tokens;
+         int32_t       pin_shed = -1;
++        int32_t       pin_task = -1;
+     };
+     std::list<swap_entry> swap_entries; // oldest first
+ 
+@@ -3117,6 +3118,13 @@ private:
+     static constexpr uint64_t SWAP_MIN_FREE = 10ull << 30; // leave the disk room for macOS swap
+     static constexpr size_t SWAP_MAX_SHARED = 1024; // sharing more than this is the same conversation, edited
+ 
++    // A request continues a conversation only if it shares the text up to the conversation's first assistant message (pin_task):
++    // a harness gives its subagents the main conversation's system prompt and tool list, so they share thousands of tokens with it
++    // and still are other conversations. Without that position (no assistant message yet, LLAMA_CKPT_PIN=0): SWAP_MAX_SHARED.
++    static size_t swap_same_min(int32_t pin_task) {
++        return pin_task > 0 ? (size_t) pin_task : SWAP_MAX_SHARED;
++    }
++
+     static const std::string & swap_dir() {
+         static const std::string dir = [] { const char * e = getenv("LLAMA_SLOT_SWAP"); return std::string(e ? e : ""); }();
+         return dir;
+@@ -3157,6 +3165,7 @@ private:
+         }
+         e.tokens   = slot.prompt.tokens.clone();
+         e.pin_shed = slot.ckpt_pin_shed;
++        e.pin_task = slot.ckpt_pin_task;
+         // conversation text: readable by the owner only
+         const int fd = open(e.path.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0600);
+         if (fd < 0) {
+@@ -3201,6 +3210,7 @@ private:
+             const size_t n_ckpt = load_slot_checkpoints(it->path, nread, slot);
+             load_slot_draft(it->path, nread + n_ckpt, slot);
+             slot.ckpt_pin_shed = it->pin_shed;
++            slot.ckpt_pin_task = it->pin_task;
+             SLT_INF(slot, "slot swap: restored %zu tokens in %.0f ms\n", slot.prompt.tokens.size(), (ggml_time_us() - t_start) / 1000.0);
+         } catch (const std::exception & err) {
+             SLT_WRN(slot, "slot swap: restore failed (%s), processing the prompt again\n", err.what());
+@@ -3220,16 +3230,16 @@ private:
+         }
+         const size_t n_live = slot.prompt.tokens.get_common_prefix(task.tokens);
+         auto   best   = swap_entries.end();
+-        size_t n_best = std::max(n_live, SWAP_MAX_SHARED);
++        size_t n_best = n_live;
+         for (auto it = swap_entries.begin(); it != swap_entries.end(); ++it) {
+             const size_t n = it->tokens.get_common_prefix(task.tokens);
+-            if (n > n_best) {
++            if (n > n_best && n >= swap_same_min(it->pin_task)) {
+                 best   = it;
+                 n_best = n;
+             }
+         }
+         const std::string path_in = best == swap_entries.end() ? "" : best->path;
+-        if (n_live < SWAP_MAX_SHARED && slot.prompt.tokens.size() >= SWAP_MIN_TOKENS) {
++        if (n_live < swap_same_min(slot.ckpt_pin_task) && slot.prompt.tokens.size() >= SWAP_MIN_TOKENS) {
+             // the entry about to be read is freed right after, so it neither counts nor gets pushed out
+             const bool has_best = best != swap_entries.end();
+             if (has_best) {
+-- 
+2.50.1 (Apple Git-155)
+

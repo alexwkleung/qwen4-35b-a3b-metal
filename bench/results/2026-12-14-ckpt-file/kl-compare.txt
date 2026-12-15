@@ -1,0 +1,3 @@
+/Users/alex/Git/qwen4-35b-a3b-metal/bench/results/2026-12-14-ckpt-file/ram/kl.json: 6/6 points identical (max |dlogprob| 0.00e+00) | fill 115474 tok 480.1 s | restores 24704 tok 106.0 s
+/Users/alex/Git/qwen4-35b-a3b-metal/bench/results/2026-12-14-ckpt-file/file/kl.json: 6/6 points identical (max |dlogprob| 0.00e+00) | fill 115474 tok 545.6 s | restores 24704 tok 118.3 s
+/Users/alex/Git/qwen4-35b-a3b-metal/bench/results/2026-12-14-ckpt-file/press/kl.json: 6/6 points identical (max |dlogprob| 0.00e+00) | fill 115474 tok 537.1 s | restores 24704 tok 127.6 s

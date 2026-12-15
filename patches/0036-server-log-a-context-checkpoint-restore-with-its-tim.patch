@@ -1,0 +1,42 @@
+From 741297ac3244346a279e2942c9c304765504fce5 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 14 Dec 2026 19:09:27 -0700
+Subject: [PATCH] server : log a context checkpoint restore with its time, and
+ a full re-process, at the default level
+
+Both were trace-only. The restore time is the unmeasured part of file-backed checkpoints (LLAMA_CKPT_DIR) under
+memory pressure, and the harness log cannot show it: the restore runs before prompt processing is timed.
+---
+ tools/server/server-context.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 603fe82ac..c06411b82 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -4518,6 +4518,7 @@ private:
+                                     const auto & cur = *reuse.ckpt;
+ 
+                                     // restore the context checkpoint
++                                    const int64_t t_ckpt_restore = ggml_time_us();
+                                     if (!cur.load_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY) ||
+                                         !cur.load_dft(ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY)) {
+                                         if (cur.id_task != -1) {
+@@ -4530,12 +4531,12 @@ private:
+                                         // restore the draft's speculative state
+                                         common_speculative_set_state(spec.get(), slot.id, cur.data_spec);
+ 
+-                                        SLT_TRC(slot, "restored context checkpoint (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", n_past = %d, size = %.3f MiB)\n", cur.pos_min, cur.pos_max, cur.n_tokens, reuse.n_past, (float) cur.size() / 1024 / 1024);
++                                        SLT_INF(slot, "restored context checkpoint (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", n_past = %d, size = %.3f MiB) in %.1f ms\n", cur.pos_min, cur.pos_max, cur.n_tokens, reuse.n_past, (float) cur.size() / 1024 / 1024, (ggml_time_us() - t_ckpt_restore) / 1000.0);
+                                     }
+                                 }
+ 
+                                 if (reuse.n_past == 0 && !reuse.ckpt) {
+-                                    SLT_TRC(slot, "forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see %s)\n",
++                                    SLT_WRN(slot, "forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see %s)\n",
+                                             "https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055");
+                                 }
+ 
+-- 
+2.50.1 (Apple Git-155)
+

@@ -64,10 +64,14 @@ for i, (h, _) in enumerate(pts):
         dump.append({"point": i, "depth": fr["timings"]["prompt_n"], "cache_n": 0, "prompt_n": fr["timings"]["prompt_n"],
                      "restored": dist(fr)}); json.dump(dump, open(out, "w")); print(i, dump[-1]["depth"], flush=True)
         continue
-    req(h)                                                     # cache + checkpoints
+    r0 = req(h)                                                # cache + checkpoints
+    if os.environ.get("PRESS"):                                # ckpt-file.sh: let the server unwire (KEEP_ALIVE), then take PRESS GiB
+        import subprocess, time                                # elsewhere so the checkpoint files and the KV are evicted before the restore
+        time.sleep(12); subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "keepalive-press.py"), os.environ["PRESS"], "10"])
     r = req(e)
     d = {"point": i, "depth": r["timings"]["prompt_n"] + r["timings"].get("cache_n", 0),
-         "cache_n": r["timings"].get("cache_n", 0), "prompt_n": r["timings"]["prompt_n"], "restored": dist(r)}
+         "cache_n": r["timings"].get("cache_n", 0), "prompt_n": r["timings"]["prompt_n"], "restored": dist(r),
+         "fill_ms": r0["timings"]["prompt_ms"], "fill_n": r0["timings"]["prompt_n"], "restore_ms": r["timings"]["prompt_ms"]}
     if FRESH:
         fr = req(e, cache_prompt=False); d["fresh"] = dist(fr)
         if i < 2: d["fresh2"] = dist(req(e, cache_prompt=False))

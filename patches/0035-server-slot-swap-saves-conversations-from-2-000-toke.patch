@@ -1,0 +1,40 @@
+From 7aadf4cf02973523a64378c9baf5a15b9c820960 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Mon, 14 Dec 2026 17:59:42 -0700
+Subject: [PATCH] server : slot swap saves conversations from 2,000 tokens and
+ drops the shortest saved one first
+
+A save costs ~0.4 s, processing 2,000 tokens again ~10 s: the 8,192 minimum left a 5.9k main conversation unsaved
+when a subagent started on its first turn. More conversations then compete for the SWAP_MAX files, so the shortest
+is dropped first instead of the oldest and a long main conversation is the last to go.
+---
+ tools/server/server-context.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index a6821461c..603fe82ac 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -3114,7 +3114,7 @@ private:
+     std::list<swap_entry> swap_entries; // oldest first
+ 
+     static constexpr size_t SWAP_MAX        = 4;    // files kept: several subagents in a row must not push out the main one
+-    static constexpr size_t SWAP_MIN_TOKENS = 8192; // shorter conversations are cheaper to process again
++    static constexpr size_t SWAP_MIN_TOKENS = 2000; // a save costs ~0.4 s; processing 2,000 tokens again costs ~10 s
+     static constexpr uint64_t SWAP_MIN_FREE = 10ull << 30; // leave the disk room for macOS swap
+     static constexpr size_t SWAP_MAX_SHARED = 1024; // sharing more than this is the same conversation, edited
+ 
+@@ -3154,7 +3154,9 @@ private:
+             return false;
+         }
+         while (swap_entries.size() > n_max) {
+-            swap_drop(swap_entries.begin());
++            // the shortest conversation costs the least to process again: a long main conversation is the last to go
++            swap_drop(std::min_element(swap_entries.begin(), swap_entries.end(),
++                    [](const swap_entry & a, const swap_entry & b) { return a.tokens.size() < b.tokens.size(); }));
+         }
+         swap_entry e;
+         for (size_t i = 0; i <= SWAP_MAX; ++i) {
+-- 
+2.50.1 (Apple Git-155)
+

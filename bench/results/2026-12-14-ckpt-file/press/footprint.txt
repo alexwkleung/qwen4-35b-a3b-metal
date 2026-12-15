@@ -1,0 +1,43 @@
+level 13 swap total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+3692416
+======================================================================
+llama-server [9357]: 64-bit    Footprint: 797 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+ 584 MB        0 B          0 B         34    untagged (VM_ALLOCATE)
+  95 MB        0 B          0 B         32    MALLOC_SMALL
+  84 MB        0 B          0 B         27    MALLOC_LARGE
+  16 MB        0 B       736 KB        480    IOAccelerator (graphics)
+  14 MB        0 B          0 B          1    page table
+1104 KB        0 B          0 B          9    MALLOC metadata
+ 858 KB        0 B          0 B        459    __DATA
+ 577 KB        0 B          0 B        431    __DATA_DIRTY
+ 576 KB        0 B          0 B         46    stack
+ 272 KB        0 B          0 B          1    MALLOC_TINY
+ 181 KB        0 B          0 B       1332    unused dyld shared cache area
+ 112 KB        0 B          0 B        503    __AUTH_CONST
+ 112 KB        0 B          0 B          3    IOAccelerator
+  80 KB        0 B          0 B          3    MALLOC_NANO
+  80 KB     176 KB          0 B        507    __DATA_CONST
+  64 KB        0 B          0 B          4    IOKit
+  64 KB        0 B          0 B          2    __TPRO_CONST
+  32 KB        0 B          0 B          1    Activity Tracing
+  32 KB        0 B          0 B          1    tag 22
+  16 KB        0 B          0 B        259    __AUTH
+  16 KB        0 B          0 B          1    Owned physical footprint (unmapped) (graphics)
+  16 KB        0 B          0 B          1    os_alloc_once
+    0 B    3385 MB          0 B         19    mapped file
+    0 B    7904 KB          0 B        522    __TEXT
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    IOSurface
+    0 B        0 B          0 B          6    __LINKEDIT
+    ---        ---          ---        ---    ---
+ 797 MB    3393 MB       736 KB       4689    TOTAL
+
+Auxiliary data:
+    phys_footprint: 797 MB
+    phys_footprint_peak: 797 MB
+

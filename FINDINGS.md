@@ -2084,6 +2084,150 @@ the buffer lines). Wired delta after load, pass 1 / pass 2: 64k ub1024 10.92 / 1
 - MFlashKV, read for this: a GPU-initiated NVMe 4 KiB block I/O library (Hopper CUDA / Ascend, Linux, kernel module owns the drive), not a
   KV policy. Mooncake / LMCache store KV for reuse across requests -- here that is SLOT_SWAP (patch 0024), already served.
 
+## 2026-12-14: weight bytes have no exact savings left; a short residency keep-alive frees ~10.4 GiB of wired memory while idle (bench/keepalive-probe.sh)
+
+Question: can the weights take less wired memory at no quality cost? Served trunk by bucket (gguf-py header read): routed experts 8.67 GiB
+(IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS), always-on ~1.3, Q2_K shortlist head 0.16; token_embd (0.27) and blk.40 (0.46) are not wired.
+
+- **No lossless recode**: five 32 MiB samples of the file compress to 0.996-1.000 (zlib -9, lzma), byte entropy 7.92-7.96 of 8 bits.
+- **No dead experts**: 21 of 10,240 (layer, expert) pairs are never picked in the 126,420-token reika routing log = 18 MiB; <= 100 picks:
+  311 experts, 0.27 GiB, 0.03% of routing (that is pruning, declined).
+- **The lever is time, not bytes.** ggml-metal re-requests residency for 180 s after the last graph (`GGML_METAL_RESIDENCY_KEEP_ALIVE_S`),
+  longer than most reika tool runs, so the weights stay wired through `tsc` / vitest and while the user reads. Probe: served launcher at
+  -c 8192, q4_0 KV, fresh boot, apps closed, no swap in either arm; 4 requests of ~25 prompt + 24 generated tokens, `cache_prompt` off:
+
+  | keep-alive | wired while idle (system total) | memory level idle | next request, prompt phase | decode |
+  |---|---|---|---|---|
+  | 180 s (default) | 11.76 GiB for the whole 40 s | 17-18 | 0.38 s | 28.5 t/s |
+  | 5 s | 11.76 -> **1.35 GiB** from ~9 s idle | **84** | 0.59 s (+0.2 s re-wire, pages still cached) | 28.6 t/s |
+  | 5 s, after another process took and freed 6 GiB | 1.5 GiB | 82 | **3.79 s** (evicted pages re-read) | 26.8, then 28.7 t/s |
+
+- Everything unwires, KV and compute buffers included (those become ordinary anonymous memory; the weights are clean file pages over
+  the mmap, dropped without swap). Wired returns to 11.95 GiB on the next request. Output is not affected: no weight or kernel changes.
+- Not measured: the served 64k config, a real reika session (how often the re-wire is cold, and whether apps that grew into the freed
+  memory are pushed to swap when the model returns), and KV restored after being compressed or swapped.
+- n=1 per cell. Opt-in in the stack launcher: `KEEP_ALIVE=5` on serve-qwen4.sh.
+- Other exact levers, sized but not built: context checkpoints as SSD files (8 x 63 MiB of f32 host memory, like patch 0024), the QSA
+  selection mask (~0.25 of the 0.375 GiB compute buffer at 64k ub 1024; row lists, #33007), KV grown on demand (0.44 GiB + mask wired
+  for 64k from the first token).
+
+## 2026-12-14: patch 0033 -- context checkpoints in unlinked mapped files (LLAMA_CKPT_DIR): 0.5 GiB less process memory, restores bit-identical (bench/ckpt-file.sh)
+
+A checkpoint state is 63.1 MiB of f32 in anonymous memory, 8 of them at the served count. Under pressure float data compresses
+badly and goes to swap. Patch 0033 gives `common_prompt_checkpoint::data_tgt` an allocator that maps an unlinked 0600 file in
+`LLAMA_CKPT_DIR` (shared mapping), so the kernel can write a state to its own file and drop it. No other code changes: the
+vector's bytes are the mapping. Unlinked, so the space returns when the mapping goes, also after a kill. Under 10 GiB free on the
+disk, or on any failure, the state stays in anonymous memory.
+
+- **Exact and smaller** (served config: 64k, ub 1024, q4_0 KV, 8 checkpoints, pins on; `ckpt-q8-kl.py` over 6 points from 3 reika
+  sessions, depth 5.7k-30.6k: cache a history, edit its last message, restore; same binary, env only):
+
+  | arm | restored top-20 logprobs vs ram | server phys_footprint |
+  |---|---|---|
+  | ram | -- | 1294 MB |
+  | file | 6/6 identical, max diff 0 | 797 MB |
+  | file + keep-alive 5 s + another process takes 6 GiB before each restore | 6/6 identical, max diff 0 | 797 MB |
+
+  The third arm is also the first keep-alive run at 64k: KV and checkpoints survive being unwired and evicted bit for bit; its
+  restores took ~3-4 s longer each (re-wire after eviction; heat between arms makes that approximate).
+- **Write cost, one 63 MiB state** (standalone timing of the same calls, 30-40 states, 8 kept): heap 6.5 ms; file with
+  `F_PREALLOCATE` + `msync(MS_ASYNC)` (first version) 175-186 ms; file with `F_PREALLOCATE` only 160-164; **file, no preallocation
+  45-48 ms (served form)**; heap copy + `pwrite` + read-only map 32-40. A cached read-through of the mapping is 3-5 ms.
+- **No msync**: nothing is written while memory is spare, and most checkpoints are evicted from the list before they would be
+  needed from disk. With the eager write every checkpoint created was 63 MiB to the SSD.
+- Final form re-checked on 2 points: file and press arms identical to ram, footprint 792-793 MB.
+- **Prefill time between arms is not usable** (ram ran first and coolest: fill 480 s vs 546 / 537, restores 106 vs 118 / 128 s);
+  the per-state timing above is the cost: ~40 ms per checkpoint created.
+- Not measured: a restore at 50-60k depth, a real session, the SSD read of an evicted state on its own, 12 checkpoints with files
+  (12 was -11.6% prompt tokens vs -10.2% for 8 on the 12-09 replay, then for +505 MiB of anonymous memory).
+- Opt-in: `CKPT_FILES=1` on serve.sh / the stack's serve-qwen4.sh.
+
+## 2026-12-14: slot swap with a 5 s keep-alive: exact, +0.3 s on the return turn
+
+`bench/swap-keepalive.py`, served 64k config, fresh boot (0 swap), one server per arm, n=1. A 17.7k-token conversation, an
+unrelated 1.8k request (the conversation goes to the SSD, 375 MiB), a 20 s pause, then the conversation continues with 769 new
+tokens. Results in `bench/results/2026-12-14-swap-keepalive/`.
+
+| arm | wired after 14 s idle | level | return turn (wall) | logprobs vs never swapped |
+|---|---|---|---|---|
+| never swapped, keep-alive 180 s | 12.27 GiB | 12 | 3.59 s | reference |
+| swapped, keep-alive 180 s | 12.26 GiB | 13 | 3.82 s | 8/8 identical |
+| swapped, keep-alive 5 s | 1.12 GiB | 85 | 4.11 s | 8/8 identical |
+| swapped, keep-alive 5 s, 6 GiB taken by another process in the pause | 1.11 GiB | 85 | 7.34 s | 8/8 identical |
+
+The save took 412-456 ms and the read-back 238-274 ms in every arm. No guard trip, swap stayed 0. Not measured: a 44k
+conversation (state ~2.5x larger), and a read-back that itself outlasts the 5 s keep-alive.
+
+## 2026-12-14: slot swap never fired for real reika subagents; patch 0034
+
+The real-log check on the day's sessions showed a trailing-note turn that kept 0 of 44,623 tokens (287 s). It was the first main
+turn after a subagent run (10 rounds, up to 47k tokens): the case patch 0024 exists for. Cause: 0024 saved the live conversation
+only when the incoming request shared under 1,024 tokens with it. reika builds a subagent's prompt with the same function as the
+main session's, so the two share the system prompt and tool list and the subagent counted as an edit of the same conversation.
+Every earlier test (slot-swap, swap-edge, swap-replay, swap-keepalive) gave the side request its own opening.
+
+Patch 0034: a request continues a conversation only if it shares the text up to that conversation's first assistant message
+(the task pin of 0023, also stored with each saved entry); below that it is another conversation. Without a pin the old limit applies.
+
+`bench/swap-shared.py`, -c 24576, keep-alive 5 s: main (2.8k-token system prompt + task + one turn), subagent 1 (two requests),
+subagent 2, main continues, then main with its first tool result shed. cache_n of the main return:
+
+| side requests | before 0034 | after 0034 |
+|---|---|---|
+| own system prompt | 13,220 of 13,959 (restored) | 12,245 of 12,961 (restored) |
+| the main conversation's system prompt | 2,825 of 14,598 (re-read) | 13,367 of 14,132 (restored) |
+
+After 0034 the shed turn kept 11,472 / 12,542 tokens and wrote no file (a shed diverges after the first assistant message).
+The "before" run had one side conversation and no shed. Not measured: logprobs of a restore with a shared opening (the save and
+restore code is unchanged, only the decision), and a real reika session.
+
+**Give a test conversation the real harness's opening.** Three passing test scripts missed this because their subagents did not
+look like reika's.
+
+## 2026-12-14: slot swap minimum 8,192 -> 2,000 tokens, shortest file dropped first; patch 0035
+
+First real session on 0034: a subagent started on the first turn, when the main conversation was 5,927 tokens, under the
+8,192 minimum, so it was not saved and its return re-read 10,068 tokens (55 s, ~4k of them new). The only save was the
+finished 38k subagent conversation, never read back. So 0034 was still unconfirmed in a real session (confirmed later the same day, last section).
+
+Patch 0035: `SWAP_MIN_TOKENS` 2,000, and a full file list drops its shortest conversation, not its oldest (more conversations
+now compete for the 4 files). `bench/swap-shared.py`, third phase added: a 12.7k conversation is saved, 5 unrelated ~2.6k
+conversations run, 4 files exist, the long one is restored (12,733 of 13,488 tokens kept). The first two phases repeat the
+0034 results. Results in `bench/results/2026-12-14-swap-shared/min2000/`.
+
+Cost seen in the test: a 2.5-2.8k conversation saves in 276-468 ms as a 270-396 MiB file (the recurrent state and its
+checkpoints do not shrink with the conversation), a 5.6-6.7k one in 332-690 ms, 291-425 MiB.
+
+## 2026-12-14: slot swap confirmed on two real reika sessions (patches 0034 + 0035)
+
+Two sessions with a prompt that names the subagent tool; `saved` and `restored` lines seen in the server output, figures
+from the reika logs:
+
+| main size when the subagent started | subagent grew to | main return kept | re-read | prompt time |
+|---|---|---|---|---|
+| 5,959 | 56k | 6,181 | 2,148 | 12 s |
+| 22,839 | 43k | 23,559 | 2,230 | 13 s |
+
+The re-read tokens are the subagent's report (new text). The first row is under the old 8,192 minimum: 0035's case. Without
+0034 the second return would have re-read all 25.8k tokens (~150 s at that session's prefill rate).
+
+## 2026-12-14: KEEP_ALIVE=5 is the launcher default
+
+`serve.sh` (and the stack's `serve-qwen4.sh`) now export `GGML_METAL_RESIDENCY_KEEP_ALIVE_S=5` unless `KEEP_ALIVE` or the
+variable itself is set; `KEEP_ALIVE=180` restores ggml-metal's default. Basis: the probe and slot-swap checks above, and
+five real 64k reika sessions the same day with no visible change in decode, prefill or shed re-reads. `CKPT_FILES` stays opt-in.
+
+## 2026-12-14: checkpoint restores are logged with their time; patch 0036
+
+The server printed pins and evictions but not restores (trace level). For the `CKPT_FILES` trial the open question is how
+long a file-backed checkpoint takes to read back under memory pressure, and the reika log cannot show it: the restore runs
+before prompt processing is timed. Patch 0036 prints the restore line at the default level with `in N ms`, and the
+from-token-0 line as a warning. Checkpoint creation stays at trace level (it would print on most turns).
+
+Smoke test, -c 8192, `LLAMA_CKPT_DIR` set, Chrome and Nori open (memory level 8, 2.7 GB swap in use), n=1: a shed restored
+the 63 MiB checkpoint at token 1,458 in 253 ms; an unrelated request printed the from-0 warning. No in-memory or idle-machine
+figure to compare against yet.
+
 ## 2026-12-14: the ANE as a prefill accelerator -- fast enough, but no exact format fits in memory on M2 (closed)
 
 Question: could the Neural Engine take the dense matmuls during prefill (the approach in llama.cpp #10453, ggml-ane,
@@ -2183,3 +2327,23 @@ arithmetic on existing numbers: the ANE + IOSurface times above, GPU time per te
   event-fenced external op per layer), and the unmeasured fp16 output error, for ~+2-2.5% prefill (~1% of session time).
 
 Verdict unchanged: closed on M2. The gain is set by how many fp16 bytes move to the ANE, not by which tensors.
+
+## 2026-12-15: CKPT_FILES=1 is the launcher default (real-session check passed)
+
+The trial from 2026-12-14 (patch 0033 on the stack's served line) was checked on the real reika logs since the flag went
+live (2026-12-15 00:29 UTC), with `bench/reika-reread.py` split at that time and the server's restore lines (patch 0036)
+read from the stack's router logs:
+
+| | sheds | restored from token 0 | mean re-read | mean time |
+|---|---|---|---|---|
+| pins + slot swap, before the flag (since 12-10) | 37 | 0 | 24.0k tokens | 150 s |
+| with `CKPT_FILES=1` | 16 | 0 | 25.3k tokens | 153 s |
+
+- Trailing-note turns: median re-read 587 tokens (571 before), n 83.
+- 93 logged checkpoint restores (63 MiB each): median 222 ms, p90 304 ms, worst 516 ms. No checkpoint or mapping errors.
+- The one from-zero warning in the logs is a new conversation right after a slot-swap save, not a shed.
+- User report over the same sessions: no visible difference in stability (anecdotal).
+
+`serve.sh` and the stack's `serve-qwen4.sh` now default to `CKPT_FILES=1`; `CKPT_FILES=0` keeps the states in process memory.
+
+Not explained: one slot-swap save of a 55k-token conversation took 3,971 ms for 950 MiB (shorter ones measured 0.3-0.9 s).
