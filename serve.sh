@@ -23,6 +23,9 @@
 #              10.2% fewer prompt tokens than 4, 12 only 1.4% more). Default on.
 #   SLOT_SWAP=0  do not save a long conversation to the SSD when an unrelated request (e.g. a subagent) replaces it (patch
 #              0024). Up to 4 files, ~0.3-0.9 GiB each, in the macOS per-user temp folder; deleted when the server stops.
+#   KEEP_ALIVE=180  keep the weights wired 180 s after the last request (ggml-metal's default) instead of 5 s. At 5 s
+#              they unwire ~9 s into idle (11.76 -> 1.35 GiB wired) and the next request costs +0.2 s, 3.8 s if
+#              another process used the memory in between.
 #   THINK=0    reasoning off (reasoning_effort=off) + the card's non-thinking sampler.
 #   EFFORT     low|high|xhigh (template default: high). Anything else makes the template raise.
 #   FA_MMA=0   QSA prefill attention on the vec kernel instead of patch 0009's simdgroup-matrix kernel.
@@ -55,8 +58,8 @@ fi
 if [ "${CKPT_FILES:-0}" = 1 ]; then
   CKD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-ckpt"; mkdir -p -m 700 "$CKD" && export LLAMA_CKPT_DIR="$CKD"
 fi
-# KEEP_ALIVE=<seconds> (opt-in; ggml-metal default 180): how long the Metal buffers stay wired after the last request.
-[ -n "${KEEP_ALIVE:-}" ] && export GGML_METAL_RESIDENCY_KEEP_ALIVE_S="$KEEP_ALIVE"
+# KEEP_ALIVE=<seconds> (default 5; ggml-metal's own default is 180): how long the Metal buffers stay wired after the last request.
+export GGML_METAL_RESIDENCY_KEEP_ALIVE_S="${KEEP_ALIVE:-${GGML_METAL_RESIDENCY_KEEP_ALIVE_S:-5}}"
 if [ "${SLOT_SWAP:-1}" = 1 ]; then
   SWAPD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-slot-swap"; mkdir -p -m 700 "$SWAPD" && export LLAMA_SLOT_SWAP="$SWAPD"
 fi

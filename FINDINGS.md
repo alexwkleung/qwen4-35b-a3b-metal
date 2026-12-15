@@ -2210,3 +2210,9 @@ from the reika logs:
 
 The re-read tokens are the subagent's report (new text). The first row is under the old 8,192 minimum: 0035's case. Without
 0034 the second return would have re-read all 25.8k tokens (~150 s at that session's prefill rate).
+
+## 2026-12-14: KEEP_ALIVE=5 is the launcher default
+
+`serve.sh` (and the stack's `serve-qwen4.sh`) now export `GGML_METAL_RESIDENCY_KEEP_ALIVE_S=5` unless `KEEP_ALIVE` or the
+variable itself is set; `KEEP_ALIVE=180` restores ggml-metal's default. Basis: the probe and slot-swap checks above, and
+five real 64k reika sessions the same day with no visible change in decode, prefill or shed re-reads. `CKPT_FILES` stays opt-in.
