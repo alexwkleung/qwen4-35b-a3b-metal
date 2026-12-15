@@ -2283,3 +2283,23 @@ params = **3.44 GiB** (1,343 MiB as served); `attn_qkv_gate` alone is 755M = 1.4
 compact ANE format is lossy. Reopen for: an exact compressed format the ANE runs (blockwise int4 may run on M4-class
 ANEs; unverified here), or a machine with memory to spare. NPUMoE (M2 Ultra, CoreML) is not a counterexample: its
 speedups are against CPU/CoreML baselines, its own table has the GPU faster, and it drops 10-20% of tokens.
+
+## 2026-12-15: CKPT_FILES=1 is the launcher default (real-session check passed)
+
+The trial from 2026-12-14 (patch 0033 on the stack's served line) was checked on the real reika logs since the flag went
+live (2026-12-15 00:29 UTC), with `bench/reika-reread.py` split at that time and the server's restore lines (patch 0036)
+read from the stack's router logs:
+
+| | sheds | restored from token 0 | mean re-read | mean time |
+|---|---|---|---|---|
+| pins + slot swap, before the flag (since 12-10) | 37 | 0 | 24.0k tokens | 150 s |
+| with `CKPT_FILES=1` | 16 | 0 | 25.3k tokens | 153 s |
+
+- Trailing-note turns: median re-read 587 tokens (571 before), n 83.
+- 93 logged checkpoint restores (63 MiB each): median 222 ms, p90 304 ms, worst 516 ms. No checkpoint or mapping errors.
+- The one from-zero warning in the logs is a new conversation right after a slot-swap save, not a shed.
+- User report over the same sessions: no visible difference in stability (anecdotal).
+
+`serve.sh` and the stack's `serve-qwen4.sh` now default to `CKPT_FILES=1`; `CKPT_FILES=0` keeps the states in process memory.
+
+Not explained: one slot-swap save of a 55k-token conversation took 3,971 ms for 950 MiB (shorter ones measured 0.3-0.9 s).

@@ -26,6 +26,9 @@
 #   KEEP_ALIVE=180  keep the weights wired 180 s after the last request (ggml-metal's default) instead of 5 s. At 5 s
 #              they unwire ~9 s into idle (11.76 -> 1.35 GiB wired) and the next request costs +0.2 s, 3.8 s if
 #              another process used the memory in between.
+#   CKPT_FILES=0  keep the checkpoint states in process memory instead of unlinked mapped files in the per-user temp
+#              folder (patch 0033). In files they are written out and dropped under memory pressure, not compressed
+#              or swapped; restores are identical and take ~0.2 s.
 #   THINK=0    reasoning off (reasoning_effort=off) + the card's non-thinking sampler.
 #   EFFORT     low|high|xhigh (template default: high). Anything else makes the template raise.
 #   FA_MMA=0   QSA prefill attention on the vec kernel instead of patch 0009's simdgroup-matrix kernel.
@@ -54,8 +57,8 @@ if [ "${CKPT:-1}" = 1 ]; then
   export LLAMA_CKPT_ALL_MSGS=1 LLAMA_ARG_CHECKPOINT_MIN_SPACING_NT=1024 LLAMA_ARG_CTX_CHECKPOINTS="${CKPT_N:-8}"
   export LLAMA_CKPT_PIN="${LLAMA_CKPT_PIN:-1}"   # patch 0023: cheaper harness sheds; 0 = off
 fi
-# CKPT_FILES=1 (patch 0033, opt-in): checkpoint states in unlinked files in the per-user temp folder instead of process memory.
-if [ "${CKPT_FILES:-0}" = 1 ]; then
+# CKPT_FILES (patch 0033, default 1 since 2026-12-15; 0 = process memory): checkpoint states in unlinked files in the per-user temp folder instead of process memory.
+if [ "${CKPT_FILES:-1}" = 1 ]; then
   CKD="$(getconf DARWIN_USER_TEMP_DIR)qwen4-ckpt"; mkdir -p -m 700 "$CKD" && export LLAMA_CKPT_DIR="$CKD"
 fi
 # KEEP_ALIVE=<seconds> (default 5; ggml-metal's own default is 180): how long the Metal buffers stay wired after the last request.
