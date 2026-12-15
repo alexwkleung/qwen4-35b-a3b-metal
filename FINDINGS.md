@@ -2347,3 +2347,29 @@ read from the stack's router logs:
 `serve.sh` and the stack's `serve-qwen4.sh` now default to `CKPT_FILES=1`; `CKPT_FILES=0` keeps the states in process memory.
 
 Not explained: one slot-swap save of a 55k-token conversation took 3,971 ms for 950 MiB (shorter ones measured 0.3-0.9 s).
+
+## 2026-12-15: 12 context checkpoints trialled on real sessions, not adopted (stays 8)
+
+The stack's served line ran `LLAMA_ARG_CTX_CHECKPOINTS=12` for three router sessions (from 2026-12-15 20:20 UTC), compared
+with the 8-checkpoint sessions since `CKPT_FILES=1` went live. Same method as the section above.
+
+| | 8 checkpoints | 12 checkpoints |
+|---|---|---|
+| sheds | 16 | 9 |
+| restored from token 0 | 0 | 0 |
+| mean shed re-read | 25.3k tokens / 153 s | 22.6k tokens / 140 s |
+| mean gap, restore point to change point | 504 tokens | 356 tokens |
+| trailing-note turns, median re-read | 587 tokens (n 83) | 646 tokens (n 68) |
+| checkpoint restores | 93, median 222 ms, worst 516 | 81, median 230 ms, worst 686 |
+| slot-swap save, 40-56k tokens | 848-950 MiB in 3.9-4.0 s (n 2) | 1,028-1,211 MiB in 6.0-6.8 s (n 3) |
+| slot-swap read-back, ~53-55k tokens | 818 ms | 1,187 ms |
+
+- The re-read and gap differences are inside the spread of 8-checkpoint groups (37 sheds before `CKPT_FILES`: 24.0k tokens,
+  gap 307), and 9 sheds is a small sample. A checkpoint can only save the gap, already ~1-2% of a shed re-read.
+- The slot-swap cost is the one clear change: about 240 MiB (4 x 63 MiB) and 2-3 s more per save of a long conversation.
+- No errors. Two from-zero warnings in the 12-checkpoint logs; no reika turn in that group lost its cache, so they are
+  taken to be new conversations (not traced one by one).
+- User report: no visible difference.
+
+`CKPT_N` stays 8. This also shows the 4 s save noted above scales with the checkpoint bytes written, though why a save of
+~1 GiB takes several seconds is still not explained.
