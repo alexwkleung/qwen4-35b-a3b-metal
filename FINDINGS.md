@@ -2174,5 +2174,12 @@ arithmetic on existing numbers: the ANE + IOSurface times above, GPU time per te
   difference: ~+2.5% prefill for ~0.35-0.4 GiB wired. Against it: 40 GPU -> ANE -> GPU round trips per ubatch, each a
   command-buffer split and a CPU wait; the concurrency probe above measured up to -22% on a GPU matmul running beside
   the ANE; and it needs the graph split at every layer. Best case is about the same as `attn_q` alone.
+- **Contention measured 2026-12-15 (ABBA, idle machine, level 84; raw: `bench/results/2026-12-15-ane-overlap/`):** the
+  served routed-expert matmuls (IQ2_XXS `MUL_MAT_ID`, 1024 tokens) with the shared expert's gate/up program looping
+  non-stop on the ANE: gate/up 9831 / 9738 us alone vs 9891 / 9786 with the ANE (+0.5-0.6%), down 10199 / 10200 vs 10237 /
+  10239 (+0.4%). The ANE side slowed ~10-18% (eval 335 -> ~380 us). Contention is not the blocker. Continuous looping is
+  the worst case; in the overlap the ANE would be busy ~1.5 ms of each layer's ~20 ms of expert work, leaving plenty of
+  slack for the handoff as well. What is left against it is the memory (~0.35-0.4 GiB wired), the ggml-metal work (an
+  event-fenced external op per layer), and the unmeasured fp16 output error, for ~+2-2.5% prefill (~1% of session time).
 
 Verdict unchanged: closed on M2. The gain is set by how many fp16 bytes move to the ANE, not by which tensors.
