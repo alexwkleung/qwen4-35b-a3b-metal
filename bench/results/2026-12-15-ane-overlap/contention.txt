@@ -1,0 +1,15 @@
+# GPU MUL_MAT_ID (served expert shapes, IQ2_XXS, 1024 tokens; test-backend-ops Q4_PERF) alone (A) vs with anebench 1024 10 5 (shexp gate/up) looping on the ANE (B); 30 s idle between arms, no server loaded
+== A 12:18:54 level 84
+m=512,n=1024,k=2048  9831.14 us/run
+m=2048,n=1024,k=512 10198.97 us/run
+== B 12:19:44 level 84
+m=512,n=1024,k=2048  9891.09 us/run
+m=2048,n=1024,k=512 10236.63 us/run
+shexp gate/up        M=  512 K= 2048 N=1024  compile     55 ms | eval    382.8 us  5.61 TF | +io    560.6 us  3.83 TF | +ggml-ane cvt    728.0 us  2.95 TF | relerr 3.5e-05
+== A 12:20:41 level 84
+m=512,n=1024,k=2048  9738.06 us/run
+m=2048,n=1024,k=512 10200.37 us/run
+== B 12:21:29 level 84
+m=512,n=1024,k=2048  9786.15 us/run
+m=2048,n=1024,k=512 10238.83 us/run
+shexp gate/up        M=  512 K= 2048 N=1024  compile     60 ms | eval    378.9 us  5.67 TF | +io    523.1 us  4.11 TF | +ggml-ane cvt    682.6 us  3.15 TF | relerr 3.5e-05
