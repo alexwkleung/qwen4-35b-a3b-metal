@@ -2139,3 +2139,40 @@ params = **3.44 GiB** (1,343 MiB as served); `attn_qkv_gate` alone is 755M = 1.4
 compact ANE format is lossy. Reopen for: an exact compressed format the ANE runs (blockwise int4 may run on M4-class
 ANEs; unverified here), or a machine with memory to spare. NPUMoE (M2 Ultra, CoreML) is not a counterexample: its
 speedups are against CPU/CoreML baselines, its own table has the GPU faster, and it drops 10-20% of tokens.
+
+### Addendum 2026-12-15: the smaller dense matmuls instead of `attn_qkv_gate` -- same memory per gain (estimate, not measured)
+
+Question: would putting only the smaller dense matmuls on the ANE give a useful prefill gain for less memory? This is
+arithmetic on existing numbers: the ANE + IOSurface times above, GPU time per tensor at the 12-08 served-kernel rates
+(Q4_K ~2.1-2.3 TF, Q6_K ~1.8, at 1024 tokens per call), and 12-08's ~4.42 s per 1024-token ubatch at 16k. Check: it gives
+`attn_qkv_gate` alone 1.135x, matching the ~1.14x above. The served rates and the ANE times come from different sessions
+(the ANE arms were short and cool), so the savings may be ~20-30% high.
+
+| tensor (served layers) | fp16 weights | GPU time saved per ubatch | saved per fp16 GiB |
+|---|---|---|---|
+| `attn_qkv_gate` (30) | 1.41 GiB | ~527 ms | 375 ms |
+| `attn_q` (10) | 0.31 GiB | ~135 ms | 430 ms |
+| `ssm_out` (30) | 0.47 GiB | ~193 ms | 410 ms |
+| `attn_output` (10) | 0.16 GiB | ~64 ms | 410 ms |
+| `hc_*_up` (80) | 0.31 GiB | ~90 ms | 290 ms |
+| shared expert gate/up/down (120) | 0.23 GiB | ~36-66 ms | 150-280 ms |
+
+- **Every dense tensor except `attn_qkv_gate`, taken together (1.48 GiB fp16), saves about what `attn_qkv_gate` alone saves:**
+  ~530 ms per ubatch, ~1.14x prefill, for the same memory. Going smaller does not lower the memory per unit of gain.
+- The mid-size Q6_K tensors are the best value per byte (they are slow on the GPU). The smallest are the worst: the ANE is
+  only 1.6-1.8x faster at those shapes, the copies dominate, and they need 80-120 handoffs per ubatch.
+- Rule of thumb, with programs wiring 1.4-1.8x their fp16 size: **~6% prefill (~2% of session time) per GiB of extra
+  wired memory**, whichever tensors are chosen.
+- The budget is ~0.5 GiB at most (MTP's +0.9 GiB swapped the 64k config). The best fit is `attn_q` alone: ~0.45-0.55 GiB
+  wired, 10 handoffs per ubatch, ~+3% prefill, ~1% of session time. That is below what one A/B can separate here.
+- Also against it: ANE programs stay wired after unload, so the slice would stay wired through decode and idle time,
+  which undoes `KEEP_ALIVE=5` for it. Recompiling instead costs ~2.2 s per prefill burst for `attn_q`. The fp16 output
+  error is still unmeasured against the rounding floor.
+- **Shared-expert overlap, the one structurally different option.** In `build_layer_ffn` the shared expert reads the
+  same input as the routed experts and meets them only at the final `ggml_add`, so it could run on the ANE while the GPU
+  runs `MUL_MAT_ID`. That would hide all of its GPU time (~100-120 ms per ubatch at served rates), not just the
+  difference: ~+2.5% prefill for ~0.35-0.4 GiB wired. Against it: 40 GPU -> ANE -> GPU round trips per ubatch, each a
+  command-buffer split and a CPU wait; the concurrency probe above measured up to -22% on a GPU matmul running beside
+  the ANE; and it needs the graph split at every layer. Best case is about the same as `attn_q` alone.
+
+Verdict unchanged: closed on M2. The gain is set by how many fp16 bytes move to the ANE, not by which tensors.
