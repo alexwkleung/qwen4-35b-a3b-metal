@@ -2157,3 +2157,29 @@ tokens. Results in `bench/results/2026-12-14-swap-keepalive/`.
 
 The save took 412-456 ms and the read-back 238-274 ms in every arm. No guard trip, swap stayed 0. Not measured: a 44k
 conversation (state ~2.5x larger), and a read-back that itself outlasts the 5 s keep-alive.
+
+## 2026-12-14: slot swap never fired for real reika subagents; patch 0034
+
+The real-log check on the day's sessions showed a trailing-note turn that kept 0 of 44,623 tokens (287 s). It was the first main
+turn after a subagent run (10 rounds, up to 47k tokens): the case patch 0024 exists for. Cause: 0024 saved the live conversation
+only when the incoming request shared under 1,024 tokens with it. reika builds a subagent's prompt with the same function as the
+main session's, so the two share the system prompt and tool list and the subagent counted as an edit of the same conversation.
+Every earlier test (slot-swap, swap-edge, swap-replay, swap-keepalive) gave the side request its own opening.
+
+Patch 0034: a request continues a conversation only if it shares the text up to that conversation's first assistant message
+(the task pin of 0023, also stored with each saved entry); below that it is another conversation. Without a pin the old limit applies.
+
+`bench/swap-shared.py`, -c 24576, keep-alive 5 s: main (2.8k-token system prompt + task + one turn), subagent 1 (two requests),
+subagent 2, main continues, then main with its first tool result shed. cache_n of the main return:
+
+| side requests | before 0034 | after 0034 |
+|---|---|---|
+| own system prompt | 13,220 of 13,959 (restored) | 12,245 of 12,961 (restored) |
+| the main conversation's system prompt | 2,825 of 14,598 (re-read) | 13,367 of 14,132 (restored) |
+
+After 0034 the shed turn kept 11,472 / 12,542 tokens and wrote no file (a shed diverges after the first assistant message).
+The "before" run had one side conversation and no shed. Not measured: logprobs of a restore with a shared opening (the save and
+restore code is unchanged, only the decision), and a real reika session.
+
+**Give a test conversation the real harness's opening.** Three passing test scripts missed this because their subagents did not
+look like reika's.

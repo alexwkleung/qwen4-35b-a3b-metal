@@ -1,0 +1,24 @@
+loaded, level 12
+== side requests with a distinct opening
+  main                   cache_n      0  prompt_n  12249  wall   46.9 s
+  sub 1                  cache_n      0  prompt_n   5378  wall   20.7 s
+  sub 1, next turn       cache_n   5374  prompt_n    752  wall    3.4 s
+  sub 2 (new)            cache_n      0  prompt_n   5582  wall   21.4 s
+  main continues         cache_n  12245  prompt_n    716  wall    4.1 s
+  -> main RESTORED
+  main, first result shed cache_n  11472  prompt_n   1532  wall    8.5 s
+  -> shed kept 11472 (a shed must not be saved as another conversation)
+== side requests with a shared opening
+  main                   cache_n   2825  prompt_n  10546  wall   55.8 s
+  sub 1                  cache_n   2825  prompt_n   3025  wall   16.6 s
+  sub 1, next turn       cache_n   5846  prompt_n    804  wall    4.9 s
+  sub 2 (new)            cache_n   2825  prompt_n   2775  wall   15.1 s
+  main continues         cache_n  13367  prompt_n    765  wall    5.0 s
+  -> main RESTORED
+  main, first result shed cache_n  12542  prompt_n   1539  wall    9.3 s
+  -> shed kept 12542 (a shed must not be saved as another conversation)
+  slot swap: saved 12256 tokens, 463 MiB in 558 ms
+  slot swap: restored 12256 tokens in 332 ms
+  slot swap: saved 13011 tokens, 595 MiB in 729 ms
+  slot swap: saved 13378 tokens, 471 MiB in 484 ms
+  slot swap: restored 13378 tokens in 327 ms
