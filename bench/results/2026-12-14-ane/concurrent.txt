@@ -1,0 +1,10 @@
+# ANE (anebench 1024 25 0, attn_qkv_gate) running while test-backend-ops perf (Metal F16, Q4_PERF_BS=1024) runs; ~25 s arms, idle machine
+== ANE alone (qkv_gate, 8 s)
+attn_qkv_gate        M=12288 K= 2048 N=1024  compile    166 ms | eval   4194.8 us 12.29 TF | +io   5126.7 us 10.05 TF | +ggml-ane cvt   6241.8 us  8.26 TF | relerr 5.6e-05
+== GPU alone
+  m=12288,n=1024,k=2048 16620.11 us/run 3.10 TFLOPS
+  m=2048,n=1024,k=4096 5568.08 us/run 3.09 TFLOPS
+== ANE + GPU concurrently
+  m=12288,n=1024,k=2048 17025.00 us/run 3.03 TFLOPS
+  m=2048,n=1024,k=4096 7103.19 us/run 2.42 TFLOPS
+attn_qkv_gate        M=12288 K= 2048 N=1024  compile    164 ms | eval   4300.0 us 11.99 TF | +io   5089.6 us 10.13 TF | +ggml-ane cvt   6188.0 us  8.33 TF | relerr 5.6e-05
