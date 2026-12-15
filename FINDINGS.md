@@ -2216,3 +2216,14 @@ The re-read tokens are the subagent's report (new text). The first row is under 
 `serve.sh` (and the stack's `serve-qwen4.sh`) now export `GGML_METAL_RESIDENCY_KEEP_ALIVE_S=5` unless `KEEP_ALIVE` or the
 variable itself is set; `KEEP_ALIVE=180` restores ggml-metal's default. Basis: the probe and slot-swap checks above, and
 five real 64k reika sessions the same day with no visible change in decode, prefill or shed re-reads. `CKPT_FILES` stays opt-in.
+
+## 2026-12-14: checkpoint restores are logged with their time; patch 0036
+
+The server printed pins and evictions but not restores (trace level). For the `CKPT_FILES` trial the open question is how
+long a file-backed checkpoint takes to read back under memory pressure, and the reika log cannot show it: the restore runs
+before prompt processing is timed. Patch 0036 prints the restore line at the default level with `in N ms`, and the
+from-token-0 line as a warning. Checkpoint creation stays at trace level (it would print on most turns).
+
+Smoke test, -c 8192, `LLAMA_CKPT_DIR` set, Chrome and Nori open (memory level 8, 2.7 GB swap in use), n=1: a shed restored
+the 63 MiB checkpoint at token 1,458 in 253 ms; an unrelated request printed the from-0 warning. No in-memory or idle-machine
+figure to compare against yet.
