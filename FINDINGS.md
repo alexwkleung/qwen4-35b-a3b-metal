@@ -2183,3 +2183,17 @@ restore code is unchanged, only the decision), and a real reika session.
 
 **Give a test conversation the real harness's opening.** Three passing test scripts missed this because their subagents did not
 look like reika's.
+
+## 2026-12-14: slot swap minimum 8,192 -> 2,000 tokens, shortest file dropped first; patch 0035
+
+First real session on 0034: a subagent started on the first turn, when the main conversation was 5,927 tokens, under the
+8,192 minimum, so it was not saved and its return re-read 10,068 tokens (55 s, ~4k of them new). The only save was the
+finished 38k subagent conversation, never read back. So 0034 is still unconfirmed in a real session.
+
+Patch 0035: `SWAP_MIN_TOKENS` 2,000, and a full file list drops its shortest conversation, not its oldest (more conversations
+now compete for the 4 files). `bench/swap-shared.py`, third phase added: a 12.7k conversation is saved, 5 unrelated ~2.6k
+conversations run, 4 files exist, the long one is restored (12,733 of 13,488 tokens kept). The first two phases repeat the
+0034 results. Results in `bench/results/2026-12-14-swap-shared/min2000/`.
+
+Cost seen in the test: a 2.5-2.8k conversation saves in 276-468 ms as a 270-396 MiB file (the recurrent state and its
+checkpoints do not shrink with the conversation), a 5.6-6.7k one in 332-690 ms, 291-425 MiB. Not measured: a real session.

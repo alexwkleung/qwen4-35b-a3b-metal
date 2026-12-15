@@ -2,7 +2,7 @@
 """swap-shared.py <out_dir> -- does slot swap (patch 0024) fire when the interrupting request shares its opening with the main conversation, as a reika subagent does
 (same system prompt and tool list, different task)? 2026-12-14: a real session re-read 44.6k tokens after a subagent run. One server, -c 24576 (the logic does not depend on ctx):
   main (system S + task + one turn) -> subagent 1 (2 requests) -> subagent 2 -> main continues -> main with its first tool result shed.   side 'distinct': its own system prompt.   side 'shared': the same S (~3k tokens), different task.
-Prints cache_n of each request and the server's "slot swap" lines. Guard kills the server below memory level 6."""
+Then: a long conversation must survive 5 short ones (2,000-token minimum, shortest file dropped first, patch 0035). Prints cache_n of each request and the server's "slot swap" lines. Guard kills the server below memory level 6."""
 import glob, json, os, subprocess, sys, tempfile, threading, time, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); D = os.path.expanduser("~/llm-models/gguf/Qwen4-35B-A3B")
 BIN = os.environ.get("BIN", HERE + "/../llama.cpp/build/bin/llama-server"); src = "\n".join(open(f, errors="replace").read() for f in sorted(glob.glob(HERE + "/../llama.cpp/src/*.cpp")))
@@ -36,6 +36,10 @@ try:
         s2 = sub(2); ask("sub 2 (new)", s2)
         main += A(3); c = ask("main continues", main); ok = c > 8000; print(f"  -> main {'RESTORED' if ok else 'RE-READ FROM ' + str(c)}", flush=True)
         shed = main[:2] + [main[2], U("<tool_result 1>\n[dropped]")] + main[4:] + A(4); c = ask("main, first result shed", shed); print(f"  -> shed kept {c} (a shed must not be saved as another conversation)", flush=True)
+    print("== 5 short unrelated conversations (~2.5k tokens each) while a long one is saved: 4 files at most, the long one must stay", flush=True)
+    main = [{"role": "system", "content": S}, U("Task long.\n" + text(30000))] + A(5); ask("main", main)
+    for i in range(5): ask(f"short {i}", [{"role": "system", "content": f"Helper {i}."}, U(f"Note {i}.\n" + text(9000))])
+    print(f"  files: {len(glob.glob(T + '/*'))}", flush=True); main += A(6); c = ask("main continues", main); print(f"  -> main {'RESTORED' if c > 8000 else 'RE-READ FROM ' + str(c)}", flush=True)
 finally:
     p.terminate(); p.wait()
     for l in open(f"{OUT}/server.log", errors="replace"):
