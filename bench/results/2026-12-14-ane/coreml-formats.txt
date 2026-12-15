@@ -1,0 +1,14 @@
+# coreml_w4.py <variant> 8 and coreml_lutblock.py 8 32: eight 12288x2048 programs per format, CPU_AND_NE, coremltools 9.0,
+# deltas vs start (MiB). predict() times include Python/numpy I/O (~25 MiB output), so compare formats, not with anebench.
+fp16      weight file 48.0 MiB  -> conv on MLNeuralEngineComputeDevice
+  loaded 1..8 wired +95 +176 +255 +279 +330 +382 +468 +515 ; idle 3s +439 ; free -1222
+  predict 10.68 ms/call -> 4.83 TFLOPS
+int4 blockwise (linear_symmetric, per_block 32)   weight file 13.5 MiB -> conv on MLCPUComputeDevice
+  loaded 1..8 wired ~ -21..+5 (CPU, nothing wired) ; free -76..-83
+  predict 37.51 ms/call -> 1.37 TFLOPS
+lut4 (kmeans palettization, per_grouped_channel 16 rows)   weight file 12.0 MiB -> conv on MLNeuralEngineComputeDevice
+  loaded 1..8 wired +59 +103 +141 +184 +227 +187 +230 +217 ; idle 3s +133 ; free -422
+  predict 10.14 ms/call -> 5.08 TFLOPS
+lutblock32 (uint4 + one fp16 LUT per output row x 32-input block = exact Q4_K levels)   weight file 36.0 MiB -> conv on MLCPUComputeDevice
+  loaded 1..8 wired -35..+7 ; idle 3s +27 ; free -47..-53
+  predict 40.21 ms/call -> 1.28 TFLOPS

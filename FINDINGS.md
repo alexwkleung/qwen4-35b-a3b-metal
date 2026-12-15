@@ -2083,3 +2083,59 @@ the buffer lines). Wired delta after load, pass 1 / pass 2: 64k ub1024 10.92 / 1
   at level ~7 on an idle fresh boot: still not a daily setting with other apps open.
 - MFlashKV, read for this: a GPU-initiated NVMe 4 KiB block I/O library (Hopper CUDA / Ascend, Linux, kernel module owns the drive), not a
   KV policy. Mooncake / LMCache store KV for reuse across requests -- here that is SLOT_SWAP (patch 0024), already served.
+
+## 2026-12-14: the ANE as a prefill accelerator -- fast enough, but no exact format fits in memory on M2 (closed)
+
+Question: could the Neural Engine take the dense matmuls during prefill (the approach in llama.cpp #10453, ggml-ane,
+mlx-het-turbo, and NPUMoE, arXiv 2604.18788)? Probes in [`bench/ane/`](bench/ane/), raw output in
+[`bench/results/2026-12-14-ane/`](bench/results/2026-12-14-ane/). Idle machine, no server loaded, memory level 83-85, short arms (<= 25 s: heat not tested).
+
+**Ceiling, from the 12-08 profile:** dense matmuls are 43.5% of prefill GPU time at depth 0 and 35.2% at 15k. The ANE cannot
+take the routed experts (2-bit IQ, `MUL_MAT_ID`), QSA, DeltaNet or the hc/elementwise ops. The fp16 dense weights are 1.85B
+params = **3.44 GiB** (1,343 MiB as served); `attn_qkv_gate` alone is 755M = 1.41 GiB.
+
+**Speed (private `_ANEInMemoryModel` API, conv1x1, fp16, 1024 tokens per call; GPU = Metal F16 `mul_mm` the same session):**
+
+| shape | GPU | ANE eval | ANE + IOSurface copies | ratio |
+|---|---|---|---|---|
+| `attn_qkv_gate` 12288 x 2048 | 16.6 ms (3.10 TF) | 4.13 ms (12.5 TF) | 5.10 ms | **3.25x** |
+| `attn_q` 8192 x 2048 | ~11.1 ms (rate) | 2.91 ms | 3.64 ms | ~3x |
+| `ssm_out` / `attn_output` 2048 x 4096 | 5.57 ms | 2.70 ms | 3.02 ms | 1.8x |
+| `hc_*_up` 8192 x 256 | 1.50 ms | 0.44 ms | 0.87 ms | 1.7x |
+| shared expert 512 x 2048 / 2048 x 512 | ~0.75 ms | 0.27-0.33 ms | 0.41-0.48 ms | ~1.6-1.8x |
+| `hc_*_down_inject` 260 x 8192 | 1.81 ms | eval fails (Program Inference error 0x1d) | | -- |
+
+- Error vs an fp32 reference ~5e-5 relative. The GPU's `mul_mm` also dequantizes to half, so an fp16 copy carries the
+  same weight values; the ANE's fp16 OUTPUT is the difference (needs a KL check). ggml-ane as published converts
+  activations fp32<->fp16 on the CPU each call (+1.1 ms on qkv_gate) and runs ops serially.
+- **Concurrent** (ANE qkv_gate loop + Metal perf): GPU qkv_gate -2.4%, ssm_out -22%; ANE -2.5%. They barely contend.
+- Implied prefill at these ratios: whole dense ops on the ANE with the GPU waiting **~1.30x at depth 0 / ~1.23x at 15k**;
+  token-split concurrency ~1.39x / ~1.29x; at 40% of session model time in prefill, **~+8-11% overall**. Per-ubatch
+  handoffs (~200) cost ~1% at ~4 s per ubatch. Compile 41-542 ms per program (one per weight tensor).
+
+**Memory -- the blocker:**
+- A loaded fp16 program wires **1.4-1.8x its fp16 weight size** (8 x 48 MiB: +553 wired, +690 after evaluating all, plus
+  28 MiB of IOSurfaces each); freed on destruction. **Unloading does not unwire** (unload 0.5 ms, reload 3.3 ms, wired
+  stays +97 MiB); only destroying the program does, and rebuilding means recompiling (166-542 ms vs a 4-5 ms eval), so
+  weights cannot be streamed through the ANE per layer.
+- fp16 copy of all ANE-capable dense weights: ~5 GiB wired; `attn_qkv_gate` alone (the best value: ~1.14x prefill,
+  ~5% overall) ~2-2.5 GiB. Both are ON TOP of the quantized trunk, which decode still needs; the served 64k config already
+  wires ~11-12.5 GiB, and MTP's +0.9 GiB was enough to swap.
+- **Compressed formats (public CoreML, coremltools 9.0, compute plan per format):**
+
+| format | file per program | device | wired per program |
+|---|---|---|---|
+| fp16 | 48 MiB | ANE | ~55-64 MiB |
+| int4 blockwise 32 (Q4_0-like) | 13.5 MiB | **CPU** (1.4 TF) | -- |
+| uint4 + LUT per row x 32-block (= exact Q4_K levels) | 36 MiB | **CPU** (1.3 TF) | -- |
+| 4-bit k-means LUT per 16-row group | 12 MiB | ANE, fp16 speed | ~17-27 MiB |
+
+  The M2 ANE keeps a palettized program compressed, but the only compressed format it runs is a coarse LUT shared by
+  whole rows: a NEW lossy 4-bit quantization of tensors that are already Q4_K/Q6_K, with prefill and decode then using
+  different weights. A re-type far milder than that (Q8_0 -> Q6_K, 12-13) measured ~2x the rounding floor and was closed;
+  this would be on the order of a 4-bit quant's own error. Not measured; not pursued.
+
+**Closed on M2.** Speed is real (3x on the biggest dense op), but every exact option costs ~2-5 GiB wired and the only
+compact ANE format is lossy. Reopen for: an exact compressed format the ANE runs (blockwise int4 may run on M4-class
+ANEs; unverified here), or a machine with memory to spare. NPUMoE (M2 Ultra, CoreML) is not a counterexample: its
+speedups are against CPU/CoreML baselines, its own table has the GPU faster, and it drops 10-20% of tokens.

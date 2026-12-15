@@ -1,0 +1,20 @@
+# anemem 8: eight 12288x2048 fp16 programs (48 MiB weights each) via the private _ANEInMemoryModel API
+start      wired    1546 MiB  compressed     777 MiB  free   5520 MiB  self phys_footprint      2 MiB
+loaded 1   wired    1645 MiB  compressed     777 MiB  free   5321 MiB  self phys_footprint     79 MiB
+loaded 2   wired    1731 MiB  compressed     777 MiB  free   5187 MiB  self phys_footprint    107 MiB
+loaded 3   wired    1816 MiB  compressed     777 MiB  free   5053 MiB  self phys_footprint    135 MiB
+loaded 4   wired    1901 MiB  compressed     777 MiB  free   4919 MiB  self phys_footprint    163 MiB
+loaded 5   wired    1929 MiB  compressed     777 MiB  free   4784 MiB  self phys_footprint    191 MiB
+loaded 6   wired    1958 MiB  compressed     777 MiB  free   4651 MiB  self phys_footprint    220 MiB
+loaded 7   wired    2042 MiB  compressed     777 MiB  free   4518 MiB  self phys_footprint    248 MiB
+loaded 8   wired    2099 MiB  compressed     777 MiB  free   4384 MiB  self phys_footprint    276 MiB
+idle 3s    wired    2013 MiB  compressed     777 MiB  free   4385 MiB  self phys_footprint    276 MiB
+eval all   wired    2237 MiB  compressed     777 MiB  free   4385 MiB  self phys_footprint    276 MiB
+freed      wired    1557 MiB  compressed     777 MiB  free   5240 MiB  self phys_footprint     52 MiB
+# anereload: one program, unload/load cycles
+cycle 0: unload  16.26 ms  load    3.25 ms (ok)  first eval   7.27 ms (ok) | wired unloaded   +95 MiB, base->loaded   +99 MiB
+cycle 1: unload   0.61 ms  load    3.48 ms (ok)  first eval   6.81 ms (ok) | wired unloaded   +97 MiB, base->loaded   +99 MiB
+cycle 2: unload   0.49 ms  load    3.16 ms (ok)  first eval   6.55 ms (ok) | wired unloaded   +97 MiB, base->loaded   +99 MiB
+cycle 3: unload   0.55 ms  load    3.41 ms (ok)  first eval   6.39 ms (ok) | wired unloaded   +97 MiB, base->loaded   +99 MiB
+cycle 4: unload   0.52 ms  load    3.28 ms (ok)  first eval   7.21 ms (ok) | wired unloaded   +97 MiB, base->loaded   +99 MiB
+cycle 5: unload   0.49 ms  load    3.22 ms (ok)  first eval   7.34 ms (ok) | wired unloaded   +97 MiB, base->loaded   +99 MiB

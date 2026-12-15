@@ -1,0 +1,7 @@
+attn_qkv_gate        M=12288 K= 2048 N=1024  compile    542 ms | eval   4129.8 us 12.48 TF | +io   5101.0 us 10.10 TF | +ggml-ane cvt   6224.4 us  8.28 TF | relerr 5.6e-05
+ssm_out/attn_output  M= 2048 K= 4096 N=1024  compile    102 ms | eval   2697.2 us  6.37 TF | +io   3018.7 us  5.69 TF | +ggml-ane cvt   3462.2 us  4.96 TF | relerr 2.7e-05
+attn_q               M= 8192 K= 2048 N=1024  compile    217 ms | eval   2905.0 us 11.83 TF | +io   3638.5 us  9.44 TF | +ggml-ane cvt   4418.8 us  7.78 TF | relerr 4.2e-05
+hc_*_down_inject     M=  260 K= 8192 N=1024  compile     59 ms | eval    123.7 us 35.26 TF | +io    494.0 us  8.83 TF | +ggml-ane cvt   1190.0 us  3.67 TF | relerr 2.7e-02
+hc_*_up              M= 8192 K=  256 N=1024  compile     61 ms | eval    438.3 us  9.80 TF | +io    867.1 us  4.95 TF | +ggml-ane cvt   1505.3 us  2.85 TF | relerr 1.3e-04
+shexp gate/up        M=  512 K= 2048 N=1024  compile     41 ms | eval    333.1 us  6.45 TF | +io    476.4 us  4.51 TF | +ggml-ane cvt    634.2 us  3.39 TF | relerr 3.5e-05
+shexp down           M= 2048 K=  512 N=1024  compile     41 ms | eval    269.6 us  7.97 TF | +io    407.5 us  5.27 TF | +ggml-ane cvt    568.9 us  3.77 TF | relerr 7.9e-05
