@@ -2393,6 +2393,14 @@ Survey: upstream master `3f4c934b9` (108 commits past the 12-13 survey) and unsl
   (CPU/CUDA kernels only), `pin-1215-shexp-early` (overlaps the shared expert with CPU-side experts; ours are resident),
   `pin-qsa-kpool-reuse` / `pin-kv-row-pack` (host-side bookkeeping, no speed number, est. < 1%), the CUDA / Vulkan / HIP /
   MoE-cache pins.
+- BeeLlama (github.com/Anbeeld/beellama.cpp, MIT, last push 12-13), not taken: KVarN KV types have no Metal kernels (its
+  doc: Metal "not hardware-verified", generic long-context attention "substantially slower") and would bypass our sparse FA;
+  the KV precision tail (F16 for the newest ~1024 tokens) needs a body + tail merge inside FA, CUDA/CPU/Vulkan only, i.e. a
+  rewrite of our sparse kernel; SINQ is `qwen35`-only, needs an F16/BF16 source, skips routed experts and adds a per-channel
+  input scale to each matmul; its DFlash/MTP/draft-cache features are moot (speculation closed), loop protection is reika's
+  job. One lead it points to, testable without it: a KV type between q4_0 and q8_0. Upstream q5_0/q5_1 already have
+  the Metal kernels our sparse path uses at head 256 (K/V gather to F16, FA, lightning indexer). Estimated KV + indexer cache at 64k
+  (scaled from the 128k q8_0 numbers above): q4_0 ~450 MiB, q5_0 ~550, q5_1 ~600, q8_0 ~850. Not run.
 - **License, when porting from unsloth:** their master is MIT, and the AGPL-3.0-only headers there are only on their
   build/CI tooling (`scripts/unsloth/`, `.github/`). Since 12-13 most NEW files on their feature branches carry an
   AGPL-3.0-only header (e.g. `src/llama-kv-row-pack.h`), though not all. Edits to existing upstream files carry none
