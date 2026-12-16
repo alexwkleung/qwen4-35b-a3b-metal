@@ -1,0 +1,51 @@
+[23:20:08] memorystatus_level=84 swap=0.00M
+== base (f16 K/V, f16 indexer)
+[23:39:16] memorystatus_level=91 swap=920.31M
+== K/V f16, indexer f16
+0.01.768.763 W operator(): creating indexer KV cache, size = 32768 cells, type_k = f16
+99.0%   KLD:   0.000026
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:  -0.000000 ±   0.000000
+Median  KLD:   0.000000
+Same top p: 100.000 ± 0.000 %
+[00:00:06] memorystatus_level=89 swap=549.50M
+== K/V q4_0, indexer q4_0
+0.01.662.397 W operator(): creating indexer KV cache, size = 32768 cells, type_k = q4_0
+99.0%   KLD:   0.043522
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:   0.002862 ±   0.000139
+Median  KLD:   0.000055
+Same top p: 99.137 ± 0.118 %
+[00:20:34] memorystatus_level=88 swap=395.44M
+== K/V q4_0, indexer q8_0
+0.01.664.411 W operator(): creating indexer KV cache, size = 32768 cells, type_k = q8_0
+99.0%   KLD:   0.045479
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:   0.002884 ±   0.000135
+Median  KLD:   0.000057
+Same top p: 99.153 ± 0.117 %
+[00:41:06] memorystatus_level=88 swap=493.38M
+== K/V q8_0, indexer q4_0
+0.01.766.261 W operator(): creating indexer KV cache, size = 32768 cells, type_k = q4_0
+99.0%   KLD:   0.023043
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:   0.001304 ±   0.000063
+Median  KLD:   0.000025
+Same top p: 99.185 ± 0.115 %
+[01:01:59] memorystatus_level=89 swap=327.31M
+== K/V q8_0, indexer q8_0
+0.01.721.273 W operator(): creating indexer KV cache, size = 32768 cells, type_k = q8_0
+99.0%   KLD:   0.015813
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:   0.000919 ±   0.000047
+Median  KLD:   0.000019
+Same top p: 99.283 ± 0.108 %
+[01:23:03] memorystatus_level=89 swap=632.12M
+== K/V q5_1, indexer q8_0
+0.01.732.495 W operator(): creating indexer KV cache, size = 32768 cells, type_k = q8_0
+99.0%   KLD:   0.026820
+chunk             PPL               ln(PPL(Q)/PPL(base))          KL Divergence              Δp RMS            Same top p
+Mean    KLD:   0.001565 ±   0.000071
+Median  KLD:   0.000033
+Same top p: 99.283 ± 0.108 %
+[01:51:01] done; base logits kept at /Users/alex/llm-models/gguf/Qwen4-35B-A3B/kld/kvidx-f16-base.kld (~3 GB, delete when finished)

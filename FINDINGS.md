@@ -2405,3 +2405,37 @@ Survey: upstream master `3f4c934b9` (108 commits past the 12-13 survey) and unsl
   build/CI tooling (`scripts/unsloth/`, `.github/`). Since 12-13 most NEW files on their feature branches carry an
   AGPL-3.0-only header (e.g. `src/llama-kv-row-pack.h`), though not all. Edits to existing upstream files carry none
   (patch 0025 was such an edit). Check the header of any file a pin adds before porting it.
+
+## 2026-12-15: K/V vs indexer-cache precision at depth -- K/V is most of the q4_0 error; serving stays q4_0 / q4_0
+
+Qwen serves this model with an NVFP4 K/V cache (quantization-aware trained, per the vLLM recipe) and an FP8 QSA indexer
+cache. Our build gives the indexer cache `-ctk`, so the served config runs both at q4_0. To split the 12-03 KV KL into its
+two parts, `bench/kv-idx-type.diff` (not in the served build) adds `LLAMA_IDX_TYPE_K=<type>`, which sets the indexer key
+cache's type on its own and logs it as a warning, so each arm's log shows the type it ran. `bench/kv-idx.sh` runs the arms:
+f16 K/V + f16 indexer reference, `-c 32768`, 6 chunks of llama.cpp source, last 1024 tokens of each scored (~31-32k deep),
+served weights (hq2k trunk + exact Q5_K head + guard, Q5_1 table, sparse MMA). Fresh boot, apps closed, router stopped;
+memory level 84-91 between arms, swap <= 0.9 GB. Results in `bench/results/2026-12-15-kv-idx/`.
+
+| K/V : indexer | mean KL | 99% | 99.9% | max | same top |
+|---|---|---|---|---|---|
+| f16 : f16 (control) | 0.000000 | 0.00003 | 0.00005 | 0.00006 | 100% |
+| **q4_0 : q4_0 (served)** | **0.00286** +- 0.00014 | 0.0435 | 0.119 | 0.355 | 99.14% |
+| q4_0 : q8_0 | 0.00288 +- 0.00014 | 0.0455 | 0.120 | 0.278 | 99.15% |
+| q5_1 : q8_0 | 0.00157 +- 0.00007 | 0.0268 | 0.062 | 0.130 | 99.28% |
+| q8_0 : q4_0 | 0.00130 +- 0.00006 | 0.0230 | 0.063 | 0.093 | 99.19% |
+| q8_0 : q8_0 | 0.00092 +- 0.00005 | 0.0158 | 0.052 | 0.083 | 99.28% |
+
+- The served q4_0 / q4_0 repeats the 12-03 number (0.00292), and q8_0 / q8_0 its q8_0 number (0.00087).
+- K/V precision is most of the error: q4_0 -> q8_0 K/V halves the mean (0.00286 -> 0.00130) and cuts the max ~4x.
+- The indexer shows only once K/V is at q8_0 (0.00130 -> 0.00092, ~5 standard errors). Over q4_0 K/V, a q8_0 indexer
+  changes nothing measurable, so on its own it buys nothing. Its cost was never run: the indexer path is 1.35 ms of a
+  42 ms token at 61k (12-13 profile), so doubling its bytes is at most ~2-3% of decode.
+- Rough split of the served error: ~55% K/V, ~13% indexer, ~32% left at q8_0 / q8_0.
+- q5_1 K/V gets ~70% of the way from q4_0 to q8_0 (mean -46%, 99.9% halved), for an estimated ~+150 MiB at 64k vs ~+400
+  for q8_0 / q8_0. q5_0 and q3 not run.
+- In context it is small. The served cache's error is ~1-2% of the trunk's own error vs Q8_0 (0.207 wiki / 0.132 code)
+  and about the size of the rounding floor (0.0031 / 0.0010 from summation-order controls). The one real gain from more
+  precision would be the tail (99.9% 0.119 -> 0.062), not the mean.
+
+Not adopted: serving stays q4_0 / q4_0 at 64k, which already starts at memory level ~9 on a fresh boot. If the tail ever
+matters, q5_1 K/V is the type to try, after a 64k memory check and an ABBA decode test at depth.
