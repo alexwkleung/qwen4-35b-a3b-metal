@@ -2373,3 +2373,27 @@ with the 8-checkpoint sessions since `CKPT_FILES=1` went live. Same method as th
 
 `CKPT_N` stays 8. This also shows the 4 s save noted above scales with the checkpoint bytes written, though why a save of
 ~1 GiB takes several seconds is still not explained.
+
+## 2026-12-15: upstream + unsloth's fork since 12-13 -- nothing taken; Hadamard folding is the one lead
+
+Survey: upstream master `3f4c934b9` (108 commits past the 12-13 survey) and unsloth's fork (branches pushed 12-13..12-15).
+- Upstream b046a8d2d (#34647) allows Hadamard-folded weights (`prism.hadamard`) for `qwen4exp`, `attn_qkv_gate` included.
+  Our tree already has the loader and the Metal Hadamard kernel, so enabling it is 2 lines, but it needs a GGUF quantized
+  with the rotation folded in. The two Qwen4 Hadamard builds on HF are NVFP4 (no Metal NVFP4 matmul) and a w4a16 CUDA build.
+  Making our own = rotate the weights, a new imatrix in the rotated basis (a forward pass over the 35B), our own quant in
+  place of unsloth's UD-IQ2_XXS, and a Hadamard transform on every matmul input during decode. Could lower 2-bit error;
+  a project, not a pick.
+- c873d177e (#34789, Metal FA `kv_rows` gather): the bug needs a head size that is a multiple of 4 but not of 16. Ours are
+  256 (attention) and 128 (indexer), so not affected; the fix comes with the next rebase.
+- d316259b1 (#34202, a draft context shares its compute buffers with the target): cuts part of MTP's +0.9-1.0 GiB wired,
+  but MTP was closed on speed (12-07, 12-09, 12-12), not memory alone. Does not reopen it.
+- The rest: MoE cache for offloaded experts (f8b2ea0be, 16284da37), BF16 GDN/SSM conv and matmul outputs, quantized KV in
+  CPU FA (CPU/CUDA only), other backends, CI, UI, other models.
+- unsloth, not taken: `pin-qsa-compact-indexer` (Metal keeps the dense F16 mask, per its own message), `pin-fa-pos-mask`
+  (CPU/CUDA kernels only), `pin-1215-shexp-early` (overlaps the shared expert with CPU-side experts; ours are resident),
+  `pin-qsa-kpool-reuse` / `pin-kv-row-pack` (host-side bookkeeping, no speed number, est. < 1%), the CUDA / Vulkan / HIP /
+  MoE-cache pins.
+- **License, when porting from unsloth:** their master is MIT, and the AGPL-3.0-only headers there are only on their
+  build/CI tooling (`scripts/unsloth/`, `.github/`). Since 12-13 most NEW files on their feature branches carry an
+  AGPL-3.0-only header (e.g. `src/llama-kv-row-pack.h`), though not all. Edits to existing upstream files carry none
+  (patch 0025 was such an edit). Check the header of any file a pin adds before porting it.
