@@ -295,6 +295,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0034 | Slot swap (0024) fix: a request counts as the same conversation only if it shares the text up to the first assistant message. A reika subagent shares the main session's system prompt and tool list (thousands of tokens), so under the old 1,024-token rule the main conversation was never saved: a real session re-read 44.6k tokens (287 s) after a subagent run. No switch. |
 | 0035 | Slot swap: minimum conversation size 8,192 -> 2,000 tokens (a save costs ~0.4 s, re-reading 2,000 tokens ~10 s), and when the 4 files are full the shortest saved conversation is dropped first instead of the oldest. Test: a 12.7k conversation survives 5 short ones. No switch. |
 | 0036 | Logging only: a context checkpoint restore prints at the default level with its time (`restored context checkpoint (...) in N ms`), and a restore from token 0 prints as a warning (`forcing full prompt re-processing`). Both were trace-only. |
+| 0037 | Profiling only: `GGML_METAL_PROFILE` advances past a fusion by its non-empty nodes. Before, a fusion spanning views (`MOE_REDUCE`) left it inside the fusion and it re-ran the expert-sum ADD chain, a phantom ~0.8% "ADD x7" in every earlier profile. Serving unchanged. |
 
 Each effect is measured against the build before that patch.
 

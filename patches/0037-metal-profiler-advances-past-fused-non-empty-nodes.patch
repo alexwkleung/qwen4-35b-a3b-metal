@@ -1,0 +1,34 @@
+From 198c8c529445af765d7d48213f60645d4250421c Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Wed, 16 Dec 2026 23:54:06 -0700
+Subject: [PATCH] metal : profiler advances past fused non-empty nodes, not raw
+ nodes
+
+GGML_METAL_PROFILE stepped i += res over raw graph nodes, but res counts
+non-empty nodes. A fusion that spans views (MOE_REDUCE: MUL, 8 VIEWs, 7 ADDs)
+left i inside the fusion, so the profiler re-ran its ADD chain as a separate
+kernel and reported it ("ADD x7", ~0.8% of a prefill ubatch). Profile only.
+---
+ ggml/src/ggml-metal/ggml-metal-context.m | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-context.m b/ggml/src/ggml-metal/ggml-metal-context.m
+index 2e83fe794..30dd5e5b4 100644
+--- a/ggml/src/ggml-metal/ggml-metal-context.m
++++ b/ggml/src/ggml-metal/ggml-metal-context.m
+@@ -537,7 +537,11 @@ enum ggml_status ggml_metal_graph_compute(ggml_metal_t ctx, struct ggml_cgraph *
+                 if (k == nk && nk < MAXK) { snprintf(keys[nk], sizeof(keys[nk]), "%s", key); tms[nk] = 0; cnt[nk] = 0; nk++; }
+                 if (k < MAXK) { tms[k] += ms; cnt[k]++; }
+                 tot += ms; nkern++; if (ms < fl) fl = ms;
+-                i += res;
++                // res counts NON-EMPTY nodes (the encoder skips views/reshapes), so advance past res of those: a
++                // plain i += res lands inside a fusion that spans views (MOE_REDUCE) and re-runs its tail
++                for (int left = res; i < gf->n_nodes && left > 0; i++) {
++                    if (!ggml_op_is_empty(gf->nodes[i]->op) && !ggml_is_empty(gf->nodes[i])) left--;
++                }
+             }
+             const double wall = (ggml_time_us() - t0) / 1e3;
+             int ord[MAXK]; for (int k = 0; k < nk; k++) ord[k] = k;
+-- 
+2.50.1 (Apple Git-155)
+

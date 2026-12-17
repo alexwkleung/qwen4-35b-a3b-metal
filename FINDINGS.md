@@ -2439,3 +2439,37 @@ memory level 84-91 between arms, swap <= 0.9 GB. Results in `bench/results/2026-
 
 Not adopted: serving stays q4_0 / q4_0 at 64k, which already starts at memory level ~9 on a fresh boot. If the tail ever
 matters, q5_1 K/V is the type to try, after a 64k memory check and an ABBA decode test at depth.
+
+## 2026-12-16: the MoE expert sum was already one kernel -- the profiler ran its adds twice (patch 0037); fusion bundle re-priced
+
+The 12-13 fusion entry priced "a weighted expert sum in one kernel instead of MUL x8 + ADD x7 (~0.9%)". Upstream's `MOE_REDUCE`
+fusion already does that on this model: "MUL x8 ffn_moe_weighted" IS the fused kernel (MUL + the 7 ADDs = 8 non-empty nodes).
+The separate "ADD x7" line was a profiler artifact: `GGML_METAL_PROFILE` advanced `i += res` over raw graph nodes, but `res`
+counts non-empty nodes, so after a fusion that spans views (MUL, 8 VIEWs, 7 ADDs) it resumed inside the fusion and ran the ADD
+chain again as its own kernel. Serving never did this. Patch 0037 fixes the profiler (profile builds only; the served path is
+untouched). Every profile before it overstates GPU time by ~0.8% and lists ~200 phantom kernels per ubatch (2376 -> 2170 at 16k).
+
+Re-profiled (`bench/prefill-profile.sh` with `BIN=`, results/2026-12-16-prefill-profile, fresh boot, 16k fill; unprofiled
+**268.5 t/s**). Last ubatch (~15k deep), 3,815 ms GPU: matmuls ~73% (qkvz Q4_K 16.2%, routed experts ~31%), sparse FA 12.7%,
+Gated DeltaNet 3.1%. The removable single passes left from 12-13, with corrected shares:
+
+| pass | share | note |
+|---|---|---|
+| CONCAT (DeltaNet conv state + input) | 1.0% | needs a two-source SSM_CONV (new op or fusion) and the state store read from x |
+| HC_POST + next HC_PRE in one pass | <= 0.9% | HC_POST l_last 0.9% + hc_combine 0.9%, saving is one of the passes at most |
+| IM2COL (n-gram conv) | 0.7% | upstream d820375bd's direct conv |
+| CONT gate_reshaped | 0.6% | **done**: `bench/gate-nocopy.diff`, below |
+| norm into HC_PRE | ~0.5% | part of RMS_NORM x2 (1.9%) |
+
+So the bundle's ceiling is ~3.5% at best (was ~4% with the phantom), realistic ~2%, each piece under 1%.
+
+**Gate without the copy** (`bench/gate-nocopy.diff`, not in the served build): the attention gate is a strided view of
+`Qcur_full`; the sigmoid reads it directly (rows are contiguous) and writes a contiguous tensor, so the `ggml_cont_2d` pass goes.
+`LLAMA_QWEN4_GATE_CONT=1` restores the copy (one binary for both arms). Profiled: 10 fewer kernels per ubatch, the
+`gate_reshaped` op gone. Exact: next-token top-10 logprobs hash identical between arms on a 4k fill. Speed not yet measured --
+0.6% is below what one A/B resolves; it waits for the rest of the bundle.
+
+`bench/hot-prefill-ab.sh` (new): prefill counterpart of hot-ab.sh. SOAK s of back-to-back NTOK-token prefills on the first arm,
+then arms alternated with no cooling (fresh server, 2048-token warm-up, scored NTOK fill), each arm = env assignments on one
+binary; logs t/s, thermal state, memory level and a hash of the first token's top-10 logprobs (must match for exact changes).
+Rule fixed in the header before any run: adopt only if the new arm wins at least 7 of 8 hot pairs.
