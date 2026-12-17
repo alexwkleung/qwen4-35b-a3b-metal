@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prefill per-op profile (2026-12-08): served config at ub 1024, GGML_METAL_PROFILE=2 (every op its own command buffer,
 # GPU time per op label; serialized, so absolute times are inflated -- read SHARES). Two-stage head off (prefill needs one
-# logit row). One NTOK-token prefill (default 16384; PASSES default "profile timing"); the server log keeps a [metal-prof] summary per ubatch graph. A second unprofiled
+# logit row). BIN = llama-server (default the recipe build). One NTOK-token prefill (default 16384; PASSES default "profile timing"); the server log keeps a [metal-prof] summary per ubatch graph. A second unprofiled
 # server times the same fill for the real rate.
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +11,7 @@ export GGML_METAL_FA_SPARSE_MMA=1
 cat "$HERE"/llama.cpp/src/*.cpp "$HERE"/llama.cpp/common/*.cpp "$HERE"/llama.cpp/tools/server/*.cpp "$HERE"/llama.cpp/ggml/src/*.c > "$R/corpus.txt"
 for pass in ${PASSES:-profile timing}; do
   [ $pass = profile ] && export GGML_METAL_PROFILE=2 || unset GGML_METAL_PROFILE
-  "$HERE/llama.cpp/build/bin/llama-server" -m $D/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf \
+  "${BIN:-$HERE/llama.cpp/build/bin/llama-server}" -m $D/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf \
     --ple ~/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file -ngl 99 -c 65536 -fa on -ub 1024 \
     -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --host 127.0.0.1 --port 8080 > "$R/$pass.server.log" 2>&1 &
   SP=$!

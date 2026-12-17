@@ -1,0 +1,541 @@
+From 6c843c842c110367b33f6b9a49a0d6ce4ebe2efe Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Thu, 17 Dec 2026 00:36:02 -0700
+Subject: [PATCH] qwen4exp : DeltaNet conv without the concat, attention gate
+ without the copy
+
+ggml_ssm_conv_split(s, x, c) = ggml_ssm_conv(concat(s, x^T), c) without
+materializing the concat: GGML_OP_SSM_CONV with src[2] = x. CPU reference and
+a Metal kernel (one thread per channel, a run of tokens per thread with the
+window in registers, so x and dst accesses are coalesced; dot(float4) as the
+concat kernel, so results are bit-identical). The conv state store reads the
+last 3 tokens of x. qwen4exp uses it for ubatches of >= 3 tokens without
+rollback/replay; LLAMA_QWEN4_CONV_SPLIT=0 restores the concat.
+
+The attention gate's sigmoid reads the strided view of Qcur_full directly
+instead of a contiguous copy; LLAMA_QWEN4_GATE_CONT=1 restores the copy.
+
+16k prefill, last ubatch: GPU time 3815 -> 3715 ms (serialized profiler);
+hot A/B 7 of 8 pairs, +0.6-0.7% prefill; logprobs identical.
+---
+ ggml/include/ggml.h                       | 10 +++
+ ggml/src/ggml-cpu/ops.cpp                 | 44 +++++++++++++
+ ggml/src/ggml-metal/ggml-metal-device.cpp | 21 ++++++
+ ggml/src/ggml-metal/ggml-metal-device.h   |  1 +
+ ggml/src/ggml-metal/ggml-metal-device.m   |  6 ++
+ ggml/src/ggml-metal/ggml-metal-impl.h     | 13 ++++
+ ggml/src/ggml-metal/ggml-metal-ops.cpp    | 33 ++++++++++
+ ggml/src/ggml-metal/kernels/ssm.metal     | 50 ++++++++++++++
+ ggml/src/ggml.c                           | 28 ++++++++
+ src/models/models.h                       | 11 ++++
+ src/models/qwen4exp.cpp                   | 79 +++++++++++++++++++++--
+ tests/test-backend-ops.cpp                | 38 +++++++++++
+ 12 files changed, 328 insertions(+), 6 deletions(-)
+
+diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
+index dbddcb3d4..c161caab5 100644
+--- a/ggml/include/ggml.h
++++ b/ggml/include/ggml.h
+@@ -2352,6 +2352,16 @@ extern "C" {
+             struct ggml_tensor  * sx,
+             struct ggml_tensor  * c);
+ 
++    // ggml_ssm_conv without the concat: the same result as
++    //   ggml_ssm_conv(ctx, ggml_concat(ctx, s, ggml_transpose(ctx, x), 0), c)
++    // s: conv state {d_conv - 1, d_inner, n_s} (contiguous), x: input {d_inner, n_t, n_s} (rows contiguous), c: {d_conv, d_inner}
++    // stored as GGML_OP_SSM_CONV with src[0] = s, src[1] = c, src[2] = x
++    GGML_API struct ggml_tensor * ggml_ssm_conv_split(
++            struct ggml_context * ctx,
++            struct ggml_tensor  * s,
++            struct ggml_tensor  * x,
++            struct ggml_tensor  * c);
++
+     GGML_API struct ggml_tensor * ggml_ssm_scan(
+             struct ggml_context * ctx,
+             struct ggml_tensor  * s,
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index 2f1c4856a..22ae436ec 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -10131,9 +10131,53 @@ static void ggml_compute_forward_ssm_conv_f32(
+     }
+ }
+ 
++// ggml_ssm_conv_split: src[0] = state {d_conv - 1, d_inner, n_s}, src[2] = x {d_inner, n_t, n_s}
++static void ggml_compute_forward_ssm_conv_split_f32(
++        const ggml_compute_params * params,
++        ggml_tensor * dst) {
++    const ggml_tensor * st = dst->src[0];
++    const ggml_tensor * cw = dst->src[1];
++    const ggml_tensor * xs = dst->src[2];
++
++    const int ith = params->ith;
++    const int nth = params->nth;
++
++    const int nc  = cw->ne[0];
++    const int nr  = cw->ne[1];
++    const int n_t = dst->ne[1];
++    const int n_s = dst->ne[2];
++
++    const int dr  = (nr + nth - 1)/nth;
++    const int ir0 = dr*ith;
++    const int ir1 = MIN(ir0 + dr, nr);
++
++    for (int i3 = 0; i3 < n_s; ++i3) {
++        for (int i2 = 0; i2 < n_t; ++i2) {
++            float * x = (float *) ((char *) dst->data + i2*dst->nb[1] + i3*dst->nb[2]);
++            for (int i1 = ir0; i1 < ir1; ++i1) {
++                const float * c = (const float *) ((const char *) cw->data + i1*cw->nb[1]);
++                float sumf = 0.0f;
++                for (int i0 = 0; i0 < nc; ++i0) {
++                    // window column j = i2 + i0 of concat(state, x^T): state for j < nc - 1, then x
++                    const int j = i2 + i0;
++                    const float v = j < nc - 1
++                        ? *(const float *) ((const char *) st->data + j*st->nb[0] + i1*st->nb[1] + i3*st->nb[2])
++                        : *(const float *) ((const char *) xs->data + i1*xs->nb[0] + (j - (nc - 1))*xs->nb[1] + i3*xs->nb[2]);
++                    sumf += v * c[i0];
++                }
++                x[i1] = sumf;
++            }
++        }
++    }
++}
++
+ void ggml_compute_forward_ssm_conv(
+         const ggml_compute_params * params,
+         ggml_tensor * dst) {
++    if (dst->src[2] != nullptr) {
++        ggml_compute_forward_ssm_conv_split_f32(params, dst);
++        return;
++    }
+     switch (dst->src[0]->type) {
+         case GGML_TYPE_F32:
+             {
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
+index 4f84837c8..ce23d26b0 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
+@@ -675,6 +675,27 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv_batched
+     return res;
+ }
+ 
++ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv_split(ggml_metal_library_t lib, int tt, bool use_silu) {
++    const char * base = "kernel_ssm_conv_split_f32";
++    char name[256];
++    snprintf(name, 256, "%s_tt=%d_silu=%d", base, tt, use_silu ? 1 : 0);
++
++    ggml_metal_pipeline_with_params res = ggml_metal_library_get_pipeline(lib, name);
++    if (!res.pipeline) {
++        ggml_metal_cv_t cv = ggml_metal_cv_init();
++
++        ggml_metal_cv_set_int16(cv, tt,       FC_SSM_CONV + 0);
++        ggml_metal_cv_set_bool (cv, use_silu, FC_SSM_CONV + 1);
++        ggml_metal_cv_set_int32(cv, 4,        FC_SSM_CONV + 2);
++
++        res = ggml_metal_library_compile_pipeline(lib, base, name, cv);
++
++        ggml_metal_cv_free(cv);
++    }
++
++    return res;
++}
++
+ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_scan(ggml_metal_library_t lib, const ggml_tensor * op, bool tail)  {
+     GGML_TENSOR_LOCALS( int32_t, ne0, op->src[0], ne);
+ 
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.h b/ggml/src/ggml-metal/ggml-metal-device.h
+index 19a95e478..9468a930d 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.h
++++ b/ggml/src/ggml-metal/ggml-metal-device.h
+@@ -132,6 +132,7 @@ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_top_k_mas
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_dsv4_hc           (ggml_metal_library_t lib, const struct ggml_tensor * op);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv          (ggml_metal_library_t lib, const struct ggml_tensor * op, int32_t nc, bool use_silu);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv_batched  (ggml_metal_library_t lib, const struct ggml_tensor * op, int ssm_conv_bs, int32_t nc, bool use_silu);
++struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_conv_split    (ggml_metal_library_t lib, int tt, bool use_silu);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_scan          (ggml_metal_library_t lib, const struct ggml_tensor * op, bool tail);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_ssm_scan_ssd_mma  (ggml_metal_library_t lib, const struct ggml_tensor * op);
+ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_rwkv              (ggml_metal_library_t lib, const struct ggml_tensor * op);
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
+index d5488c62b..16d11e4e5 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.m
++++ b/ggml/src/ggml-metal/ggml-metal-device.m
+@@ -1933,6 +1933,12 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
+         case GGML_OP_SSM_SCAN:
+             return has_simdgroup_reduction;
+         case GGML_OP_SSM_CONV:
++            if (op->src[2]) {
++                // ggml_ssm_conv_split: f32, d_conv 4, contiguous state and weight rows, x rows contiguous
++                return op->src[0]->type == GGML_TYPE_F32 && op->src[1]->type == GGML_TYPE_F32 && op->src[2]->type == GGML_TYPE_F32 &&
++                       op->src[1]->ne[0] == 4 && ggml_is_contiguous(op->src[0]) && ggml_is_contiguous_rows(op->src[1]) &&
++                       op->src[2]->nb[0] == sizeof(float) && op->src[1]->nb[1] % 16 == 0;
++            }
+             return has_simdgroup_reduction;
+         case GGML_OP_RWKV_WKV6:
+         case GGML_OP_RWKV_WKV7:
+diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
+index 3e690062a..fc6c1c92c 100644
+--- a/ggml/src/ggml-metal/ggml-metal-impl.h
++++ b/ggml/src/ggml-metal/ggml-metal-impl.h
+@@ -1007,6 +1007,19 @@ typedef struct {
+     uint64_t nb2;
+ } ggml_metal_kargs_ssm_conv;
+ 
++// ggml_ssm_conv_split: state {nc - 1, d_inner, n_s}, x {d_inner, n_t, n_s} with rows contiguous, dst {d_inner, n_t, n_s}
++typedef struct {
++    int64_t  d_inner;
++    int64_t  n_t;
++    uint64_t nb01; // state: per channel
++    uint64_t nb02; // state: per sequence
++    uint64_t nb11; // conv weight: per channel
++    uint64_t nb21; // x: per token
++    uint64_t nb22; // x: per sequence
++    uint64_t nb1;  // dst: per token
++    uint64_t nb2;  // dst: per sequence
++} ggml_metal_kargs_ssm_conv_split;
++
+ typedef struct {
+     int64_t  d_state;
+     int64_t  d_inner;
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 4adc0b526..5943d7abe 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -1847,6 +1847,39 @@ int ggml_metal_op_ssm_conv(ggml_metal_op_t ctx, int idx) {
+         }
+     }
+ 
++    if (op->src[2] != nullptr) {
++        // ggml_ssm_conv_split
++        const ggml_tensor * x = op->src[2];
++
++        ggml_metal_kargs_ssm_conv_split args = {
++            /*.d_inner =*/ ne0,
++            /*.n_t     =*/ ne1,
++            /*.nb01    =*/ nb01,
++            /*.nb02    =*/ nb02,
++            /*.nb11    =*/ nb11,
++            /*.nb21    =*/ x->nb[1],
++            /*.nb22    =*/ x->nb[2],
++            /*.nb1     =*/ nb1,
++            /*.nb2     =*/ nb2,
++        };
++
++        const int tt  = ne1 >= 32 ? 32 : ne1 >= 8 ? 8 : 1;
++        const int nth = 256;
++
++        auto pipeline = ggml_metal_library_get_pipeline_ssm_conv_split(lib, tt, use_silu);
++
++        ggml_metal_encoder_set_pipeline(enc, pipeline);
++        ggml_metal_encoder_set_bytes   (enc, &args, sizeof(args), 0);
++        ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[0]), 1);
++        ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(op->src[1]), 2);
++        ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(x),          3);
++        ggml_metal_encoder_set_buffer  (enc, ggml_metal_get_buffer_id(n_fuse > 1 ? ctx->node(idx + n_fuse - 1) : op), 4);
++
++        ggml_metal_encoder_dispatch_threadgroups(enc, (ne0 + nth - 1)/nth, (ne1 + tt - 1)/tt, ne2, nth, 1, 1);
++
++        return n_fuse;
++    }
++
+     ggml_metal_kargs_ssm_conv args = {
+         /*.ne00 =*/ ne00,
+         /*.ne01 =*/ ne01,
+diff --git a/ggml/src/ggml-metal/kernels/ssm.metal b/ggml/src/ggml-metal/kernels/ssm.metal
+index b21c53b74..ef11f6002 100644
+--- a/ggml/src/ggml-metal/kernels/ssm.metal
++++ b/ggml/src/ggml-metal/kernels/ssm.metal
+@@ -160,6 +160,56 @@ kernel void kernel_ssm_conv_f32_f32_batched_4(
+     x[0] = FC_ssm_conv_silu ? sumf/(1.0f + exp(-sumf)) : sumf;
+ }
+ 
++// ggml_ssm_conv_split: the conv over concat(state, x^T) without materializing the concat.
++// One thread per channel (threads of a threadgroup cover adjacent channels, so x/dst accesses are coalesced), each running
++// FC_ssm_conv_bs (TT) consecutive tokens with a sliding window in registers. nc == 4; the sum is dot(float4, float4), the
++// same arithmetic as kernel_ssm_conv_f32_f32_batched_4, so the result matches the concat path bit for bit.
++kernel void kernel_ssm_conv_split_f32(
++        constant ggml_metal_kargs_ssm_conv_split & args,
++        device const  char * src0,
++        device const  char * src1,
++        device const  char * src2,
++        device       char * dst,
++        uint3 tgpig[[threadgroup_position_in_grid]],
++        uint3 tpitg[[thread_position_in_threadgroup]],
++        uint3   ntg[[threads_per_threadgroup]]) {
++    const short TT = FC_ssm_conv_bs;
++
++    const int64_t ch = (int64_t) tgpig.x*ntg.x + tpitg.x;
++    if (ch >= args.d_inner) {
++        return;
++    }
++
++    const int64_t t0 = (int64_t) tgpig.y*TT;
++    const int64_t i3 = tgpig.z;
++
++    device const float * st = (device const float *) (src0 + ch*args.nb01 + i3*args.nb02);
++    device const char  * xb = src2 + ch*sizeof(float) + i3*args.nb22;
++    device       char  * db = dst  + ch*sizeof(float) + i3*args.nb2;
++
++    const float4 c = *((device const float4 *) (src1 + ch*args.nb11));
++
++    // window column j of concat(state, x^T)
++    #define SSM_COL(j) ((j) < 3 ? st[(j)] : *((device const float *) (xb + ((j) - 3)*args.nb21)))
++
++    float w0 = SSM_COL(t0 + 0);
++    float w1 = SSM_COL(t0 + 1);
++    float w2 = SSM_COL(t0 + 2);
++
++    const int64_t t1 = min(t0 + (int64_t) TT, args.n_t);
++    for (int64_t t = t0; t < t1; ++t) {
++        const float w3 = SSM_COL(t + 3);
++
++        float sumf = 0.0f;
++        sumf += dot(float4(w0, w1, w2, w3), c);
++
++        *((device float *) (db + t*args.nb1)) = FC_ssm_conv_silu ? sumf/(1.0f + exp(-sumf)) : sumf;
++
++        w0 = w1; w1 = w2; w2 = w3;
++    }
++    #undef SSM_COL
++}
++
+ // ref: ggml.c:ggml_compute_forward_ssm_scan_f32, Mamba-2 part
+ // Optimized version: reduces redundant memory loads by having one thread load shared values
+ // TAIL == false is the whole-sequence / decode path: token_offset folds away at compile time.
+diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
+index 7190a16f0..f69957379 100644
+--- a/ggml/src/ggml.c
++++ b/ggml/src/ggml.c
+@@ -5825,6 +5825,34 @@ struct ggml_tensor * ggml_ssm_conv(
+     return result;
+ }
+ 
++struct ggml_tensor * ggml_ssm_conv_split(
++        struct ggml_context * ctx,
++        struct ggml_tensor  * s,
++        struct ggml_tensor  * x,
++        struct ggml_tensor  * c) {
++    GGML_ASSERT(ggml_is_matrix(c));
++    GGML_ASSERT(ggml_is_contiguous(s));
++    GGML_ASSERT(x->nb[0] == ggml_type_size(x->type));
++    GGML_ASSERT(s->type == GGML_TYPE_F32 && x->type == GGML_TYPE_F32 && c->type == GGML_TYPE_F32);
++
++    const int64_t d_conv  = c->ne[0];
++    const int64_t d_inner = c->ne[1];
++    const int64_t n_t     = x->ne[1];
++    const int64_t n_s     = x->ne[2];
++
++    GGML_ASSERT(s->ne[0] == d_conv - 1 && s->ne[1] == d_inner && s->ne[2] == n_s);
++    GGML_ASSERT(x->ne[0] == d_inner && x->ne[3] == 1);
++
++    struct ggml_tensor * result = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, d_inner, n_t, n_s);
++
++    result->op     = GGML_OP_SSM_CONV;
++    result->src[0] = s;
++    result->src[1] = c;
++    result->src[2] = x;
++
++    return result;
++}
++
+ // ggml_ssm_scan
+ 
+ struct ggml_tensor * ggml_ssm_scan(
+diff --git a/src/models/models.h b/src/models/models.h
+index ebb1f2113..8b29c1ab7 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -3233,6 +3233,17 @@ struct llama_model_qwen4exp : public llama_model_base {
+                         int64_t   channels,
+                             int   il);
+ 
++        // build_conv_state_at + ggml_ssm_conv + SiLU without the concat (ggml_ssm_conv_split), returning the SiLU output;
++        // nullptr where it does not apply (rollback/replay states, ubatches shorter than the state)
++        ggml_tensor * build_conv_split(
++             llm_graph_input_rs * inp,
++                    ggml_tensor * conv_states_all,
++                    ggml_tensor * x,
++                    ggml_tensor * kernel,
++                        int64_t   state_cols,
++                        int64_t   channels,
++                            int   il);
++
+         ggml_tensor * build_inp_ple(
+   const llama_memory_hybrid_idx_context * mctx_hyb);
+ 
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 97478e9a1..3e7dc6895 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -1061,8 +1061,13 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn(
+         ggml_element_size(Qcur_full) * n_embd_head * 2,
+         ggml_element_size(Qcur_full) * n_embd_head * 2 * n_head,
+         ggml_element_size(Qcur_full) * n_embd_head);
+-    gate = ggml_cont_2d(ctx0, gate, n_embd_head * n_head, n_tokens);
+-    cb(gate, "gate_reshaped", il);
++    // the sigmoid reads the strided view directly (its rows are contiguous) and writes a contiguous tensor, so the copy
++    // into a contiguous gate is one memory pass saved; LLAMA_QWEN4_GATE_CONT=1 restores it (A/B)
++    static const bool gate_cont = getenv("LLAMA_QWEN4_GATE_CONT") && atoi(getenv("LLAMA_QWEN4_GATE_CONT"));
++    if (gate_cont) {
++        gate = ggml_cont_2d(ctx0, gate, n_embd_head * n_head, n_tokens);
++        cb(gate, "gate_reshaped", il);
++    }
+ 
+     Vcur = ggml_reshape_3d(ctx0, Vcur, n_embd_head, n_head_kv, n_tokens);
+ 
+@@ -1086,6 +1091,9 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn(
+     cb(cur, "attn_pregate", il);
+ 
+     ggml_tensor * gate_sigmoid = ggml_sigmoid(ctx0, gate);
++    if (!gate_cont) {
++        gate_sigmoid = ggml_reshape_2d(ctx0, gate_sigmoid, n_embd_head * n_head, n_tokens);
++    }
+     cb(gate_sigmoid, "gate_sigmoid", il);
+ 
+     cur = ggml_mul(ctx0, cur, gate_sigmoid);
+@@ -1162,17 +1170,25 @@ ggml_tensor * llama_model_qwen4exp::graph::build_layer_attn_linear(
+     // the channels must match how load_arch_tensors sizes wqkv, not ssm_d_inner
+     const int64_t conv_channels    = head_k_dim * num_k_heads * 2 + head_v_dim * num_v_heads;
+ 
+-    ggml_tensor * conv_input = build_conv_state_at(inp, conv_states_all, qkv_mixed,
++    // the split conv returns the SiLU output already
++    ggml_tensor * conv_output_silu = build_conv_split(inp, conv_states_all, qkv_mixed, conv_kernel,
+             conv_kernel_size - 1, conv_channels, il);
++    ggml_tensor * conv_input = nullptr;
++    if (conv_output_silu == nullptr) {
++        conv_input = build_conv_state_at(inp, conv_states_all, qkv_mixed,
++                conv_kernel_size - 1, conv_channels, il);
++    }
+ 
+     ggml_tensor * state = build_rs(inp, ssm_states_all, hparams.n_embd_s(), n_seqs);
+     state = ggml_reshape_4d(ctx0, state, head_v_dim, head_v_dim, num_v_heads, n_seqs);
+     cb(state, "state_predelta", il);
+ 
+-    ggml_tensor * conv_output_proper = ggml_ssm_conv(ctx0, conv_input, conv_kernel);
+-    cb(conv_output_proper, "conv_output_raw", il);
++    if (conv_output_silu == nullptr) {
++        ggml_tensor * conv_output_proper = ggml_ssm_conv(ctx0, conv_input, conv_kernel);
++        cb(conv_output_proper, "conv_output_raw", il);
+ 
+-    ggml_tensor * conv_output_silu = ggml_silu(ctx0, conv_output_proper);
++        conv_output_silu = ggml_silu(ctx0, conv_output_proper);
++    }
+     cb(conv_output_silu, "conv_output_silu", il);
+ 
+     ggml_tensor * conv_qkv_mix = conv_output_silu;
+@@ -1421,6 +1437,57 @@ ggml_tensor * llama_model_qwen4exp::graph::build_conv_state_at(
+     return conv_input;
+ }
+ 
++ggml_tensor * llama_model_qwen4exp::graph::build_conv_split(
++        llm_graph_input_rs * inp,
++        ggml_tensor *        conv_states_all,
++        ggml_tensor *        x,
++        ggml_tensor *        kernel,
++        int64_t              state_cols,
++        int64_t              channels,
++        int                  il) {
++    // LLAMA_QWEN4_CONV_SPLIT=0 restores the concat (A/B)
++    static const bool enabled = !(getenv("LLAMA_QWEN4_CONV_SPLIT") && atoi(getenv("LLAMA_QWEN4_CONV_SPLIT")) == 0);
++
++    const int64_t n_seq_tokens = x->ne[1];
++    const int64_t n_seqs       = ubatch.n_seqs;
++
++    // the store below writes the last state_cols tokens of x, so the ubatch must hold that many; the rollback store
++    // (n_rs_seq > 0) and replay keep the concat path
++    if (!enabled || cparams.rs_replay || cparams.n_rs_seq != 0 || n_seq_tokens < state_cols || kernel->ne[0] != state_cols + 1) {
++        return nullptr;
++    }
++
++    const int64_t row_total = conv_states_all->ne[0];
++    GGML_ASSERT(state_cols * channels == row_total);
++
++    auto it = rs_rows.find(conv_states_all);
++    if (it == rs_rows.end()) {
++        it = rs_rows.emplace(conv_states_all, build_rs(inp, conv_states_all, row_total, n_seqs)).first;
++    }
++    ggml_tensor * state = ggml_reshape_3d(ctx0, it->second, state_cols, channels, n_seqs);
++    cb(state, "conv_state_at", il);
++
++    ggml_tensor * out = ggml_ssm_conv_split(ctx0, state, x, kernel);
++    cb(out, "conv_output_raw", il);
++    // SiLU here, so it directly follows the conv (Metal fuses the pair), and the conv runs before the store below: the
++    // state rows may be a view of the cache cell it overwrites (the concat path got this order from the store reading
++    // the concat)
++    out = ggml_silu(ctx0, out);
++    ggml_build_forward_expand(gf, out);
++
++    // the new state = the last state_cols tokens of x, channel-major as the concat's tail was
++    const auto * mctx_cur = inp->mctx;
++    const size_t row_size = conv_states_all->nb[1];
++    ggml_tensor * tail = ggml_view_3d(ctx0, x, channels, state_cols, n_seqs, x->nb[1], x->nb[2],
++            (n_seq_tokens - state_cols)*x->nb[1]);
++    tail = ggml_transpose(ctx0, tail); // [state_cols, channels, n_seqs]
++    ggml_tensor * cell = ggml_view_2d(ctx0, conv_states_all, state_cols*channels, n_seqs,
++            row_size, mctx_cur->get_head()*row_size);
++    ggml_build_forward_expand(gf, ggml_cpy(ctx0, tail, cell));
++
++    return out;
++}
++
+ ggml_tensor * llama_model_qwen4exp::graph::build_inp_ple(
+         const llama_memory_hybrid_idx_context * mctx_hyb) {
+     const int64_t n_heads = hparams.ple_n_heads;
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 76af6710a..ab1507440 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -5554,6 +5554,34 @@ struct test_ssm_conv : public test_case {
+     }
+ };
+ 
++// ggml_ssm_conv_split (+ optional SILU, fused on Metal): x is a view with a row stride above d_inner, as a slice of a
++// wider projection output is
++struct test_ssm_conv_split : public test_case {
++    const int64_t d_inner;
++    const int64_t n_t;
++    const int64_t n_s;
++    const bool    silu;
++
++    std::string vars() override {
++        return VARS_TO_STR4(d_inner, n_t, n_s, silu);
++    }
++
++    test_ssm_conv_split(int64_t d_inner = 1024, int64_t n_t = 64, int64_t n_s = 1, bool silu = false)
++        : d_inner(d_inner), n_t(n_t), n_s(n_s), silu(silu) {}
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * st     = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 3, d_inner, n_s);
++        ggml_tensor * x_full = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, d_inner + 96, n_t, n_s);
++        ggml_tensor * x      = ggml_view_3d(ctx, x_full, d_inner, n_t, n_s, x_full->nb[1], x_full->nb[2], 0);
++        ggml_tensor * c      = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, d_inner);
++        ggml_tensor * out    = ggml_ssm_conv_split(ctx, st, x, c);
++        if (silu) {
++            out = ggml_silu(ctx, out);
++        }
++        return out;
++    }
++};
++
+ // GGML_OP_SSM_CONV + GGML_OP_ADD (channel-wise bias, optional) + GGML_OP_UNARY(SILU) (fused operation)
+ struct test_ssm_conv_bias_silu : public test_case {
+     const ggml_type type;
+@@ -13713,6 +13741,16 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+         }
+     }
+ 
++    for (int64_t d_inner : {1000, 8192}) {
++        for (int64_t n_t : {1, 2, 3, 7, 33, 1024}) {
++            for (int64_t n_s : {1, 3}) {
++                for (bool silu : {false, true}) {
++                    test_cases.emplace_back(new test_ssm_conv_split(d_inner, n_t, n_s, silu));
++                }
++            }
++        }
++    }
++
+     // fused ssm_conv + (optional) bias_add + silu. The bias-only graph (no silu) is intentionally
+     // not tested since there's no fusion for that pattern in ggml_cuda_can_fuse.
+     for (int64_t d_conv : {3, 4, 7, 9}) {
+-- 
+2.50.1 (Apple Git-155)
+
