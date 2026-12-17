@@ -8,7 +8,8 @@
 # ARMS = order (default new old old new new old old new: ABBA x2). BIN = llama-server (default the recipe build).
 # Each scored line: prefill t/s, thermal state before, memory level, and the first sampled token's top logprobs hash
 # (greedy, n_predict 1) -- arms of an exact change must print the same hash.
-# Rule (set before running): adopt only if the new arm wins at least 7 of 8 hot pairs (ABBA x2, adjacent pairs).
+# Rule (set before running): adopt only if the new arm wins at least 7 of 8 hot pairs. One run of the default ARMS gives 4
+# pairs (1-2, 3-4, 5-6, 7-8), so the rule needs two runs on the same binary (R= the same dir appends to log.md).
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 BIN=${BIN:-$HERE/llama.cpp/build/bin/llama-server}; PORT=${PORT:-8085}; SOAK=${SOAK:-300}; NTOK=${NTOK:-8192}

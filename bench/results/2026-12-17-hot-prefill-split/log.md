@@ -1,0 +1,41 @@
+# hot prefill A/B 2026-12-17 00:13:52 bin b843688c51fa soak 300s ntok 8192 arms '' Now drawing from 'AC Power'
+  - arm new: env ''
+  - arm old: env 'LLAMA_QWEN4_CONV_SPLIT=0 LLAMA_QWEN4_GATE_CONT=1'
+- soak t=0s: 258.1 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- soak t=32s: 236.4 t/s prefill, thermal before 1, level 9, probs 41e8864e
+- soak t=67s: 205.9 t/s prefill, thermal before 1, level 8, probs e14796db
+- soak t=106s: 211.3 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- soak t=145s: 201.8 t/s prefill, thermal before 1, level 8, probs 41e8864e
+- soak t=186s: 214.5 t/s prefill, thermal before 1, level 8, probs e14796db
+- soak t=224s: 212.9 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- soak t=263s: 212.9 t/s prefill, thermal before 1, level 9, probs 41e8864e
+- 1-new: 211.9 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 2-old: 211.4 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 3-old: 200.6 t/s prefill, thermal before 1, level 7, probs b5e10dd4
+- 4-new: 201.8 t/s prefill, thermal before 1, level 7, probs b5e10dd4
+- 5-new: 200.3 t/s prefill, thermal before 1, level 7, probs b5e10dd4
+- 6-old: 202.3 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 7-old: 196.1 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 8-new: 201.1 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+DONE 00:26:03
+# hot prefill A/B 2026-12-17 00:26:21 bin b843688c51fa soak 120s ntok 8192 arms 'old new new old old new new old' Now drawing from 'AC Power'
+  - arm old: env 'LLAMA_QWEN4_CONV_SPLIT=0 LLAMA_QWEN4_GATE_CONT=1'
+  - arm new: env ''
+  - arm new: env ''
+  - arm old: env 'LLAMA_QWEN4_CONV_SPLIT=0 LLAMA_QWEN4_GATE_CONT=1'
+  - arm old: env 'LLAMA_QWEN4_CONV_SPLIT=0 LLAMA_QWEN4_GATE_CONT=1'
+  - arm new: env ''
+  - arm new: env ''
+  - arm old: env 'LLAMA_QWEN4_CONV_SPLIT=0 LLAMA_QWEN4_GATE_CONT=1'
+- soak t=0s: 270.2 t/s prefill, thermal before 1, level 10, probs b5e10dd4
+- soak t=30s: 161.6 t/s prefill, thermal before 1, level 9, probs 41e8864e
+- soak t=81s: 188.6 t/s prefill, thermal before 1, level 9, probs e14796db
+- 1-old: 199.5 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 2-new: 199.9 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 3-new: 204.3 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 4-old: 202.5 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 5-old: 202.3 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 6-new: 205.0 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 7-new: 207.5 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+- 8-old: 207.0 t/s prefill, thermal before 1, level 9, probs b5e10dd4
+DONE 00:35:37

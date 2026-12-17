@@ -2463,13 +2463,46 @@ Gated DeltaNet 3.1%. The removable single passes left from 12-13, with corrected
 
 So the bundle's ceiling is ~3.5% at best (was ~4% with the phantom), realistic ~2%, each piece under 1%.
 
-**Gate without the copy** (`bench/gate-nocopy.diff`, not in the served build): the attention gate is a strided view of
+**Gate without the copy** (first `bench/gate-nocopy.diff`, now part of patch 0038, next entry): the attention gate is a strided view of
 `Qcur_full`; the sigmoid reads it directly (rows are contiguous) and writes a contiguous tensor, so the `ggml_cont_2d` pass goes.
 `LLAMA_QWEN4_GATE_CONT=1` restores the copy (one binary for both arms). Profiled: 10 fewer kernels per ubatch, the
 `gate_reshaped` op gone. Exact: next-token top-10 logprobs hash identical between arms on a 4k fill. Speed not yet measured --
-0.6% is below what one A/B resolves; it waits for the rest of the bundle.
+0.6% is below what one A/B resolves; measured together with the conv change, next entry.
 
 `bench/hot-prefill-ab.sh` (new): prefill counterpart of hot-ab.sh. SOAK s of back-to-back NTOK-token prefills on the first arm,
 then arms alternated with no cooling (fresh server, 2048-token warm-up, scored NTOK fill), each arm = env assignments on one
 binary; logs t/s, thermal state, memory level and a hash of the first token's top-10 logprobs (must match for exact changes).
 Rule fixed in the header before any run: adopt only if the new arm wins at least 7 of 8 hot pairs.
+
+## 2026-12-17: patch 0038 -- DeltaNet conv without the concat + gate without the copy: exact, -2.6% GPU time per ubatch, +0.6-0.7% hot prefill (7 of 8 pairs)
+
+`ggml_ssm_conv_split(s, x, c)` computes `ggml_ssm_conv(concat(s, x^T), c)` without materializing the concat: `GGML_OP_SSM_CONV`
+with `src[2] = x`. CPU reference plus a Metal kernel: one thread per channel (a threadgroup covers adjacent channels, so x and
+dst accesses are coalesced -- the old batched kernel mapped threads to tokens and wrote 32 KB apart), each thread running 32
+tokens with the window in registers; the sum is `dot(float4, float4)` like the old kernel, so results are bit-identical. The
+conv state store reads the last 3 tokens of x. Used for ubatches of >= 3 tokens with no rollback/replay (decode keeps the
+concat); `LLAMA_QWEN4_CONV_SPLIT=0` reverts. The SiLU is applied inside the helper so it directly follows the conv and the
+Metal SSM_CONV+SILU fusion still fires (a first build put the state store in between and lost it). The conv must run before the
+store in node order: the gathered state can be a view of the cache cell the store overwrites.
+
+- Correctness: test-backend-ops, 24 new SSM_CONV cases (d_inner 1000/8192, n_t 1-1024, 1 and 3 sequences, x a strided view)
+  and 24 with SILU fused, all OK against the CPU; existing SSM_CONV cases 99/99. Model: an 8k fill (8 ubatches, each restoring
+  the previous one's stored state) + 64 greedy tokens + a cached append turn of 32: top-5 logprobs identical to the last digit
+  across new / conv-only reverted / both reverted.
+- Profile (fixed profiler, 16k fill, last ubatch): CONCAT 37.1 -> 1.6 ms (the 11 left are the PLE conv's), SSM_CONV+SILU
+  30.6 -> 23.1 ms, gate CONT 22.9 -> 0; GPU time 3815 -> 3715 ms (-2.6%), 2170 -> 2130 kernels.
+- Hot A/B (`bench/hot-prefill-ab.sh`, results/2026-12-17-hot-prefill-split; one binary, old = both env reverts, 8192-token
+  fills, thermal state 1 throughout, memory level 7-10):
+
+  | run | soak | pairs (new vs old, t/s) | new wins |
+  |---|---|---|---|
+  | 1 (ABBA x2) | 300 s | 211.9/211.4, 201.8/200.6, 200.3/202.3, 201.1/196.1 | 3 of 4 |
+  | 2 (BAAB x2) | 120 s | 199.9/199.5, 204.3/202.5, 205.0/202.3, 207.5/207.0 | 4 of 4 |
+
+  **7 of 8 pairs: the rule set in the bench header passes.** Mean +0.6% (run 1) / +0.7% (run 2), well under the profile's
+  2.6%: the serialized profiler runs every op alone, while in real encoding these memory-bound passes overlap other work
+  (concurrent dispatch), so removing them returns less. Several pairs differ by 0.2%, so the size is the uncertain part, not
+  the sign. The logprob hash was the same in all 16 scored arms.
+
+Adopted (exact, env-revertable). What is left of the 12-13 list is under ~2% together (HC_POST/HC_PRE merge, IM2COL, norm into
+HC_PRE), and this entry suggests a profile share overstates a removed pass's end-to-end gain by ~3-4x. Not pursued.
