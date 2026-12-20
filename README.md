@@ -4,7 +4,8 @@
 
 A reproducible recipe for running Qwen's **Qwen4-35B-A3B** on a base Apple M2 with 16 GB unified memory, through
 llama.cpp, for agentic coding at up to 64k context. Qwen4-35B-A3B is a hybrid model: Gated DeltaNet layers plus
-sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. This recipe is text only.
+sparse attention, a 35B-total / 3B-active MoE, and a 20B n-gram table. Text by default; vision is optional
+(`VISION=1`, see [Vision](#vision-optional)).
 
 The goal is stability and quality at the lowest memory footprint, with as little departure from upstream as
 possible.
@@ -191,7 +192,23 @@ Requirements:
 | cmake | `build.sh` | `brew install cmake` |
 | `hf` CLI | `make-gguf.sh` | `pip install -U huggingface_hub` |
 | Python 3 + numpy | `make-gguf.sh build` only | `pip install numpy` |
-| ~26.5 GiB disk on the internal SSD | trunk 10.9 GiB + Q5_K head 0.3 GiB + table 14.3 GiB + build tree (`make-gguf.sh build`: ~37 GiB peak) | — |
+| ~26.5 GiB disk on the internal SSD (+0.84 GiB with `VISION=1`) | trunk 10.9 GiB + Q5_K head 0.3 GiB + table 14.3 GiB + build tree (`make-gguf.sh build`: ~37 GiB peak) | — |
+
+### Vision (optional)
+
+Qwen4-35B-A3B can see images. Vision is off by default; to turn it on:
+
+```sh
+VISION=1 ./make-gguf.sh    # also fetches Qwen4-35B-A3B-mmproj-F16.gguf (unsloth's mmproj-F16, unchanged, 858 MiB)
+VISION=1 ./serve.sh        # images through the OpenAI API (image_url parts); same 64k defaults
+```
+
+The recipe build already supports the projector (`qwen3vl_merger`); no extra patch. The image encoder runs on the
+CPU by default, so nothing extra is wired on Metal: its ~0.9 GiB is ordinary memory, and on a 16 GB machine at 64k
+with a browser open it showed up as ~0.8 GiB more swap than text-only (lowest memory level 4 vs 5, peak wired
+unchanged). An image costs ~9-14 s to encode at ~400 image tokens, and decode speed is unchanged. `MMPROJ_GPU=1`
+puts the encoder on Metal (faster per image, ~0.9 GiB more wired; not measured). `IMG_MAX` caps the image tokens per
+image (default 1024). Details in FINDINGS.md, 2026-12-19.
 
 **Keep the model on the internal disk.** The n-gram table is read from disk during inference. On an external drive
 formatted exFAT (served by a userspace file system on macOS), memory pressure stalls every reader of that volume.
@@ -243,7 +260,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | `BASE` | upstream llama.cpp commit the patches apply to |
 | `patches/` | `git am` series; see the table below |
 | `build.sh` | fetch BASE (shallow), apply the series, build |
-| `make-gguf.sh` | download the trunk, the Q5_K head and the n-gram table, or rebuild them from unsloth's file (`HEAD=1`: the plain trunk) |
+| `make-gguf.sh` | download the trunk, the Q5_K head and the n-gram table, or rebuild them from unsloth's file (`HEAD=1`: the plain trunk; `VISION=1`: also the vision projector) |
 | `serve.sh` | llama-server with the settings used in practice |
 | `extras/com.local.iogpu-wired-limit.plist` | LaunchDaemon that raises the GPU wired limit to 14 GiB at boot |
 | `tools/retype-float.py` | casts matching F32 tensors to BF16 or F16; used for the routers |
@@ -311,7 +328,8 @@ coding agent designed for small local models.
 ## Credits and licenses
 
 - Model: Qwen (Alibaba Cloud), Qwen4-35B-A3B (Apache-2.0).
-- Quantization: unsloth (`unsloth/Qwen4-35B-A3B-GGUF`: the UD-IQ2_XXS trunk and the Q5_1 n-gram table).
+- Quantization: unsloth (`unsloth/Qwen4-35B-A3B-GGUF`: the UD-IQ2_XXS trunk, the Q5_1 n-gram table and the F16
+  vision projector).
 - Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
 - This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
   are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.

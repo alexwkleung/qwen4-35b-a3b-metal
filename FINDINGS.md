@@ -2506,3 +2506,31 @@ store in node order: the gathered state can be a view of the cache cell the stor
 
 Adopted (exact, env-revertable). What is left of the 12-13 list is under ~2% together (HC_POST/HC_PRE merge, IM2COL, norm into
 HC_PRE), and this entry suggests a profile share overstates a removed pass's end-to-end gain by ~3-4x. Not pursued.
+
+## 2026-12-19: vision works on this build -- optional, encoder on the CPU, ~0.8 GiB more swap at 64k
+
+unsloth's `mmproj-F16.gguf` (858 MiB, projector `qwen3vl_merger`, 27-layer ViT, patch 16, spatial merge 2, sha256
+3805de49...) loads on the recipe build as is: `qwen4exp` uses `IMROPE`, the same image-position scheme as Qwen3-VL,
+and mtmd already has the projector. Now `VISION=1` on `serve.sh` / `make-gguf.sh`; off by default. The mirror carries
+the file unchanged as `Qwen4-35B-A3B-mmproj-F16.gguf`.
+
+- **Correct.** A shapes-and-text image: colours, left-to-right order and text transcribed verbatim. A bar chart with
+  no axis numbers: values given as exactly 2x the true heights, so every proportion right. Follow-up turns about both
+  images right. The open question was the n-gram table, which is looked up by token ID at layer 2 while image
+  positions carry no token: nothing went wrong in these tests, so it is fine in practice, not proven exact.
+  A context-checkpoint restore on a conversation with an image worked.
+- **Speed.** Encoder on the CPU (`--no-mmproj-offload`): ~9-14 s per ~400-token image (a 768x512 / 640x480 PNG).
+  Decode unchanged, 25.8-27.3 t/s.
+- **Memory, served config (64k, q4_0 KV, ub 1024), Chrome + a music player open, n=1 each, 90 s apart:**
+
+| | text only | vision |
+|---|---|---|
+| lowest memory level | 5 | 4 |
+| peak wired | 13.18 GiB | 12.89 GiB |
+| swap growth | +0.43 GiB | +1.18 GiB |
+
+  The encoder wires nothing; its memory is pageable and goes to swap. Both unwire to ~1.5 GiB after `KEEP_ALIVE`.
+  An earlier run killed at memory level 3 was a guard set too tight (the load dip, which text-only shows too).
+- Not measured: the encoder on Metal (`MMPROJ_GPU=1`), images larger than ~1024 tokens, the slowdown over a
+  long session with many images.
+
