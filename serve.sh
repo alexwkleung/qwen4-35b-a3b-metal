@@ -32,6 +32,10 @@
 #   THINK=0    reasoning off (reasoning_effort=off) + the card's non-thinking sampler.
 #   EFFORT     low|high|xhigh (template default: high). Anything else makes the template raise.
 #   FA_MMA=0   QSA prefill attention on the vec kernel instead of patch 0009's simdgroup-matrix kernel.
+#   VISION=1   load the vision projector (Qwen4-35B-A3B-mmproj-F16.gguf; ./make-gguf.sh with VISION=1). Off by default.
+#              The encoder runs on the CPU (nothing extra wired on Metal; its ~0.9 GiB is pageable, so expect ~0.8 GiB
+#              more swap on a 16 GB machine at 64k); MMPROJ_GPU=1 puts it on Metal (unmeasured). ~9-14 s per
+#              ~400-token image, decode unchanged. IMG_MAX caps image tokens per image (default 1024). MMPROJ = path.
 #   PORT NP CACHE_RAM TEMP TOPP TOPK PRES
 # Sampling defaults = the Qwen/Qwen4-35B-A3B card: thinking temp 1.0 / top_p 0.95 / top_k 20 / presence 0;
 # non-thinking temp 0.7 / top_p 0.8 / top_k 20 / presence 1.5.
@@ -76,7 +80,14 @@ fi
 [ "$HEAD" = 2 ] && { [ "$TOPK" -le 0 ] || [ "$TOPK" -gt 64 ]; } && \
   echo "warning: TOPK=$TOPK with HEAD=2 -- tokens outside the 256 shortlist keep approximate (Q2_K) logits" >&2
 [ -n "${FA_MMA:-}" ] && export GGML_METAL_FA_SPARSE_MMA="$FA_MMA"
+MM=()
+if [ "${VISION:-0}" = 1 ]; then
+  MMPROJ="${MMPROJ:-$HERE/gguf/Qwen4-35B-A3B-mmproj-F16.gguf}"
+  [ -s "$MMPROJ" ] || { echo "VISION=1 but $MMPROJ is missing (VISION=1 ./make-gguf.sh)" >&2; exit 1; }
+  MM=(--mmproj "$MMPROJ" --image-max-tokens "${IMG_MAX:-1024}")
+  [ "${MMPROJ_GPU:-0}" = 1 ] || MM+=(--no-mmproj-offload)
+fi
 exec "$LLAMA_BIN" -m "$GGUF" --ple "$PLE" -ngl 99 -c "$CTX" -fa on -ub "$UB" ${KV[@]+"${KV[@]}"} \
-  -np "${NP:-1}" --cache-ram "${CACHE_RAM:-0}" --jinja ${EFF[@]+"${EFF[@]}"} \
+  -np "${NP:-1}" --cache-ram "${CACHE_RAM:-0}" --jinja ${EFF[@]+"${EFF[@]}"} ${MM[@]+"${MM[@]}"} \
   --temp "$TEMP" --top-p "$TOPP" --top-k "$TOPK" --min-p 0 --presence-penalty "$PRES" \
   --host 127.0.0.1 --port "${PORT:-8080}"
