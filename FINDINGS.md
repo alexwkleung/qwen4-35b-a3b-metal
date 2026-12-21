@@ -2621,4 +2621,8 @@ second image added after a restore), with an image request between turns.
 (The slowest is the turn that also encodes a new image.) Tokens and top-10 logprobs are identical to the uninterrupted run on all 6 turns. Save
 0.5-1.1 s (358-551 MiB), read back 0.3-0.4 s. Served
 line (64k, `VISION=1`, `CKPT_FILES=1`), n=1: a 32,573-token chat took 163 s to read; after an image request it came back in 1.5 s (19 tokens
-read; save 541 MiB in 1.5 s, read back 0.43 s), lowest memory level 6. Not yet checked on real session logs.
+read; save 541 MiB in 1.5 s, read back 0.43 s), lowest memory level 6.
+
+**Real session** (router log, 2026-12-20 21:22, n=1): an image request (1,065 tokens, 45.4 s) replaced a 3,946-token chat, saved in 2.4 s (280 MiB). The
+chat came back in 0.23 s with all 3,946 tokens reused, and only its 2,132 new tokens were read (9.3 s). No failed save or restore. A long chat
+with images in real use is still to be seen.
