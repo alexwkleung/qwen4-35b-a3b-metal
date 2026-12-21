@@ -1,0 +1,31 @@
+From dab00b1994e8b0f1da1717e2f52725027936cfa8 Mon Sep 17 00:00:00 2001
+From: Alex Leung <alexleung25@outlook.com>
+Date: Sun, 20 Dec 2026 21:07:33 -0700
+Subject: [PATCH] server : slot swap also runs with a vision projector loaded
+
+LLAMA_SLOT_SWAP skipped itself when an mmproj was loaded, for text-only
+conversations too, so an image request made the main conversation re-read from
+the start. The save path already stores media chunks (server_tokens::serialize /
+clone) and the KV state keeps the 2D image positions, so drop the check.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tools/server/server-context.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index c97b737d5..22f701b6f 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -3271,7 +3271,7 @@ private:
+ 
+     // call only when the task is sure to launch on the slot
+     void swap_slot(server_slot & slot, const server_task & task) {
+-        if (swap_dir().empty() || mctx != nullptr || !task.params.cache_prompt || task.is_parent() || !get_task_lora(task).empty()) {
++        if (swap_dir().empty() || !task.params.cache_prompt || task.is_parent() || !get_task_lora(task).empty()) {
+             return;
+         }
+         const size_t n_live = slot.prompt.tokens.get_common_prefix(task.tokens);
+-- 
+2.50.1 (Apple Git-155)
+

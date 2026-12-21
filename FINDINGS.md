@@ -2601,10 +2601,24 @@ NaN in an APFS clone of the trunk, so only prompts with that token break):
 So the guard stops the garbage and the save. The test did not show wrong text in a later request with the guard off: the part reused was
 the healthy part. Normal output is unchanged (same greedy text hash as 0040).
 
-## 2026-12-20: OPEN -- slot swap is off whenever VISION=1 is on
+## 2026-12-20: slot swap was off whenever VISION=1 was on -- fixed (patch 0042)
 
-`swap_slot` (0024) returns early when a vision projector is loaded (`mctx != nullptr`), for text-only conversations too, and nothing is logged.
+Until 0042, `swap_slot` (0024) returned early when a vision projector is loaded (`mctx != nullptr`), for text-only conversations too, and nothing is logged.
 With `VISION=1` served, an image-description request (~230-1,065 tokens) takes the slot, the main conversation is not saved, and its next turn
 prints `forcing full prompt re-processing` and starts from 0. Router logs of 2026-12-20: five such returns re-read 9.6k-44.9k tokens each,
 ~164k tokens and ~17 minutes in total. No `slot swap:` line in any of the nine logs with vision on. The same message on the short image request
-itself is normal: it is a new prompt. `VISION=0` restores slot swap. Not fixed yet.
+itself is normal: it is a new prompt. 
+**Fix:** drop the check. The save already stores media chunks, and the KV state in this base keeps the 2D image positions.
+**Test** (`bench/swap-vision.py`, real model + projector, 16k, results/2026-12-20-swap-vision): a text chat and an image chat (~6k tokens, a
+second image added after a restore), with an image request between turns.
+
+| | tokens read on each return | time of the return turn |
+|---|---|---|
+| never interrupted | 19-226 | 0.7-7.9 s |
+| interrupted, 0042 | the same 19-226 | 1.2-11.7 s |
+| interrupted, before | 6,178-6,839 (all of it) | 32.9-67.8 s |
+
+(The slowest is the turn that also encodes a new image.) Tokens and top-10 logprobs are identical to the uninterrupted run on all 6 turns. Save
+0.5-1.1 s (358-551 MiB), read back 0.3-0.4 s. Served
+line (64k, `VISION=1`, `CKPT_FILES=1`), n=1: a 32,573-token chat took 163 s to read; after an image request it came back in 1.5 s (19 tokens
+read; save 541 MiB in 1.5 s, read back 0.43 s), lowest memory level 6. Not yet checked on real session logs.
