@@ -2624,5 +2624,15 @@ line (64k, `VISION=1`, `CKPT_FILES=1`), n=1: a 32,573-token chat took 163 s to r
 read; save 541 MiB in 1.5 s, read back 0.43 s), lowest memory level 6.
 
 **Real session** (router log, 2026-12-20 21:22, n=1): an image request (1,065 tokens, 45.4 s) replaced a 3,946-token chat, saved in 2.4 s (280 MiB). The
-chat came back in 0.23 s with all 3,946 tokens reused, and only its 2,132 new tokens were read (9.3 s). No failed save or restore. A long chat
-with images in real use is still to be seen.
+chat came back in 0.23 s with all 3,946 tokens reused, and only its 2,132 new tokens were read (9.3 s). No failed save or restore.
+
+**Long real session** (router log, 2026-12-20 21:28, 64k served line, two returns after image requests):
+
+| chat | save | read back | new prompt tokens read | before 0042, chat of similar size (12:27 log) |
+|---|---|---|---|---|
+| 42,363 tokens | 861 MiB, 5.5 s | 0.72 s | 3,292 in 18.8 s | 43,901 in 272 s |
+| 46,237 tokens | 888 MiB, 5.8 s | 0.76 s | 3,977 in 23.7 s | 44,920 in 283 s |
+
+No failed save or restore. Both returns also stepped back to a context checkpoint 1-2k tokens before the end, because the end of the prompt had
+changed. The first read after a server start is still a full one (41,673 tokens, 216 s): the saved files are deleted when the server stops. The
+image requests themselves took 57-63 s each before the first token.
