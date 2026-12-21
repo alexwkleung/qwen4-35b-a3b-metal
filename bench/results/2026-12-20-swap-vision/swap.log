@@ -1,0 +1,181 @@
+0.00.275.346 I srv  llama_server: initializing ...
+0.00.275.352 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.276.054 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.278.651 I srv    load_model: loading model '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf'
+0.00.633.076 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.633.084 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.633.095 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.633.127 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.633.129 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.633.141 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.633.190 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.633.205 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.633.217 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.633.234 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.633.245 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.633.248 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.633.251 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.633.262 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.633.273 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.633.275 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.633.277 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 1048576 bytes) -- ignoring
+0.00.633.288 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.633.308 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.633.320 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.633.332 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.633.344 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.633.356 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.633.367 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.633.379 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.633.392 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.633.395 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.633.397 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.633.400 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.633.416 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.01.872.445 I cmn          init: llama threadpool init, n_threads = 4
+0.02.307.092 W head_exact: two-stage head: exact q5_K head from /Users/alex/llm-models/gguf/Qwen4-35B-A3B/head/Qwen4-35B-A3B-head-Q5_K.gguf (333.4 MiB, mmapped), shortlist N = 256, row cache 16384 rows, guard on (M 3.50, K 20)
+0.02.317.549 W load_hparams: Qwen-VL models require at minimum 1024 image tokens to function correctly on grounding tasks
+0.02.317.551 W load_hparams: if you encounter problems with accuracy, try adding --image-min-tokens 1024
+0.02.317.551 W load_hparams: more info: https://github.com/ggml-org/llama.cpp/issues/16842
+
+0.03.236.851 I srv    load_model: loaded multimodal model, '/Users/alex/llm-models/gguf/Qwen4-35B-A3B/mmproj/mmproj-F16.gguf'
+0.03.360.850 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'
+0.03.361.158 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.03.369.752 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.03.369.784 I srv  server_run_i: model loaded
+0.03.370.182 I srv  server_on_li: listening on http://127.0.0.1:8085
+0.03.893.390 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.03.893.429 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.03.893.441 I slot   operator(): id  0 | task 0 | checkpoint pins: task 6152, shed -1 (shared prefix 0 of 0 cached)
+0.08.111.034 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   1738, progress = 0.28, t =   4.22 s / 412.09 tokens per second
+0.14.913.539 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   3786, progress = 0.61, t =  11.02 s / 343.56 tokens per second
+0.22.517.737 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   5129, progress = 0.83, t =  18.62 s / 275.39 tokens per second
+0.24.182.142 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   6152, progress = 1.00, t =  20.29 s / 303.22 tokens per second
+0.27.976.172 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   6153, progress = 1.00, t =  24.08 s / 255.49 tokens per second
+0.28.190.882 I slot print_timing: id  0 | task 0 | prompt eval time =   24203.05 ms /  6157 tokens (    3.93 ms per token,   254.39 tokens per second)
+0.28.190.885 I slot print_timing: id  0 | task 0 |        eval time =      93.54 ms /     3 tokens (   46.77 ms per token,    21.38 tokens per second)
+0.28.190.886 I slot print_timing: id  0 | task 0 |       total time =   24296.59 ms /  6160 tokens
+0.28.190.886 I slot print_timing: id  0 | task 0 |    graphs reused =          2
+0.28.190.887 I slot print_timing: id  0 | task 0 |   graph reallocs =          6    /     0        (same size) / (changed size)
+0.28.192.530 I slot      release: id  0 | task 0 | stop processing: n_tokens = 6159, truncated = 0
+0.28.214.500 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 6159, t_last = 14900379849
+0.28.874.978 I slot save_slot_ch: id  0 | task -1 | appended 4 context checkpoint(s) (252.378 MiB) to '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-0.bin'
+0.28.879.555 I slot     swap_out: id  0 | task -1 | slot swap: saved 6159 tokens, 358 MiB in 665 ms
+0.28.880.912 I slot launch_slot_: id  0 | task 9 | processing task, is_child = 0
+0.28.880.920 I slot   operator(): id  0 | task 9 | checkpoint pins: task 227, shed -1 (shared prefix 16 of 6159 cached)
+0.28.880.922 W slot   operator(): id  0 | task 9 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+0.36.640.596 I slot print_timing: id  0 | task 9 | prompt processing, n_tokens =    227, progress = 0.98, t =   7.76 s / 29.26 tokens per second
+0.36.714.772 I slot print_timing: id  0 | task 9 | prompt processing, n_tokens =    228, progress = 0.98, t =   7.83 s / 29.10 tokens per second
+0.37.791.628 I slot print_timing: id  0 | task 9 | prompt eval time =    7973.28 ms /   232 tokens (   34.37 ms per token,    29.10 tokens per second)
+0.37.791.632 I slot print_timing: id  0 | task 9 |        eval time =     936.22 ms /    24 tokens (   40.71 ms per token,    24.57 tokens per second)
+0.37.791.640 I slot print_timing: id  0 | task 9 |       total time =    8909.50 ms /   256 tokens
+0.37.791.641 I slot print_timing: id  0 | task 9 |    graphs reused =         24
+0.37.791.641 I slot print_timing: id  0 | task 9 |   graph reallocs =          7    /     0        (same size) / (changed size)
+0.37.792.284 I slot      release: id  0 | task 9 | stop processing: n_tokens = 255, truncated = 0
+0.37.835.390 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 255, t_last = 14909979604
+0.38.133.958 I slot load_slot_ch: id  0 | task -1 | restored 4 context checkpoint(s) from '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-0.bin'
+0.38.134.075 I slot      swap_in: id  0 | task -1 | slot swap: restored 6159 tokens in 299 ms
+0.38.174.856 I slot launch_slot_: id  0 | task 38 | processing task, is_child = 0
+0.38.174.902 I slot   operator(): id  0 | task 38 | checkpoint pins: task 6152, shed -1 (shared prefix 6159 of 6159 cached)
+0.38.953.322 I slot print_timing: id  0 | task 38 | prompt eval time =     321.49 ms /    19 tokens (   16.92 ms per token,    59.10 tokens per second)
+0.38.953.326 I slot print_timing: id  0 | task 38 |        eval time =     456.00 ms /    12 tokens (   41.45 ms per token,    24.12 tokens per second)
+0.38.953.326 I slot print_timing: id  0 | task 38 |       total time =     777.49 ms /    31 tokens
+0.38.953.327 I slot print_timing: id  0 | task 38 |    graphs reused =         34
+0.38.953.327 I slot print_timing: id  0 | task 38 |   graph reallocs =          9    /     0        (same size) / (changed size)
+0.38.954.628 I slot      release: id  0 | task 38 | stop processing: n_tokens = 6189, truncated = 0
+0.38.961.637 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 6189, t_last = 14911141946
+0.40.059.174 I slot save_slot_ch: id  0 | task -1 | appended 7 context checkpoint(s) (441.662 MiB) to '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-0.bin'
+0.40.059.389 I slot     swap_out: id  0 | task -1 | slot swap: saved 6189 tokens, 548 MiB in 1098 ms
+0.40.059.483 I slot launch_slot_: id  0 | task 53 | processing task, is_child = 0
+0.40.059.506 I slot   operator(): id  0 | task 53 | checkpoint pins: task 227, shed -1 (shared prefix 16 of 6189 cached)
+0.40.059.512 W slot   operator(): id  0 | task 53 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+0.47.612.911 I slot print_timing: id  0 | task 53 | prompt processing, n_tokens =    227, progress = 0.98, t =   7.55 s / 30.05 tokens per second
+0.47.692.960 I slot print_timing: id  0 | task 53 | prompt processing, n_tokens =    228, progress = 0.98, t =   7.63 s / 29.87 tokens per second
+0.48.651.024 I slot print_timing: id  0 | task 53 | prompt eval time =    7736.96 ms /   232 tokens (   33.35 ms per token,    29.99 tokens per second)
+0.48.651.032 I slot print_timing: id  0 | task 53 |        eval time =     853.15 ms /    24 tokens (   37.09 ms per token,    26.96 tokens per second)
+0.48.651.033 I slot print_timing: id  0 | task 53 |       total time =    8590.11 ms /   256 tokens
+0.48.651.034 I slot print_timing: id  0 | task 53 |    graphs reused =         56
+0.48.651.035 I slot print_timing: id  0 | task 53 |   graph reallocs =         10    /     0        (same size) / (changed size)
+0.48.651.126 I slot      release: id  0 | task 53 | stop processing: n_tokens = 255, truncated = 0
+0.48.677.527 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 255, t_last = 14920838443
+0.49.118.131 I slot load_slot_ch: id  0 | task -1 | restored 7 context checkpoint(s) from '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-0.bin'
+0.49.118.243 I slot      swap_in: id  0 | task -1 | slot swap: restored 6189 tokens in 441 ms
+0.49.172.338 I slot launch_slot_: id  0 | task 82 | processing task, is_child = 0
+0.49.172.372 I slot   operator(): id  0 | task 82 | checkpoint pins: task 6152, shed -1 (shared prefix 6178 of 6189 cached)
+0.49.180.032 I slot   operator(): id  0 | task 82 | restored context checkpoint (pos_min = 6173, pos_max = 6173, n_tokens = 6174, n_past = 6174, size = 63.094 MiB) in 7.6 ms
+0.49.977.160 I slot print_timing: id  0 | task 82 | prompt eval time =     386.56 ms /    22 tokens (   17.57 ms per token,    56.91 tokens per second)
+0.49.977.164 I slot print_timing: id  0 | task 82 |        eval time =     417.21 ms /    11 tokens (   41.72 ms per token,    23.97 tokens per second)
+0.49.977.164 I slot print_timing: id  0 | task 82 |       total time =     803.77 ms /    33 tokens
+0.49.977.165 I slot print_timing: id  0 | task 82 |    graphs reused =         65
+0.49.977.165 I slot print_timing: id  0 | task 82 |   graph reallocs =         12    /     0        (same size) / (changed size)
+0.49.978.102 I slot      release: id  0 | task 82 | stop processing: n_tokens = 6206, truncated = 0
+0.50.016.932 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.265 (> 0.100 thold), f_keep = 0.281
+0.50.875.997 I slot save_slot_ch: id  0 | task -1 | appended 7 context checkpoint(s) (441.662 MiB) to '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-0.bin'
+0.50.876.184 I slot     swap_out: id  0 | task -1 | slot swap: saved 6206 tokens, 548 MiB in 859 ms
+0.50.876.231 I slot launch_slot_: id  0 | task 96 | processing task, is_child = 0
+0.50.876.241 I slot   operator(): id  0 | task 96 | checkpoint pins: task 6586, shed -1 (shared prefix 1744 of 6206 cached)
+0.50.878.077 I slot   operator(): id  0 | task 96 | restored context checkpoint (pos_min = 1737, pos_max = 1737, n_tokens = 1738, n_past = 1738, size = 63.094 MiB) in 1.8 ms
+0.54.743.978 I slot print_timing: id  0 | task 96 | prompt processing, n_tokens =   2048, progress = 0.57, t =   3.87 s / 529.52 tokens per second
+1.02.455.483 I slot print_timing: id  0 | task 96 | prompt processing, n_tokens =   3825, progress = 0.84, t =  11.58 s / 330.33 tokens per second
+1.05.666.636 I slot print_timing: id  0 | task 96 | prompt processing, n_tokens =   4653, progress = 0.97, t =  14.79 s / 314.60 tokens per second
+1.16.115.103 I slot print_timing: id  0 | task 96 | prompt processing, n_tokens =   4848, progress = 1.00, t =  25.24 s / 192.09 tokens per second
+1.16.203.245 I slot print_timing: id  0 | task 96 | prompt processing, n_tokens =   4849, progress = 1.00, t =  25.33 s / 191.46 tokens per second
+1.16.423.552 I slot print_timing: id  0 | task 96 | prompt eval time =   25448.66 ms /  4853 tokens (    5.24 ms per token,   190.70 tokens per second)
+1.16.423.556 I slot print_timing: id  0 | task 96 |        eval time =      97.71 ms /     3 tokens (   48.86 ms per token,    20.47 tokens per second)
+1.16.423.556 I slot print_timing: id  0 | task 96 |       total time =   25546.37 ms /  4856 tokens
+1.16.423.557 I slot print_timing: id  0 | task 96 |    graphs reused =         66
+1.16.423.557 I slot print_timing: id  0 | task 96 |   graph reallocs =         17    /     0        (same size) / (changed size)
+1.16.426.105 I slot      release: id  0 | task 96 | stop processing: n_tokens = 6593, truncated = 0
+1.16.456.665 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 6593, t_last = 14948613424
+1.16.988.751 I slot save_slot_ch: id  0 | task -1 | appended 4 context checkpoint(s) (252.378 MiB) to '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-1.bin'
+1.16.996.796 I slot     swap_out: id  0 | task -1 | slot swap: saved 6593 tokens, 361 MiB in 540 ms
+1.16.996.839 I slot launch_slot_: id  0 | task 105 | processing task, is_child = 0
+1.16.996.851 I slot   operator(): id  0 | task 105 | checkpoint pins: task 227, shed -1 (shared prefix 16 of 6593 cached)
+1.16.996.852 W slot   operator(): id  0 | task 105 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+1.26.315.104 I slot print_timing: id  0 | task 105 | prompt processing, n_tokens =    227, progress = 0.98, t =   9.32 s / 24.36 tokens per second
+1.26.386.594 I slot print_timing: id  0 | task 105 | prompt processing, n_tokens =    228, progress = 0.98, t =   9.39 s / 24.28 tokens per second
+1.27.401.021 I slot print_timing: id  0 | task 105 | prompt eval time =    9501.22 ms /   232 tokens (   40.95 ms per token,    24.42 tokens per second)
+1.27.401.026 I slot print_timing: id  0 | task 105 |        eval time =     901.54 ms /    24 tokens (   39.20 ms per token,    25.51 tokens per second)
+1.27.401.027 I slot print_timing: id  0 | task 105 |       total time =   10402.76 ms /   256 tokens
+1.27.401.027 I slot print_timing: id  0 | task 105 |    graphs reused =         88
+1.27.401.028 I slot print_timing: id  0 | task 105 |   graph reallocs =         18    /     0        (same size) / (changed size)
+1.27.401.104 I slot      release: id  0 | task 105 | stop processing: n_tokens = 255, truncated = 0
+1.27.417.428 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 255, t_last = 14959588421
+1.27.706.981 I slot load_slot_ch: id  0 | task -1 | restored 4 context checkpoint(s) from '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-1.bin'
+1.27.707.088 I slot      swap_in: id  0 | task -1 | slot swap: restored 6593 tokens in 290 ms
+1.27.733.677 I slot launch_slot_: id  0 | task 134 | processing task, is_child = 0
+1.27.733.696 I slot   operator(): id  0 | task 134 | checkpoint pins: task 6586, shed -1 (shared prefix 6593 of 6593 cached)
+1.28.598.209 I slot print_timing: id  0 | task 134 | prompt eval time =     391.20 ms /    24 tokens (   16.30 ms per token,    61.35 tokens per second)
+1.28.598.220 I slot print_timing: id  0 | task 134 |        eval time =     472.29 ms /    12 tokens (   42.94 ms per token,    23.29 tokens per second)
+1.28.598.224 I slot print_timing: id  0 | task 134 |       total time =     863.48 ms /    36 tokens
+1.28.598.224 I slot print_timing: id  0 | task 134 |    graphs reused =         98
+1.28.598.225 I slot print_timing: id  0 | task 134 |   graph reallocs =         20    /     0        (same size) / (changed size)
+1.28.598.880 I slot      release: id  0 | task 134 | stop processing: n_tokens = 6628, truncated = 0
+1.28.602.718 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 6628, t_last = 14960786198
+1.29.431.811 I slot save_slot_ch: id  0 | task -1 | appended 7 context checkpoint(s) (441.662 MiB) to '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-1.bin'
+1.29.432.042 I slot     swap_out: id  0 | task -1 | slot swap: saved 6628 tokens, 551 MiB in 829 ms
+1.29.432.079 I slot launch_slot_: id  0 | task 149 | processing task, is_child = 0
+1.29.432.087 I slot   operator(): id  0 | task 149 | checkpoint pins: task 227, shed -1 (shared prefix 16 of 6628 cached)
+1.29.432.088 W slot   operator(): id  0 | task 149 | forcing full prompt re-processing due to lack of cache data (likely due to SWA or hybrid/recurrent memory, see https://github.com/ggml-org/llama.cpp/pull/13194#issuecomment-2868343055)
+1.39.421.168 I slot print_timing: id  0 | task 149 | prompt processing, n_tokens =    227, progress = 0.98, t =   9.99 s / 22.72 tokens per second
+1.39.520.909 I slot print_timing: id  0 | task 149 | prompt processing, n_tokens =    228, progress = 0.98, t =  10.09 s / 22.60 tokens per second
+1.40.542.644 I slot print_timing: id  0 | task 149 | prompt eval time =   10214.02 ms /   232 tokens (   44.03 ms per token,    22.71 tokens per second)
+1.40.542.648 I slot print_timing: id  0 | task 149 |        eval time =     895.48 ms /    24 tokens (   38.93 ms per token,    25.68 tokens per second)
+1.40.542.649 I slot print_timing: id  0 | task 149 |       total time =   11109.50 ms /   256 tokens
+1.40.542.649 I slot print_timing: id  0 | task 149 |    graphs reused =        120
+1.40.542.650 I slot print_timing: id  0 | task 149 |   graph reallocs =         21    /     0        (same size) / (changed size)
+1.40.542.711 I slot      release: id  0 | task 149 | stop processing: n_tokens = 255, truncated = 0
+1.40.558.132 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 255, t_last = 14972730028
+1.40.948.389 I slot load_slot_ch: id  0 | task -1 | restored 7 context checkpoint(s) from '/var/folders/_f/zkl6g4r17sz0b2wbh7dqhmz40000gn/T/tmphmput2k9/slot-swap-8085-1.bin'
+1.40.948.735 I slot      swap_in: id  0 | task -1 | slot swap: restored 6628 tokens in 387 ms
+1.40.998.976 I slot launch_slot_: id  0 | task 178 | processing task, is_child = 0
+1.40.999.030 I slot   operator(): id  0 | task 178 | checkpoint pins: task 6586, shed -1 (shared prefix 6617 of 6628 cached)
+1.41.006.203 I slot   operator(): id  0 | task 178 | restored context checkpoint (pos_min = 6436, pos_max = 6436, n_tokens = 6613, n_past = 6613, size = 63.094 MiB) in 7.1 ms
+1.51.772.491 I slot print_timing: id  0 | task 178 | prompt processing, n_tokens =    222, progress = 1.00, t =  10.77 s / 20.61 tokens per second
+1.52.213.035 I slot print_timing: id  0 | task 178 | prompt eval time =   10946.64 ms /   226 tokens (   48.44 ms per token,    20.65 tokens per second)
+1.52.213.040 I slot print_timing: id  0 | task 178 |        eval time =     265.91 ms /     7 tokens (   44.32 ms per token,    22.56 tokens per second)
+1.52.213.041 I slot print_timing: id  0 | task 178 |       total time =   11212.55 ms /   233 tokens
+1.52.213.042 I slot print_timing: id  0 | task 178 |    graphs reused =        125
+1.52.213.043 I slot print_timing: id  0 | task 178 |   graph reallocs =         24    /     0        (same size) / (changed size)
+1.52.215.083 I slot      release: id  0 | task 178 | stop processing: n_tokens = 6845, truncated = 0
+1.52.227.919 I srv    operator(): operator(): cleaning up before exit...

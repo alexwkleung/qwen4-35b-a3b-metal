@@ -25,7 +25,7 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
 > of thousands of tokens, often a minute or two each time. Speed was pushed hard and the remaining gains are small
 > ([`FINDINGS.md`](FINDINGS.md)); the limits here are the machine's memory and heat, not the engine.
 
-- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 41 patches ([`patches/`](patches/)): a faster Q4_K
+- **Engine**: upstream llama.cpp pinned at [`BASE`](BASE) + 42 patches ([`patches/`](patches/)): a faster Q4_K
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
@@ -317,6 +317,7 @@ When it is too tight, the failure is a beachballed machine (memory pressure), no
 | 0039 | upstream backport b8d32bd4f (#34985): Metal buffer ranges that only touch no longer count as overlapping, so fewer barriers. No switch | exact; no measurable prefill change here (4 of 8 hot pairs; the PR reports +1.5% on an M3 Ultra) |
 | 0040 | upstream PR #35013 (open): the single-token DeltaNet conv packs up to 32 channels per threadgroup instead of 1. No switch | op 17.5 -> 1.9 us at 8192 channels; **about +1% decode hot** (0039 + 0040 together: 7 of 8 pairs, median -0.38 ms/token); output identical |
 | 0041 | unsloth's PR #725 (open; server part only): a token sampled from NaN logits ends the request with an error and clears the slot and its checkpoints. `LLAMA_SERVER_NONFINITE_GUARD=0` turns it off | safety only: without it a NaN state is reused by later requests and written by slot swap (0024). Never seen here in real use |
+| 0042 | Slot swap (0024) fix: it skipped itself when a vision projector was loaded, for text-only conversations too, so an image request made the main conversation re-read from the start. No switch | `VISION=1`: a ~6k-token chat comes back in ~0.3-0.4 s instead of being read again; logprobs identical to an uninterrupted run, with images too |
 
 Each effect is measured against the build before that patch.
 
