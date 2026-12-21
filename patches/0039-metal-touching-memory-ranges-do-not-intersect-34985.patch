@@ -1,0 +1,33 @@
+From 87fa40a9edeed61f92fa6bc00f4e8bc0022a33e2 Mon Sep 17 00:00:00 2001
+From: Aman Gupta <amangupta052@gmail.com>
+Date: Thu, 17 Dec 2026 17:03:25 +0800
+Subject: [PATCH 39/40] metal : touching memory ranges do not intersect
+ (#34985)
+
+The concurrency check compares half-open [p0, p1) ranges but used
+mr.p1 >= cmp.p0, so a range that ends exactly where another begins
+counted as overlapping and the node got a barrier it does not need.
+
+Assisted-by: Claude Opus 5.5
+(cherry picked from commit b8d32bd4fb5af838843a6616776b9a44dc3ac0b3)
+---
+ ggml/src/ggml-metal/ggml-metal-common.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-metal/ggml-metal-common.cpp b/ggml/src/ggml-metal/ggml-metal-common.cpp
+index e8c3cdcc1..15da46100 100644
+--- a/ggml/src/ggml-metal/ggml-metal-common.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-common.cpp
+@@ -289,7 +289,8 @@ static bool ggml_mem_ranges_check(ggml_mem_ranges_t mrs, ggml_mem_range mr) {
+             continue;
+         }
+ 
+-        if (mr.p0 < cmp.p1 && mr.p1 >= cmp.p0) {
++        // the ranges are half-open: ranges that only touch do not intersect
++        if (mr.p0 < cmp.p1 && mr.p1 > cmp.p0) {
+             if (mrs->debug > 2) {
+                 GGML_LOG_DEBUG("%s: the %s range buf=%lld, [%lld, %lld) overlaps with a previous %s range buf=%lld, [%lld, %lld)\n",
+                         __func__,
+-- 
+2.50.1 (Apple Git-155)
+

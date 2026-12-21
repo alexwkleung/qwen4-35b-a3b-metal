@@ -3,8 +3,9 @@
 # (12-10 powermetrics), so a prefill change is judged where it is used, not on a cool machine.
 #   1. soak: SOAK s of back-to-back NTOK-token prefills on the first arm (heats the machine; each line is logged)
 #   2. arms alternated with no cooling: fresh server per arm, one 2048-token warm-up prefill (not scored), then one scored
-#      NTOK-token prefill. Same binary for every arm; an arm differs only by its environment.
+#      NTOK-token prefill. An arm differs by its environment, or by its build (BIN_<name>).
 # ARM_<name> = env assignments for that arm (e.g. ARM_old="LLAMA_QWEN4_GATE_CONT=1"; an unset ARM_ means no extra env).
+# BIN_<name> = llama-server for that arm, when the arms are different builds (default BIN); each arm's sha256 is logged.
 # ARMS = order (default new old old new new old old new: ABBA x2). BIN = llama-server (default the recipe build).
 # Each scored line: prefill t/s, thermal state before, memory level, and the first sampled token's top logprobs hash
 # (greedy, n_predict 1) -- arms of an exact change must print the same hash.
@@ -20,10 +21,11 @@ pgrep -x llama-server >/dev/null && { echo "another llama-server is running; sto
 [ -s "$R/corpus.txt" ] || cat "$HERE"/llama.cpp/src/*.cpp "$HERE"/llama.cpp/common/*.cpp "$HERE"/llama.cpp/tools/server/*.cpp \
   "$HERE"/llama.cpp/ggml/src/*.c > "$R/corpus.txt"
 echo "# hot prefill A/B $(date '+%F %T') bin $(shasum -a 256 "$BIN" | cut -c1-12) soak ${SOAK}s ntok $NTOK arms '${ARMS:-}' $(pmset -g batt | head -1)" | tee -a "$R/log.md"
-for a in ${ARMS:-new old}; do v="ARM_$a"; echo "  - arm $a: env '${!v:-}'" | tee -a "$R/log.md"; done
+for a in ${ARMS:-new old}; do v="ARM_$a"; b="BIN_$a"; b="${!b:-$BIN}"
+  echo "  - arm $a: env '${!v:-}' bin $(shasum -a 256 "$b" | cut -c1-12)" | tee -a "$R/log.md"; done
 run() { # tag arm soak-seconds
-  local v="ARM_$2"
-  env ${!v:-} "$BIN" -m $H/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf \
+  local v="ARM_$2" b="BIN_$2"
+  env ${!v:-} "${!b:-$BIN}" -m $H/Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf \
     --ple ~/llm-models/gguf/Qwen4-35B-A3B/engram/Qwen4-35B-A3B-engram-Q5_1.gguf_file \
     -ngl 99 -c 16384 -fa on -ub 1024 -ctk q4_0 -ctv q4_0 -np 1 --cache-ram 0 --host 127.0.0.1 --port $PORT > "$R/$1.server.log" 2>&1 &
   SP=$!

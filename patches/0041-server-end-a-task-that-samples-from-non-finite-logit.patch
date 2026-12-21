@@ -1,0 +1,115 @@
+From 4b9cc4e736957608669de8e3a7f3b1e0fd8ca8fe Mon Sep 17 00:00:00 2001
+From: Daniel Han <danielhanchen@gmail.com>
+Date: Sun, 20 Dec 2026 20:56:57 -0700
+Subject: [PATCH] server : end a task that samples from non-finite logits and
+ drop its slot state
+
+After each sampling and draft verification the server checks the candidates it
+used. NaN (or a selected token at -inf) ends the task with an error and clears
+the slot: cells, recurrent state, context checkpoints and tokens, so the state
+cannot be restored from a checkpoint or written by slot swap.
+LLAMA_SERVER_NONFINITE_GUARD=0 turns the check off.
+
+(from unslothai/llama.cpp PR #725, commits fe21574e3..a198feab9, open;
+server-context.cpp only, their test file is not included)
+---
+ tools/server/server-context.cpp | 55 +++++++++++++++++++++++++++++++++
+ 1 file changed, 55 insertions(+)
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index c06411b82..c97b737d5 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -52,6 +52,7 @@ static bool ckpt_pin() {
+ #include <algorithm>
+ #include <cstddef>
+ #include <cinttypes>
++#include <cmath>
+ #include <deque>
+ #include <exception>
+ #include <memory>
+@@ -95,6 +96,38 @@ static common_speculative_output_limits server_output_limits(const common_params
+     return result;
+ }
+ 
++// LLAMA_SERVER_NONFINITE_GUARD=0 turns off the check below
++static bool server_nonfinite_guard_enabled() {
++    static const bool enabled = [] {
++        const char * env = getenv("LLAMA_SERVER_NONFINITE_GUARD");
++        return env == nullptr || std::string(env) != "0";
++    }();
++    return enabled;
++}
++
++// true if the last sampling of smpl ran on non-finite logits
++// a non-finite hidden state makes the whole logits row NaN; the samplers carry the NaN into the candidates (logit or p),
++// and an argmax over a NaN row selects a token with logit -INFINITY, so the candidates are enough to tell, whichever
++// path filled them (host row, device top-k, backend sampling); the scan stops after the first 1024 of a full-vocab array
++// a device argmax that returns only the token leaves nothing to check
++static bool server_sampled_nonfinite(common_sampler * smpl) {
++    const llama_token_data_array * cur_p = common_sampler_get_candidates(smpl, false);
++    if (cur_p == nullptr || cur_p->data == nullptr || cur_p->size == 0) {
++        return false;
++    }
++    const size_t n = std::min<size_t>(cur_p->size, 1024);
++    for (size_t i = 0; i < n; ++i) {
++        if (std::isnan(cur_p->data[i].logit) || std::isnan(cur_p->data[i].p)) {
++            return true;
++        }
++    }
++    if (cur_p->selected < 0 || (size_t) cur_p->selected >= cur_p->size) {
++        return false;
++    }
++    const llama_token_data & sel = cur_p->data[cur_p->selected];
++    return std::isnan(sel.logit) || std::isnan(sel.p) || sel.logit == -INFINITY;
++}
++
+ // a checkpoint restore dropped tokens the target had accepted - re-accept them rather than verify again
+ static std::vector<llama_token> server_accept_replay(
+         common_sampler * smpl,
+@@ -2412,6 +2445,17 @@ private:
+         send_error(slot.task->id, error, type, slot.task->n_tokens(), slot.n_ctx);
+     }
+ 
++    // the slot sampled from non-finite logits: its sequence state (KV cells, recurrent state) is poisoned, and every
++    // later request that reuses it would decode garbage again, so end the task with an error and drop all of that state:
++    // the cells of its sequence, its context checkpoints and its tokens (an empty prompt is never saved to the prompt cache)
++    void slot_reset_nonfinite(server_slot & slot, const char * where) {
++        SLT_WRN(slot, "non-finite logits (%s): n_tokens = %d, n_gen = %d, ending the task and clearing the slot state\n",
++                where, slot.prompt.n_tokens(), (int) slot.stats.n_gen);
++        send_error(slot, "the model produced non-finite logits; the slot state was reset", ERROR_TYPE_SERVER);
++        slot.prompt_clear();
++        slot.release();
++    }
++
+     void send_error(const int id_task, const std::string & error, const enum error_type type = ERROR_TYPE_SERVER, const int32_t n_prompt_tokens = 0, const int32_t n_ctx = 0) {
+         SRV_ERR("task id = %d, error: %s\n", id_task, error.c_str());
+ 
+@@ -5127,6 +5171,11 @@ private:
+ 
+             slot.i_batch = -1;
+ 
++            if (server_nonfinite_guard_enabled() && server_sampled_nonfinite(slot.smpl.get())) {
++                slot_reset_nonfinite(slot, "sample");
++                return;
++            }
++
+             common_sampler_accept(slot.smpl.get(), id, true);
+ 
+             // here we have synchronized the llama_context (due to the sampling above), so we can do time measurement
+@@ -5205,6 +5254,12 @@ private:
+ 
+                 GGML_ASSERT(accepted.size() >= 1);
+ 
++                // the candidates are those of the last verified position
++                if (server_nonfinite_guard_enabled() && server_sampled_nonfinite(slot.smpl.get())) {
++                    slot_reset_nonfinite(slot, "draft verify");
++                    return;
++                }
++
+                 const uint32_t n_rollback = slot.spec_draft.size() + 1 - accepted.size();
+ 
+                 // the recurrent snapshots are only guaranteed for batches of up to n_rs_seq + 1 tokens, so a longer draft uses its checkpoint
+-- 
+2.50.1 (Apple Git-155)
+

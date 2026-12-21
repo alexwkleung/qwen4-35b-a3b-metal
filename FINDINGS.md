@@ -2534,3 +2534,77 @@ the file unchanged as `Qwen4-35B-A3B-mmproj-F16.gguf`.
 - Not measured: the encoder on Metal (`MMPROJ_GPU=1`), images larger than ~1024 tokens, the slowdown over a
   long session with many images.
 
+
+## 2026-12-20: upstream since 12-15; patches 0039 (#34985) and 0040 (#35013) adopted -- exact, about +1% hot decode, prefill unchanged
+
+Survey: upstream master `6a72ead81` (197 commits past the 12-15 survey), plus ~1,000 open, closed and merged PRs found by
+keyword (oddly titled PRs can be missed). unsloth's fork was not part of this pass.
+
+**Taken**
+- **0039 = #34985** (merged): `ggml_mem_ranges` treated ranges that only touch as overlapping (`p1 >= p0`), adding barriers.
+- **0040 = #35013** (open): the single-token `SSM_CONV` ran one thread per threadgroup, i.e. 1 of 32 SIMD lanes; it now packs
+  up to 32 channels. Only the one-token path: 0038 already covers ubatches of 3+ tokens.
+
+**Measured**
+- Op, `test-backend-ops perf`, old/new/new/old: 8192 channels (this model) 17.24 / 1.86 / 1.89 / 17.70 us. x 30 DeltaNet
+  layers = **0.47 ms/token serialized**, the most it can explain.
+- Tests: SSM_CONV 111/111, SSM_CONV_BIAS_SILU 126/126 (18 new cases with 1, 17 and 37 channels).
+- Hot prefill, 0039 alone vs the 0038 build (`bench/hot-prefill-ab.sh`, now takes a build per arm as `BIN_<name>`;
+  8192-token fills; results/2026-12-20-memranges-prefill): **4 of 8 pairs, 206.4 vs 207.1 t/s = no change.** Logprob hashes equal.
+- Hot decode, 0039 + 0040 vs the 0038 build (`bench/hot-ab.sh`, 512 tokens, no reboot; results/2026-12-20-n40-decode): **7 of 8
+  pairs**, the rule set beforehand. Pair differences -1.82 +0.58 -0.37 -2.06 / -2.18 -0.37 -0.39 -0.22 ms/token: median -0.38
+  (0.8%), mean -0.85 (1.9%, 44.81 vs 45.67). The mean is above the op's ceiling, so read it as **about 1%**; three pairs are
+  noise. Greedy text hash equal in every arm. 0039's own share of decode was not separated.
+- Both adopted: exact, and 0039 is already upstream.
+
+**For the next rebase**: #32303 (merged, `--cache-disk`) overlaps slot swap (0024/0034/0035) but works through the RAM cache,
+which is off here; #35118 (merged) is the gate half of 0038.
+
+**Watch**
+- #34806 (open): Metal QSA row lists (follow-up of #33007). Removes the selection mask; conflicts with 0009/0018/0022. On an M1 Pro
+  prefill was about even and decode at 64k 24.1 -> 26.4 t/s against dense attention, not against our kernels (our ceiling ~2%).
+- #34974 (open): cleans up a partly restored state when a read fails; applies clean; matters only for a damaged slot-swap file.
+- #35058 (open): better IQ3 imatrix scaling (KLD -4 to -15% claimed); needs a re-quant, and only 8 tensors here are IQ3_XXS.
+
+**Not taken**: #34822 (K-quant expert mat-vec; ours are IQ2/IQ3), #34106 (returns freed state blobs to macOS; 0033 mostly covers it),
+#33685 (`hc_*` >= Q8_0; `hc_*_up` showed no clear gain in KL here), #34663 (Metal engine, Apple9+), #33873 (short contexts),
+#34959 (row lists), #34045 (IM2COL) and #34110 (16-31-token batches). Already here: #34347 (0025), #33645 (0027/0028, replaced by 0030).
+
+## 2026-12-20: unsloth's fork since 12-13 -- #725 (non-finite logits guard) ported as patch 0041
+
+Survey: PRs #637-#789 on `unslothai/llama.cpp`, by title and touched files; the ones below by description or diff. Almost all are CUDA /
+HIP / Vulkan kernels, the MoE cache for offloaded experts, or multi-slot KV. One touches Metal (#763).
+
+- **#725 (open), ported as 0041**: when a token is sampled from NaN logits, the server ends the task with an error and clears the slot and its
+  checkpoints. unsloth reports this failure on Qwen4-35B-A3B under CUDA (endless `/`); one cause is a CUDA compiler bug, a second
+  report is unexplained. Never seen here. It matters because the bad state outlives the request, and slot swap (0024) and pinned
+  checkpoints (0023) would keep it too. +55 lines in `server-context.cpp`. Their test file is AGPL-3.0, so it is not included; ours is `bench/nonfinite-guard.py`.
+- **#684 + #759 (open), lead**: the QSA pool mask as a range per token, and indexer scores computed in chunks. Exact in their tests; on CUDA the
+  compute buffer drops ~40% at ub 512-2048 and 199k context. No Metal kernel: ours would need the range mask in the indexer kernel. Same target
+  as upstream #34806 (our 64k compute buffer is ~0.375 GiB).
+- #763 (Metal GDN `short` token counter; same bug as upstream #34211): only at ub >= 32768. Applies clean, not needed.
+- #734 (sample straight from the logits row): declines any chain with top-k, and we serve top-k 20.
+- #781 (hybrid slot kept in the RAM prompt cache across an interleaved request): slot swap does this, and `--cache-ram` is 0.
+- #766 (checkpoints inside one decode call): aimed at offloaded MoE prompts; +1281 lines, off by default.
+- #678 / #760 (compact position masks for dense FA): CPU / CUDA only, and not the sparse path.
+
+**Patch 0041 test** (`bench/nonfinite-guard.py`, real model, two-stage head, slot swap on, 8k; the embedding of one rare token is set to
+NaN in an APFS clone of the trunk, so only prompts with that token break):
+
+| | guard on | guard off |
+|---|---|---|
+| request with the bad token | HTTP 500, "non-finite logits" | 48 commas |
+| next clean request | nothing reused, text as fresh | text as fresh |
+| 3,007-token conversation with it, then an unrelated request | not saved | saved by slot swap |
+| that conversation continued without the bad token | nothing reused | 3,006 tokens reused (all before the bad token), text fine |
+
+So the guard stops the garbage and the save. The test did not show wrong text in a later request with the guard off: the part reused was
+the healthy part. Normal output is unchanged (same greedy text hash as 0040).
+
+## 2026-12-20: OPEN -- slot swap is off whenever VISION=1 is on
+
+`swap_slot` (0024) returns early when a vision projector is loaded (`mctx != nullptr`), for text-only conversations too, and nothing is logged.
+With `VISION=1` served, an image-description request (~230-1,065 tokens) takes the slot, the main conversation is not saved, and its next turn
+prints `forcing full prompt re-processing` and starts from 0. Router logs of 2026-12-20: five such returns re-read 9.6k-44.9k tokens each,
+~164k tokens and ~17 minutes in total. No `slot swap:` line in any of the nine logs with vision on. The same message on the short image request
+itself is normal: it is a new prompt. `VISION=0` restores slot swap. Not fixed yet.
