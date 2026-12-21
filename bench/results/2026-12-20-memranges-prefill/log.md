@@ -1,0 +1,46 @@
+# hot prefill A/B 2026-12-20 20:13:24 bin 24e7f9f2bd21 soak 240s ntok 8192 arms 'base n39 n39 base base n39 n39 base' Now drawing from 'AC Power'
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm n39: env '' bin 651d9310f272
+  - arm n39: env '' bin 651d9310f272
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm n39: env '' bin 651d9310f272
+  - arm n39: env '' bin 651d9310f272
+  - arm base: env '' bin 24e7f9f2bd21
+- soak t=0s: 249.7 t/s prefill, thermal before 0, level 7, probs b5e10dd4
+- soak t=33s: 253.9 t/s prefill, thermal before 0, level 7, probs 41e8864e
+- soak t=65s: 257.5 t/s prefill, thermal before 0, level 8, probs e14796db
+- soak t=97s: 253.8 t/s prefill, thermal before 0, level 7, probs b5e10dd4
+- soak t=130s: 258.6 t/s prefill, thermal before 1, level 8, probs 41e8864e
+- soak t=161s: 258.4 t/s prefill, thermal before 1, level 8, probs e14796db
+- soak t=193s: 227.5 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- soak t=229s: 219.8 t/s prefill, thermal before 1, level 8, probs 41e8864e
+- 1-base: 220.6 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 2-n39: 217.9 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 3-n39: 213.5 t/s prefill, thermal before 1, level 7, probs b5e10dd4
+- 4-base: 206.8 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 5-base: 210.4 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 6-n39: 208.8 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 7-n39: 209.3 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 8-base: 208.5 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+DONE 20:25:07
+# hot prefill A/B 2026-12-20 20:25:08 bin 24e7f9f2bd21 soak 40s ntok 8192 arms 'n39 base base n39 n39 base base n39' Now drawing from 'AC Power'
+  - arm n39: env '' bin 651d9310f272
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm n39: env '' bin 651d9310f272
+  - arm n39: env '' bin 651d9310f272
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm base: env '' bin 24e7f9f2bd21
+  - arm n39: env '' bin 651d9310f272
+- soak t=0s: 212.6 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- soak t=39s: 193.6 t/s prefill, thermal before 1, level 7, probs 41e8864e
+- 1-n39: 195.9 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 2-base: 199.9 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 3-base: 202.2 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 4-n39: 196.2 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 5-n39: 206.1 t/s prefill, thermal before 1, level 7, probs b5e10dd4
+- 6-base: 205.1 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 7-base: 203.5 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+- 8-n39: 203.6 t/s prefill, thermal before 1, level 8, probs b5e10dd4
+DONE 20:33:43
