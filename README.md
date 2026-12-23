@@ -208,7 +208,7 @@ CPU by default, so nothing extra is wired on Metal: its ~0.9 GiB is ordinary mem
 with a browser open it showed up as ~0.8 GiB more swap than text-only (lowest memory level 4 vs 5, peak wired
 unchanged). An image costs ~9-14 s to encode at ~400 image tokens, and decode speed is unchanged. `MMPROJ_GPU=1`
 puts the encoder on Metal (faster per image, ~0.9 GiB more wired; not measured). `IMG_MAX` caps the image tokens per
-image (default 1024). Details in FINDINGS.md, 2026-12-19.
+image (default 1024, never above the ubatch, so that an image is not split across micro-batches). Details in FINDINGS.md, 2026-12-19.
 
 **Keep the model on the internal disk.** The n-gram table is read from disk during inference. On an external drive
 formatted exFAT (served by a userspace file system on macOS), memory pressure stalls every reader of that volume.
