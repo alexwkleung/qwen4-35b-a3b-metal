@@ -1,0 +1,122 @@
+diff --git a/ggml/src/ggml-metal/kernels/dequantize.h b/ggml/src/ggml-metal/kernels/dequantize.h
+index bded84c1c..e71f78199 100644
+--- a/ggml/src/ggml-metal/kernels/dequantize.h
++++ b/ggml/src/ggml-metal/kernels/dequantize.h
+@@ -465,6 +465,13 @@ void dequantize_q3_K(device const block_q3_K *xb, short il, thread type4x4 & reg
+     }
+ }
+ 
++#ifndef Q4K_MM_DECODE
++#define Q4K_MM_DECODE 0
++#endif
++#ifndef Q6K_MM_DECODE
++#define Q6K_MM_DECODE 0
++#endif
++
+ static inline uchar2 get_scale_min_k4_just2(int j, int k, device const uchar * q) {
+     return j < 4 ? uchar2{uchar(q[j+0+k] & 63), uchar(q[j+4+k] & 63)}
+                  : uchar2{uchar((q[j+4+k] & 0xF) | ((q[j-4+k] & 0xc0) >> 2)), uchar((q[j+4+k] >> 4) | ((q[j-0+k] & 0xc0) >> 2))};
+@@ -472,21 +479,71 @@ static inline uchar2 get_scale_min_k4_just2(int j, int k, device const uchar * q
+ 
+ template <typename type4x4>
+ void dequantize_q4_K(device const block_q4_K * xb, short il, thread type4x4 & reg) {
++#if Q4K_MM_DECODE == 9
++    reg = type4x4(typename value_type<type4x4>::type(il)); return; // ablation: no reads
++#endif
+     device const uchar * q = xb->qs;
+ 
+     short is = (il/4) * 2;
+     q = q + (il/4) * 32 + 16 * (il&1);
+     il = il & 3;
++#if Q4K_MM_DECODE == 8
++    const uchar2 sc = uchar2(q[0], q[1]); // ablation: no scale lookup
++#elif Q4K_MM_DECODE == 4
++    // sub-block J = is + il/2: three byte reads, no branch
++    const short J = is + il/2, jj = J & 3;
++    const ushort sa_ = xb->scales[jj], sb_ = xb->scales[4 + jj], sc_ = xb->scales[8 + jj];
++    const ushort2 sc = J < 4 ? ushort2(sa_ & 63, sb_ & 63)
++                             : ushort2((sc_ & 15) | ((sa_ >> 2) & 0x30), (sc_ >> 4) | ((sb_ >> 2) & 0x30));
++#elif Q4K_MM_DECODE == 5 || Q4K_MM_DECODE == 6
++    // the 16-byte header (d, dmin, scales) in one load
++    const short J = is + il/2;
++    const uint4 hw = uint4(*(device const packed_uint4 *) xb);
++    const uint3 hs = (hw.yzw >> uint(8*(J & 3))) & 0xFF;
++    const uint2 sc = J < 4 ? (hs.xy & 63) : (uint2(hs.z & 15, hs.z >> 4) | ((hs.xy >> 2) & 0x30));
++#else
+     const uchar2 sc = get_scale_min_k4_just2(is, il/2, xb->scales);
++#endif
++#if Q4K_MM_DECODE == 5 || Q4K_MM_DECODE == 6
++    const half2 hd = as_type<half2>(hw.x);
++    const float d   = il < 2 ? hd.x : float(hd.x) / 16.0f;
++    const float min = hd.y;
++#else
+     const float d   = il < 2 ? xb->d : float(xb->d) / 16.0f;
+     const float min = xb->dmin;
++#endif
+     const float dl = d * sc[0];
+     const float ml = min * sc[1];
+ 
++#if Q4K_MM_DECODE == 0
+     const ushort mask = il < 2 ? 0x0F : 0xF0;
+     for (int i = 0; i < 16; ++i) {
+         reg[i/4][i%4] = (typename value_type<type4x4>::type) (dl * (q[i] & mask) - ml);
+     }
++#elif Q4K_MM_DECODE == 1
++    // 16 codes in 2-byte loads
++    device const ushort * s = (device const ushort *) q;
++    const uint mask = il < 2 ? 0x0F0F0F0F : 0xF0F0F0F0;
++    for (short i = 0; i < 4; ++i) {
++        const uint w = (uint(s[2*i]) | (uint(s[2*i+1]) << 16)) & mask;
++        reg[i] = (vec<typename value_type<type4x4>::type, 4>) (dl * float4(as_type<uchar4>(w)) - ml);
++    }
++#elif Q4K_MM_DECODE == 2 || Q4K_MM_DECODE == 8 || Q4K_MM_DECODE == 4 || Q4K_MM_DECODE == 5
++    // 16 codes in one 4-byte aligned load
++    const uint4 w = uint4(*(device const packed_uint4 *) q) & (il < 2 ? 0x0F0F0F0Fu : 0xF0F0F0F0u);
++    for (short i = 0; i < 4; ++i) {
++        reg[i] = (vec<typename value_type<type4x4>::type, 4>) (dl * float4(as_type<uchar4>(w[i])) - ml);
++    }
++#else
++    // one load; 1024 + code as half bits, so no int -> float conversion ((1024 + v) - 1024 is exact)
++    const uint4 w = uint4(*(device const packed_uint4 *) q) >> (il < 2 ? 0 : 4);
++    const float dn = il < 2 ? dl : dl * 16.0f;
++    for (short i = 0; i < 4; ++i) {
++        const half2 a = as_type<half2>(( w[i]       & 0x000F000Fu) | 0x64006400u) - 1024.0h;
++        const half2 b = as_type<half2>(((w[i] >> 8) & 0x000F000Fu) | 0x64006400u) - 1024.0h;
++        reg[i] = (vec<typename value_type<type4x4>::type, 4>) (dn * float4(a.x, b.x, a.y, b.y) - ml);
++    }
++#endif
+ }
+ 
+ template <typename type4x4>
+@@ -526,6 +583,7 @@ void dequantize_q6_K(device const block_q6_K *xb, short il, thread type4x4 & reg
+ 
+     const uint32_t kmask1 = il>1 ? (il>2 ? 0xC0C0C0C0 : 0x30303030) : (il>0 ? 0x0C0C0C0C : 0x03030303);
+     const uint32_t kmask2 = il>1 ? 0xF0F0F0F0                       : 0x0F0F0F0F;
++#if Q6K_MM_DECODE == 0
+     const float ml = d_all * sc * 32.f;
+     const float dl0 = d_all * sc;
+     const float dl1 = dl0 / 256.f;
+@@ -543,6 +601,23 @@ void dequantize_q6_K(device const block_q6_K *xb, short il, thread type4x4 & reg
+         reg[i][2] = (typename value_type<type4x4>::type) (dl2 * ((float)(q & 0xFF0000))   - ml);
+         reg[i][3] = (typename value_type<type4x4>::type) (dl3 * ((float)(q & 0xFF000000)) - ml);
+     }
++#else
++    const uint4 sh = uint4(il>1 ? 4 : 0, 2*il, 0, 0);
++    const float dl0 = d_all * sc;
++    for (short i = 0; i < 4; ++i) {
++        const uint lo = ((uint(ql[2*i]) | (uint(ql[2*i+1]) << 16)) >> sh.x) & 0x0F0F0F0Fu;
++        const uint hi = ((uint(qh[2*i]) | (uint(qh[2*i+1]) << 16)) >> sh.y) & 0x03030303u;
++        const uint w  = lo | (hi << 4);
++#if Q6K_MM_DECODE == 1
++        reg[i] = (vec<typename value_type<type4x4>::type, 4>) (dl0 * (float4(as_type<uchar4>(w)) - 32.0f));
++#else
++        // 1024 + code as half bits; (1024 + v) - 1056 = v - 32 is exact
++        const half2 a = as_type<half2>(( w       & 0x003F003Fu) | 0x64006400u) - 1056.0h;
++        const half2 b = as_type<half2>(((w >> 8) & 0x003F003Fu) | 0x64006400u) - 1056.0h;
++        reg[i] = (vec<typename value_type<type4x4>::type, 4>) (dl0 * float4(a.x, b.x, a.y, b.y));
++#endif
++    }
++#endif
+ }
+ 
+ template <typename type4x4>

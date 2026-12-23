@@ -2661,3 +2661,43 @@ share one temporal position. If an image is split, the first tokens of the secon
 history instead of image tokens. #33885 fixed this and was closed unmerged; it applies clean here. Images are decoded in their own call,
 so one that fits the ubatch is never split: the served 1024 / ub 1024 was already safe. `serve.sh` now lowers `IMG_MAX` to the ubatch and says
 so. Found by reading the code; the effect on output was not measured.
+
+## 2026-12-23: other Apple-silicon engines, and a cheaper Q4_K / Q6_K prefill decode -- kernel gain 2.3%, below the 5% gate, not adopted
+
+Read (READMEs, docs, PRs, kernel source where it mattered; nothing was run): oMLX, Splash 1.9.1 and its M1/M2 port
+(paperniuk/splash), Synapse, turbospark, Zar-Manah's M4 engine, Kapitsa and ds4 since 12-08, MLX and mlx-lm PRs. vMLX by commit
+titles only; mlx-vlm's PR list was not retrieved.
+- **M1/M2 Splash port, #182 / #198: +8-10%, then +3% served prefill on an M1 Pro**, by using fewer registers so more threadgroups
+  stay resident per core (3 -> 4 -> 5). Does not transfer: the pipeline thread limits here are already 832-1024 for `mul_mm` and
+  896 for the 2-bit `mul_mm_id` (128 threads each, so 6-8 per core), and 1024 for the sparse attention kernel.
+- **Splash #1233** (a block list per 4 query rows instead of a union over 8, +6-10% long prefill): our kernel's tile is one token's
+  8 heads, so it never reads a union.
+- **oMLX**: one-pass gather + dequant of 4-bit KV (we read KV in place), speculation work (closed here), 2 rows per simdgroup in
+  the expert down launch (rows were swept 12-04).
+- **Splash on a 16 GB M4** runs this model at 17-18 t/s with 14% of the experts resident. Synapse re-types layers and targets
+  24 GB; the M4 engine streams Q4 on the CPU at ~15 t/s.
+
+**Correction to 12-08** ("the quantized kernels cost little over F16"): that baseline was probably warm. Cool, mirrored order, 1024
+tokens per call, TFLOPS F16 / Q8_0 / Q4_K / Q6_K: 3.10 / 2.82 / 2.53 / 2.45 at 12288 x 2048, 3.07 / 2.78 / 2.48 / 2.43 at 2048 x 4096.
+
+So the decode cost was tried (`bench/kquant-mm-decode.diff`, against the 42-patch tree; `GGML_METAL_PREP=Q4K_MM_DECODE=<n>` /
+`Q6K_MM_DECODE=<n>`). Idea from turbospark's wide loads (MIT, no code copied; 11-18% on its own expert kernel, M4 Max).
+Gate set before measuring: 5% on the kernel alone. us per call, both runs of a mirrored order:
+
+| Q4_K, 12288 x 2048 | us |
+|---|---|
+| served kernel | 20359-20426 |
+| 16 codes in 2-byte / 4-byte loads / no int-to-float conversion | 20309-20350 |
+| branch-free scale lookup | 20265 / 20323 |
+| 16-byte block header in one load | 19944 / 19884 |
+| the same + no int-to-float conversion (best) | 19923 / 19926 (**-2.3%**) |
+| ablation: no scale lookup | 19197 / 19139 |
+| ablation: no reads at all | 16501 / 16438 (F16: 16578-16603) |
+
+Q6_K, 2048 x 4096: 7093 / 7063 -> 6934 / 6889 with the exact-half form (**-2.4%**); wide loads alone -0.8%.
+- **Wide loads are worth nothing here**: Q4_K at 8192 x 256 did not move either. Presumably the compiler already merges the byte reads.
+- Of the ~3.9 ms over F16, ~1.2 ms is the scale lookup; the rest is the reads and the affine arithmetic, which any exact version keeps.
+- Estimated end to end: dense matmuls are 35-44% of prefill, so well under 1%. No model run was made.
+- The variants are exact by construction (scale x code fits a float's 24 bits); GET_ROWS q4_K passes against the CPU for the last
+  three, but outputs were not compared bit for bit, since none was adopted.
+- Not measured: the same gap for the 2-bit routed experts.
