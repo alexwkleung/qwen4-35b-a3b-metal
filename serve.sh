@@ -35,7 +35,8 @@
 #   VISION=1   load the vision projector (Qwen4-35B-A3B-mmproj-F16.gguf; ./make-gguf.sh with VISION=1). Off by default.
 #              The encoder runs on the CPU (nothing extra wired on Metal; its ~0.9 GiB is pageable, so expect ~0.8 GiB
 #              more swap on a 16 GB machine at 64k); MMPROJ_GPU=1 puts it on Metal (unmeasured). ~9-14 s per
-#              ~400-token image, decode unchanged. IMG_MAX caps image tokens per image (default 1024). MMPROJ = path.
+#              ~400-token image, decode unchanged. IMG_MAX caps image tokens per image (default 1024,
+#              never above the ubatch). MMPROJ = path.
 #   PORT NP CACHE_RAM TEMP TOPP TOPK PRES
 # Sampling defaults = the Qwen/Qwen4-35B-A3B card: thinking temp 1.0 / top_p 0.95 / top_k 20 / presence 0;
 # non-thinking temp 0.7 / top_p 0.8 / top_k 20 / presence 1.5.
@@ -84,7 +85,10 @@ MM=()
 if [ "${VISION:-0}" = 1 ]; then
   MMPROJ="${MMPROJ:-$HERE/gguf/Qwen4-35B-A3B-mmproj-F16.gguf}"
   [ -s "$MMPROJ" ] || { echo "VISION=1 but $MMPROJ is missing (VISION=1 ./make-gguf.sh)" >&2; exit 1; }
-  MM=(--mmproj "$MMPROJ" --image-max-tokens "${IMG_MAX:-1024}")
+  # an image split across micro-batches gets the wrong n-gram history for its first tokens after the split (llama.cpp #33885)
+  IMG_MAX="${IMG_MAX:-1024}"
+  if [ "$IMG_MAX" -gt "$UB" ]; then echo "IMG_MAX $IMG_MAX is above ubatch $UB; capping images at $UB tokens" >&2; IMG_MAX="$UB"; fi
+  MM=(--mmproj "$MMPROJ" --image-max-tokens "$IMG_MAX")
   [ "${MMPROJ_GPU:-0}" = 1 ] || MM+=(--no-mmproj-offload)
 fi
 exec "$LLAMA_BIN" -m "$GGUF" --ple "$PLE" -ngl 99 -c "$CTX" -fa on -ub "$UB" ${KV[@]+"${KV[@]}"} \

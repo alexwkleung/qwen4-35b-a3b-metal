@@ -2636,3 +2636,28 @@ chat came back in 0.23 s with all 3,946 tokens reused, and only its 2,132 new to
 No failed save or restore. Both returns also stepped back to a context checkpoint 1-2k tokens before the end, because the end of the prompt had
 changed. The first read after a server start is still a full one (41,673 tokens, 216 s): the saved files are deleted when the server stops. The
 image requests themselves took 57-63 s each before the first token.
+
+## 2026-12-23: upstream + unsloth's fork since 12-20 -- nothing taken; IMG_MAX capped at the ubatch
+
+Survey: upstream master `15dd768f9` (all commits past `6a72ead81`, plus open PRs by title and keyword) and unsloth's fork (PRs #696-#845 by
+title, its Metal and qwen4exp branches). Read only: nothing was built or run. No upstream commit since 12-20 speeds up Metal for this model.
+
+Not taken:
+- **unsloth #499** (`metal-qwen4exp-decode`, open; closed here 12-10, looked at again): +16.9% decode on an M5 Max. Its conv-step kernel
+  uses 128 threads per head where its base ran 1 lane; patch 0040 already fixed that here, so part of the gain is probably the same one
+  (inferred, not measured). The rest is mostly small-op fusion (ceiling under ~1 ms/token, 12-09).
+- **#34174** (merged, `--kv-offload-dir`: sparse-attention K/V in a mapped file): the decode gather needs the QSA row lists, which Metal does not
+  have, so each decode step would copy the K/V window. On CUDA, with the lists, decode was 5.00 -> 6.98 ms/token. #34806 comes first.
+- #35317 / #35446 (small Metal fusions; #35446 measured no speedup), #35461 (skipped expert slots; we skip none), #35490 (GQA fold in the
+  vec FA kernel: inactive on Apple8, excludes sparse FA and quantized K/V), #35657 / #35281 (Q4_K tensor kernels, M5 only).
+
+**Next rebase:** #35421 / #35455 (open): a reused allocation plan can write a node over a source that is broadcast in a later graph. The new check
+never fired on the author's 14 real models; no sign that qwen4exp is affected.
+
+**Watch:** #34806 (Metal QSA row lists), unchanged since 12-15.
+
+**IMG_MAX <= ubatch.** `get_prev_tokens` (here and in upstream master) finds what precedes a micro-batch by position, but all tokens of an image
+share one temporal position. If an image is split, the first tokens of the second part get the text before the image as their n-gram
+history instead of image tokens. #33885 fixed this and was closed unmerged; it applies clean here. Images are decoded in their own call,
+so one that fits the ubatch is never split: the served 1024 / ub 1024 was already safe. `serve.sh` now lowers `IMG_MAX` to the ubatch and says
+so. Found by reading the code; the effect on output was not measured.
