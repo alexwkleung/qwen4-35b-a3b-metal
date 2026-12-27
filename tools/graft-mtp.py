@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""graft-mtp.py <trunk.gguf> <out.gguf> <donor-url-or-path>
+"""graft-mtp.py <trunk.gguf> <out.gguf> <donor-url-or-path> [tensor-regex]
 
 Replace the MTP layer (blk.40.*) of our trunk with the one in a donor GGUF (unsloth's updated UD-IQ2_XXS shard 1,
 2026-12-07 "Official Qwen4 MTP update"), downloading only the donor's blk.40 byte ranges.
+
+[tensor-regex] (re.search on the tensor name, default ^blk\\.40\\.) grafts other tensors the same way, e.g. an abliterated
+build of the same unsloth quant, which differs from it only in some layers' ffn_down_exps / ffn_down_shexp / attn_output /
+ssm_out. Tensors outside the pattern are never compared, so check first that the donor differs nowhere else you care about.
 
 The output starts as an APFS clone of the trunk (cp -c: no extra disk until written) and is patched in place, so
 every other byte stays identical. Each donor tensor must match ours in name, shape and type, except the MoE router
@@ -10,12 +14,13 @@ every other byte stays identical. Each donor tensor must match ours in name, sha
 BF16-representable (low 16 bits zero), else the script refuses -- unless BF16_ROUND=1 (round to nearest even, max error
 printed; for fine-tuned donors whose router is true F32).
 """
-import os, struct, subprocess, sys, urllib.request
+import os, re, struct, subprocess, sys, urllib.request
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "llama.cpp", "gguf-py"))
 from gguf import GGUFReader
 
 trunk, out, donor = sys.argv[1:4]
+PAT = re.compile(sys.argv[4] if len(sys.argv) > 4 else r"^blk\.40\.")
 SCALAR = {0:'<B',1:'<b',2:'<H',3:'<h',4:'<I',5:'<i',6:'<f',7:'<?',10:'<Q',11:'<q',12:'<d'}
 
 
@@ -62,8 +67,10 @@ def donor_tensors():
     return {t[0]: (t[1], t[2], base + t[3]) for t in ts}
 
 
-ours = {t.name: t for t in GGUFReader(trunk).tensors if t.name.startswith("blk.40.")}
-dt = {k: v for k, v in donor_tensors().items() if k.startswith("blk.40.")}
+ours = {t.name: t for t in GGUFReader(trunk).tensors if PAT.search(t.name)}
+dt = {k: v for k, v in donor_tensors().items() if PAT.search(k)}
+if not ours:
+    sys.exit(f"no trunk tensor matches {PAT.pattern}")
 if set(ours) != set(dt):
     sys.exit(f"tensor sets differ: {sorted(set(ours) ^ set(dt))}")
 
