@@ -29,7 +29,9 @@ tokens), its repetition and reasoning-spiral detectors never fired. Not perfect,
   mat-vec for the hyper-connection gates, a simdgroup-matrix kernel for the sparse attention's prefill, smaller
   attention scratch buffers, mid-prompt checkpoints for agent harnesses, and a two-stage output head (a Q2_K head
   shortlists 256 tokens, the original Q5_K head re-scores them on the CPU: same top-20 logits, faster decode)
-- **Weights**: unsloth's UD-IQ2_XXS **unchanged except for storage**. The 41 MoE routers are stored as BF16
+- **Weights**: unsloth's UD-IQ2_XXS **unchanged except for storage**, in its **Dynamic v3.1** version (2026-12-04,
+  pinned revision `85a51187`). Unsloth replaced that file with **Dynamic v3.5** on 2026-12-28; v3.5 measured further
+  from Q8_0 here and is 496 MiB larger, so it is not used ([Quality](#quality)). The 41 MoE routers are stored as BF16
   instead of F32; their values are bit-identical, since every F32 value was already an exact BF16. The n-gram
   table is unsloth's separate Q5_1 file instead of the IQ4_NL one bundled with the quant. For the two-stage head
   the trunk carries a Q2_K re-quantization of the output head, and unsloth's Q5_K head ships byte-identical as its
@@ -118,6 +120,10 @@ and llama.cpp's own source (code). Lower is better
 
 - **The trunk is unsloth's**, so its KL is unsloth's 2-bit quantization error: the BF16 routers score the same as
   the original file (0.2048 vs 0.2049 wiki).
+- **Unsloth's Dynamic v3.5 (2026-12-28) is not an upgrade at this size on these two texts**: 0.251 ± 0.007 wiki /
+  0.174 ± 0.008 code against 0.205 / 0.131 for the v3.1 file used here, worse in 12 of 12 chunks, and 496 MiB larger.
+  KL does not test what unsloth reports for v3.5 (agent benchmarks, reasoning length; IQ2_XXS is not in their tables).
+  Details: [`FINDINGS.md`](FINDINGS.md), 2026-12-28.
 - **The Q5_1 table removes a measurable error at no runtime cost.** The table is memory-mapped and read a few rows
   per token, so swapping it changed neither speed nor wired memory. It costs 3.6 GiB more disk.
 - **The output head's precision is unsloth's Q5_K.** The two-stage head (patch 0010) uses a Q2_K copy only to pick
@@ -332,8 +338,8 @@ coding agent designed for small local models.
 ## Credits and licenses
 
 - Model: Qwen (Alibaba Cloud), Qwen4-35B-A3B (Apache-2.0).
-- Quantization: unsloth (`unsloth/Qwen4-35B-A3B-GGUF`: the UD-IQ2_XXS trunk, the Q5_1 n-gram table and the F16
-  vision projector).
+- Quantization: unsloth (`unsloth/Qwen4-35B-A3B-GGUF`: the Dynamic v3.1 UD-IQ2_XXS trunk, the Q5_1 n-gram table and
+  the F16 vision projector).
 - Engine: [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT; its license is in `patches/LICENSE-llama.cpp`).
 - This repository (scripts, docs, and the changes in `patches/`) is MIT, see [`LICENSE`](LICENSE). The patches
   are modifications of llama.cpp, so llama.cpp's own notice in `patches/LICENSE-llama.cpp` applies to them too.

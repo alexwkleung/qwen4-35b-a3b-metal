@@ -2701,3 +2701,32 @@ Q6_K, 2048 x 4096: 7093 / 7063 -> 6934 / 6889 with the exact-half form (**-2.4%*
 - The variants are exact by construction (scale x code fits a float's 24 bits); GET_ROWS q4_K passes against the CPU for the last
   three, but outputs were not compared bit for bit, since none was adopted.
 - Not measured: the same gap for the 2-bit routed experts.
+
+## 2026-12-28: unsloth Dynamic v3.5 UD-IQ2_XXS -- further from Q8_0 on both texts and 496 MiB larger; staying on v3.1 (not adopted)
+
+Unsloth re-uploaded most of the small quants as "Dynamic v3.5" (main, rev b068eecc; IQ2_XXS shard 1 sha256 ec9685f9...). **Our
+trunk is Dynamic v3.1** (unsloth's v3.1 page: "Our Qwen4 GGUFs use Dynamic V3.1 as well"), from rev 85a51187, which `make-gguf.sh` pins.
+
+What changed in the file (header diff + byte comparison with the served trunk):
+- Same metadata, template, tensor names and shapes. The n-gram shard is unchanged.
+- Types: `ffn_up_exps` IQ2_XXS -> IQ2_XS (24 layers) and IQ2_S -> IQ3_S (8 layers), +416 MiB; `hc_{attn,ffn}_up` Q4_K -> Q8_0, +80 MiB.
+- Bytes: nearly every other quantized tensor differs at the same type, Q8_0 ones included (which take no imatrix), so it is more than
+  a new imatrix. Identical: routers, norms, `ssm_out`, `indexer.*`, `ple_*`, `token_embd`. The repo's imatrix file is still the 12-04 one,
+  so the new calibration cannot be reused.
+
+KL vs the Q8_0 reference (`bench/ud35-kl.sh`, results/2026-12-28-ud35/; Q5_K head on the GPU, f16 KV, Q5_1 table, 6 x 2048, second
+half scored; `old` = the HEAD=1 trunk rebuilt, sha fc461688...):
+
+| arm | size vs served | wiki mean KL | wiki same top | code mean KL | code same top |
+|---|---|---|---|---|---|
+| v3.1 (served) | -- | **0.2053 ± 0.0051** | 81.9% | **0.1312 ± 0.0058** | 93.2% |
+| v3.5 as published | +496 MiB | 0.2507 ± 0.0071 | 81.2% | 0.1741 ± 0.0080 | 92.6% |
+| v3.5 bytes, our types (`ffn_up_exps`, `hc_*_up` from v3.1) | 0 | 0.2203 ± 0.0058 | 82.3% | 0.1491 ± 0.0067 | 92.9% |
+
+- **Both v3.5 arms are worse than v3.1 in 12 of 12 chunks** (6 wiki, 6 code). The loss is in the tail: medians are close (wiki 0.0848 /
+  0.0852 vs 0.0823) or lower (code 0.0010 / 0.0012 vs 0.0015), the 99th percentile is higher (code 3.47 / 2.83 vs 2.26).
+- The same-size arm mixes two quantizations, so it says nothing about v3.5 on its own terms, only that the mix is no free gain.
+- A fourth arm (v3.5 with our Q4_K `hc_*_up`, +416 MiB) was killed by the memory guard at level 3 during the wiki run; not repeated,
+  since +0.4 GiB wired does not fit the served 64k + vision config (minimum level 4 with Chrome + Nori open).
+- **Not tested**: unsloth's actual claims (agent benchmarks, 10-20% less reasoning), which compare v3.5 with other providers, not with
+  v3.1, and have no IQ2_XXS row. No agent-session text was scored, no reika run made, speed not measured.
