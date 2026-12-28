@@ -30,6 +30,7 @@ HQ2K=Qwen4-35B-A3B-UD-IQ2_XXS-rbf16-hq2k-00001-of-00002.gguf
 HQ2K_SHA=a8b629dcfd806495a1d44fbf8c4fd5b3f7fef45f84853a300202dbf547234fb3
 EXACT=Qwen4-35B-A3B-head-Q5_K.gguf
 EXACT_SHA=4df20224cfb856ca4d687fc0ce2a21fb25b8900fe877b9505689a958e47c8b61
+# pinned: this revision is unsloth Dynamic v3.1. main has been Dynamic v3.5 since 2026-12-28 (different bytes, +496 MiB, higher KL)
 SRC_REPO=unsloth/Qwen4-35B-A3B-GGUF; SRC_REV=85a51187d937d87d799be9a10fa30732ee31432c
 SRC=UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf
 SRC_SHA=514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295
